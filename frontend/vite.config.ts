@@ -7,7 +7,7 @@ export default defineConfig({
     {
       name: "local-korail-ridership",
       configureServer(server) {
-        for (const route of ["donghae", "daegyeong"]) {
+        for (const route of ["donghae", "daegyeong", "seoul"]) {
           const filename = `${route}-ridership.local.json`;
           server.middlewares.use(`/data/subway/${filename}`, async (_req, res) => {
             try {

@@ -46,6 +46,20 @@ OSM 기준 시각: **2026-11-09 05:53:46 UTC** (한국시간 14:53:46).
 
 ## 재생성과 검증
 
+### 수도권 역별 월간 승하차
+
+- `seoul-ridership.json`은 수도권 23개 노선을 포함한다. 최초 자료는 2000년 1월이며, 23개 노선에 2026년 10월 수치가 있다. GTX-A는 공개 월별 원본을 확보할 때까지 승하차 원을 표시하지 않는다.
+- [서울시 일별 교통카드 CSV](https://data.seoul.go.kr/dataList/OA-12914/F/1/datasetView.do)를 월별로 합산하고, [서울교통공사 월별 원본](https://www.data.go.kr/data/15138598/fileData.do)으로 과거 월을 채운다. 2007년 4분기 서울교통공사 파일의 소수 인원은 명 단위로 반올림한다. 공사별 개찰구 집계와 교통카드 집계의 출처는 선택한 월의 역 팝업에 표시한다.
+- [철도산업정보센터](https://www.kric.go.kr/jsp/industry/rss/citystapassList.jsp?q_fdate=2026&q_org_cd=A010010027)와 [인천교통공사 월보](https://www.ictr.or.kr/main/bbs/bbsMsgDetail.do?bcd=opendata&msg_seq=4103)를 사용한다. 인천 1호선의 2004년 공개 첨부는 연간 합계만 담고 있어 해당 월은 비워 둔다. 의정부경전철 2019년 9·10월 값이 반복되는 역은 10월을 비워 둔다.
+- 공용 개찰구의 수치는 한 번 표시한다. 해당 역의 공용 노선에서 필터를 선택해도 같은 수치를 볼 수 있다. 월별 자료가 없는 역은 해당 월에 원을 띄우지 않는다.
+- 기존 노선 스냅샷에서 역 점이 빠진 공항철도 디지털미디어시티역은 [국가철도공단 공개 좌표](https://www.data.go.kr/data/15041331/fileData.do)에 승하차 원을 표시한다.
+- [코레일 광역철도 월별 파일](https://info.korail.com/info/selectBbsNttView.do?bbsNo=425&key=867&nttNo=26267)로 공개본의 과거 공백과 서해선 12개 역을 개발 화면에서 보완한다. 공개 데이터의 서해선은 서울시 원본에 있는 김포공항·부천종합운동장·원종 3개 역이다. 공공누리 제4유형 코레일 원본에서 가져온 수치는 운영 빌드에 포함되지 않는다.
+- 재생성에는 Python 3.11 이상과 `openpyxl`, `xlrd`가 필요하다. 서울시 CSV를 `data/metro-ridership-audit/CARD_SUBWAY_MONTH_*.csv`, 서울교통공사 과거 월별 ZIP을 같은 폴더의 `seoul-legacy.zip`, 철도산업정보센터 연도별 전체 페이지를 `city-<기관 코드 끝 세 자리의 정수>-<연도>-<페이지>.html`로 저장한다. 인천 연도별 원본의 파일명과 게시물 번호는 스크립트에 기록돼 있다.
+
+프로젝트 루트에서 `python scripts/build-metropolitan-ridership.py`를 실행한다. 코레일 파일을 확보한 개발 환경에서는 `--with-korail`을 붙이면 `data/seoul-ridership.local.json`도 생성한다. 2017~2026년 파일은 기존 동해선 생성과 동일한 `data/donghae-ridership-reference-YYYY.xlsx`를 사용하며, 과거 코레일 첨부는 `data/metro-ridership-audit/korail-<게시물 번호>-0.bin`으로 저장한다.
+
+### 노선과 역 위치
+
 프로젝트 루트에서:
 
 ```powershell

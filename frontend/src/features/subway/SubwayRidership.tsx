@@ -15,12 +15,14 @@ type Station = {
   routes: string[];
   shift: number;
   months: Record<string, MonthlyCount>;
+  sourceChanges?: Record<string, string>;
 };
 type Source = { source: string; provider?: string };
 type Ridership = Source & {
   months: string[];
   stations: Station[];
   sourceOverride?: Source & { from: string };
+  sources?: Record<string, Source>;
 };
 type Props = {
   map: LibreMap | null;
@@ -34,9 +36,11 @@ type Props = {
 
 export const RIDERSHIP_SOURCE_ID = "subway-ridership";
 const shifts = [0, -16, 16] as const;
+const metropolitanShifts = [0, -16, 16, -32, 32] as const;
 const number = new Intl.NumberFormat("ko-KR");
 const daily = ([, alightings, days]: MonthlyCount) => Math.round(alightings / days);
 const publicFiles: Record<string, string[] | undefined> = {
+  seoul: ["seoul-ridership.json"],
   busan: ["busan-ridership.json", "busan-gimhae-ridership.json"],
   daegu: ["daegu-ridership.json"],
   daejeon: ["daejeon-ridership.json"],
@@ -45,6 +49,7 @@ const publicFiles: Record<string, string[] | undefined> = {
 const localFiles: Record<string, string | undefined> = {
   busan: "donghae-ridership.local.json",
   daegu: "daegyeong-ridership.local.json",
+  seoul: "seoul-ridership.local.json",
 };
 
 export default function SubwayRidership({
@@ -61,6 +66,7 @@ export default function SubwayRidership({
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState("");
   const [popupHost] = useState(() => document.createElement("div"));
+  const metropolitan = region === "seoul";
   const files = publicFiles[region];
   const active = enabled && !!files;
   const data = cache[region];
@@ -75,7 +81,13 @@ export default function SubwayRidership({
   const station = visibleStations?.find((item) => item.id === picked);
   const stationFeed = visibleFeeds?.find((feed) => station && feed.stations.includes(station));
   const override = stationFeed?.sourceOverride;
-  const stationSource = override && monthKey >= override.from ? override : stationFeed;
+  const sources = Object.entries(station?.sourceChanges ?? {});
+  const sourceId = sources.findLast(([key]) => key <= monthKey)?.[1];
+  const stationSource = sourceId
+    ? stationFeed?.sources?.[sourceId]
+    : override && monthKey >= override.from
+      ? override
+      : stationFeed;
   const totals = station?.months[monthKey];
   const stationMonths = station && Object.keys(station.months);
   const monthYear = monthKey.slice(0, 4);
@@ -96,7 +108,10 @@ export default function SubwayRidership({
       });
     const localFile = import.meta.env.DEV ? localFiles[region] : undefined;
     const local = localFile ? load(localFile).catch(() => null) : Promise.resolve(null);
-    Promise.all([...files.map(load), local])
+    const feeds: Promise<(Ridership | null)[]> = metropolitan
+      ? local.then((feed) => (feed ? [feed] : Promise.all(files.map(load))))
+      : Promise.all([...files.map(load), local]);
+    feeds
       .then((result) => {
         if (!controller.signal.aborted) {
           setCache((current) => ({ ...current, [region]: result.filter((feed) => feed !== null) }));
@@ -110,7 +125,7 @@ export default function SubwayRidership({
         }
       });
     return () => controller.abort();
-  }, [active, data, files, region, attempt]);
+  }, [active, data, files, metropolitan, region, attempt]);
 
   const hasData = !!data;
   useEffect(() => {
@@ -119,9 +134,10 @@ export default function SubwayRidership({
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
     });
-    const layers = shifts.map((shift) => `${RIDERSHIP_SOURCE_ID}-${shift}`);
+    const offsets = metropolitan ? metropolitanShifts : shifts;
+    const layers = offsets.map((shift) => `${RIDERSHIP_SOURCE_ID}-${shift}`);
     const before = map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
-    shifts.forEach((shift, index) =>
+    offsets.forEach((shift, index) =>
       map.addLayer(
         {
           id: layers[index],
@@ -163,7 +179,7 @@ export default function SubwayRidership({
       for (const layer of layers) if (map.getLayer(layer)) map.removeLayer(layer);
       if (map.getSource(RIDERSHIP_SOURCE_ID)) map.removeSource(RIDERSHIP_SOURCE_ID);
     };
-  }, [map, active, hasData]);
+  }, [map, active, hasData, metropolitan]);
 
   useEffect(() => {
     if (!map || !active || !data) return;
@@ -173,6 +189,7 @@ export default function SubwayRidership({
       features: data
         .flatMap((feed) => feed.stations)
         .filter((item) => !route || item.routes.includes(route))
+        .filter((item) => !metropolitan || item.months[monthKey])
         .map((item) => ({
           type: "Feature",
           geometry: { type: "Point", coordinates: item.coordinates },
@@ -185,7 +202,7 @@ export default function SubwayRidership({
         })),
     };
     map.getSource<GeoJSONSource>(RIDERSHIP_SOURCE_ID)?.setData(features);
-  }, [map, active, data, route, monthKey, lines]);
+  }, [map, active, data, route, monthKey, lines, metropolitan]);
 
   useEffect(() => {
     if (!map || !active || !station) return;
@@ -256,26 +273,28 @@ export default function SubwayRidership({
                     ))}
                   </select>
                 </label>
-                {visibleFeeds?.map((feed) => (
-                  <p key={feed.source}>
-                    <a href={feed.source} target="_blank" rel="noreferrer">
-                      {feed.provider ?? "부산교통공사"}
-                    </a>{" "}
-                    · {feed.months[0]}~
-                    {feed.sourceOverride
-                      ? feed.months.findLast((key) => key < feed.sourceOverride!.from)
-                      : feed.months.at(-1)}
-                    {feed.sourceOverride && (
-                      <>
-                        <br />
-                        <a href={feed.sourceOverride.source} target="_blank" rel="noreferrer">
-                          {feed.sourceOverride.provider}
-                        </a>{" "}
-                        · {feed.sourceOverride.from}~
-                      </>
-                    )}
-                  </p>
-                ))}
+                {metropolitan && <p>역별 제공 기간과 출처는 역 상세에서 확인할 수 있습니다.</p>}
+                {!metropolitan &&
+                  visibleFeeds?.map((feed) => (
+                    <p key={feed.source}>
+                      <a href={feed.source} target="_blank" rel="noreferrer">
+                        {feed.provider ?? "부산교통공사"}
+                      </a>{" "}
+                      · {feed.months[0]}~
+                      {feed.sourceOverride
+                        ? feed.months.findLast((key) => key < feed.sourceOverride!.from)
+                        : feed.months.at(-1)}
+                      {feed.sourceOverride && (
+                        <>
+                          <br />
+                          <a href={feed.sourceOverride.source} target="_blank" rel="noreferrer">
+                            {feed.sourceOverride.provider}
+                          </a>{" "}
+                          · {feed.sourceOverride.from}~
+                        </>
+                      )}
+                    </p>
+                  ))}
               </>
             ) : data ? (
               <p>이 노선에서 제공하는 승하차 자료가 없습니다.</p>
