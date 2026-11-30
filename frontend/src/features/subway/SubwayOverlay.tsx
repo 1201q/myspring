@@ -8,6 +8,7 @@ import styles from "./SubwayOverlay.module.css";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import { fetchJson } from "../../lib/fetchJson";
+import SubwayRidership, { RIDERSHIP_SOURCE_ID } from "./SubwayRidership";
 
 type Line = { id: string; name: string; color: string; region: string };
 type Manifest = { osmBaseTimestamp: string; lines: Line[] };
@@ -19,6 +20,7 @@ type Dataset = {
 const sourceIds = ["subway-routes", "subway-stations"];
 const layerIds = ["subway-casing", "subway-lines", "subway-station-dots", "subway-station-labels"];
 const base = "/data/subway/";
+const noLines: Line[] = [];
 const regions = [
   { id: "seoul", name: "수도권", bbox: [126.2, 36.6, 128.1, 38.3] },
   { id: "busan", name: "부산·울산권", bbox: [128.7, 34.95, 129.5, 35.7] },
@@ -71,6 +73,7 @@ type Props = {
   map: LibreMap | null;
   playbackRegionId: string;
   playbackRegionVersion: number;
+  playbackMonth: number | null;
 };
 
 export default function SubwayOverlay({
@@ -80,6 +83,7 @@ export default function SubwayOverlay({
   map,
   playbackRegionId,
   playbackRegionVersion,
+  playbackMonth,
 }: Props) {
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState({ id: "", version: 0 });
@@ -141,7 +145,12 @@ export default function SubwayOverlay({
     });
     map.addSource(sourceIds[1], { type: "geojson", data: dataset.stations });
     // 노선은 지도 라벨과 모든 업소 레이어 아래에 둡니다. 이 레이어들은 클릭을 받지 않습니다.
-    const before = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+    const before = map
+      .getStyle()
+      .layers.find(
+        (layer) =>
+          layer.type === "symbol" || ("source" in layer && layer.source === RIDERSHIP_SOURCE_ID),
+      )?.id;
     map.addLayer(
       {
         id: layerIds[0],
@@ -254,96 +263,112 @@ export default function SubwayOverlay({
       { padding: 80, duration: 600, maxZoom: 12 },
     );
   };
-  if (!dock) return null;
   const q = query.trim();
   const listed = q ? visibleLines.filter((line) => line.name.includes(q)) : visibleLines;
   const regionName = regions.find((r) => r.id === region)?.name;
-  return createPortal(
-    <>
-      {!dataset && !error && (
-        <p className={dockStyles["dock-hint"]} role="status">
-          노선을 불러오는 중…
-        </p>
-      )}
-      {error && (
-        <div className={dockStyles["dock-error"]} role="alert">
-          {error}
-          <button
-            type="button"
-            onClick={() => {
-              setError("");
-              setAttempt((v) => v + 1);
-            }}
-          >
-            다시 시도
-          </button>
-        </div>
-      )}
-      {dataset && !visibleLines.length && (
-        <p className={dockStyles["dock-hint"]}>
-          지금 보는 곳에는 표시할 지하철 노선이 없습니다. 수도권·부산·대구·광주·대전으로 옮기면
-          나옵니다.
-        </p>
-      )}
-      {dataset && visibleLines.length > 0 && (
+  const panel = dock
+    ? createPortal(
         <>
-          <label className={styles["subway-search"]}>
-            <Search aria-hidden="true" />
-            <input
-              type="search"
-              placeholder={`${regionName ?? "노선"} 노선 찾기`}
-              aria-label="노선 찾기"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <ul
-            className={`${styles["subway-lines"]} dn-scroll`}
-            aria-label={`${regionName ?? ""} 노선 · 누르면 그 노선만 표시`}
-          >
-            {listed.map((line) => (
-              <li key={line.id}>
-                <button
-                  type="button"
-                  aria-pressed={line.id === selected}
-                  onClick={() =>
-                    setSelection({
-                      id: line.id === selected ? "" : line.id,
-                      version: playbackRegionVersion,
-                    })
-                  }
-                >
-                  <i style={{ backgroundColor: line.color }} aria-hidden="true" />
-                  {line.name}
-                </button>
-              </li>
-            ))}
-            {!listed.length && (
-              <li className={styles["subway-empty"]}>'{q}'에 맞는 노선이 없습니다.</li>
+          {!dataset && !error && (
+            <p className={dockStyles["dock-hint"]} role="status">
+              노선을 불러오는 중…
+            </p>
+          )}
+          {error && (
+            <div className={dockStyles["dock-error"]} role="alert">
+              {error}
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setAttempt((v) => v + 1);
+                }}
+              >
+                다시 시도
+              </button>
+            </div>
+          )}
+          {dataset && !visibleLines.length && (
+            <p className={dockStyles["dock-hint"]}>
+              지금 보는 곳에는 표시할 지하철 노선이 없습니다. 수도권·부산·대구·광주·대전으로 옮기면
+              나옵니다.
+            </p>
+          )}
+          {dataset && visibleLines.length > 0 && (
+            <>
+              <label className={styles["subway-search"]}>
+                <Search aria-hidden="true" />
+                <input
+                  type="search"
+                  placeholder={`${regionName ?? "노선"} 노선 찾기`}
+                  aria-label="노선 찾기"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+              <ul
+                className={`${styles["subway-lines"]} dn-scroll`}
+                aria-label={`${regionName ?? ""} 노선 · 누르면 그 노선만 표시`}
+              >
+                {listed.map((line) => (
+                  <li key={line.id}>
+                    <button
+                      type="button"
+                      aria-pressed={line.id === selected}
+                      onClick={() =>
+                        setSelection({
+                          id: line.id === selected ? "" : line.id,
+                          version: playbackRegionVersion,
+                        })
+                      }
+                    >
+                      <i style={{ backgroundColor: line.color }} aria-hidden="true" />
+                      {line.name}
+                    </button>
+                  </li>
+                ))}
+                {!listed.length && (
+                  <li className={styles["subway-empty"]}>'{q}'에 맞는 노선이 없습니다.</li>
+                )}
+              </ul>
+            </>
+          )}
+          <div className={`${dockStyles["dock-note"]} ${styles["subway-note"]}`}>
+            <Info aria-hidden="true" />
+            <span>
+              {selected ? "고른 노선만 표시 중" : "현재 노선 기준 · 과거 월에도 바뀌지 않음"}
+            </span>
+            {selected && (
+              <button
+                type="button"
+                onClick={() => setSelection({ id: "", version: playbackRegionVersion })}
+              >
+                전체 보기
+              </button>
             )}
-          </ul>
-        </>
-      )}
-      <div className={`${dockStyles["dock-note"]} ${styles["subway-note"]}`}>
-        <Info aria-hidden="true" />
-        <span>{selected ? "고른 노선만 표시 중" : "현재 노선 기준 · 과거 월에도 바뀌지 않음"}</span>
-        {selected && (
-          <button
-            type="button"
-            onClick={() => setSelection({ id: "", version: playbackRegionVersion })}
-          >
-            전체 보기
-          </button>
-        )}
-        <button type="button" disabled={!dataset || !visibleLines.length} onClick={fitTransit}>
-          범위 보기
-        </button>
-      </div>
-      <p className={styles["subway-source"]}>
-        확대하면 역과 역명이 나옵니다 · OSM {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"}{" "}
-        수집본, 누락·역명 차이 가능
-      </p>
-    </>,
-    dock,
+            <button type="button" disabled={!dataset || !visibleLines.length} onClick={fitTransit}>
+              범위 보기
+            </button>
+          </div>
+          <p className={styles["subway-source"]}>
+            확대하면 역과 역명이 나옵니다 · OSM{" "}
+            {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
+          </p>
+        </>,
+        dock,
+      )
+    : null;
+  return (
+    <>
+      <SubwayRidership
+        map={map}
+        enabled={enabled && region === "busan"}
+        month={playbackMonth}
+        route={selected}
+        dock={dock}
+        lines={dataset?.manifest.lines ?? noLines}
+      />
+      {panel}
+    </>
   );
 }

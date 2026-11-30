@@ -53,6 +53,7 @@ export default function App() {
   const [zoom, setZoom] = useState(10);
   const [playbackRegionVersion, setPlaybackRegionVersion] = useState(0);
   const [playbackRegionId, setPlaybackRegionId] = useState("seoul");
+  const [playbackMonth, setPlaybackMonth] = useState<number | null>(null);
   const [regionBounds, setRegionBounds] = useState<[number, number, number, number] | null>(null);
   // 레이어, 레이어 시트, 정보 독. 독은 켜진 독 레이어마다 탭을 하나씩 보여 주고,
   // 닫으면 레이어를 다시 켤 때까지 숨깁니다.
@@ -333,6 +334,7 @@ export default function App() {
           map={mapInstance}
           playbackRegionId={playbackRegionId}
           playbackRegionVersion={playbackRegionVersion}
+          playbackMonth={playbackMonth}
         />
         <PlaybackBoundary>
           <Suspense
@@ -350,6 +352,7 @@ export default function App() {
               onRegionBoundsChange={setRegionBounds}
               map={mapInstance}
               onRegionChange={onPlaybackRegionChange}
+              onMonthChange={setPlaybackMonth}
               showLocationCounts={zoom >= 15}
               category={category}
               categories={categories}

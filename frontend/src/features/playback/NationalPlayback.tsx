@@ -47,6 +47,7 @@ type Props = {
   onRegionBoundsChange: (bbox: [number, number, number, number]) => void;
   theme: Theme;
   onRegionChange: (id: string) => void;
+  onMonthChange: (month: number | null) => void;
   onHoverLocation: (group: LocationGroup | null, x: number, y: number) => void;
   map: LibreMap | null;
   showLocationCounts: boolean;
@@ -100,6 +101,7 @@ export default function NationalPlayback({
   onRegionBoundsChange,
   map,
   onRegionChange,
+  onMonthChange,
   showLocationCounts,
   category,
   categories,
@@ -314,6 +316,8 @@ export default function NationalPlayback({
   const max = data?.manifest.maxMonth ?? 0,
     min = data?.manifest.minMonth ?? 0;
   const currentMonth = Math.max(min, Math.min(max, month ?? min));
+  const displayedMonth = data ? currentMonth : null;
+  useEffect(() => onMonthChange(displayedMonth), [displayedMonth, onMonthChange]);
   const from = unit === 0 ? min : Math.max(min, currentMonth - unit + 1);
   const codes = useMemo(
     () =>

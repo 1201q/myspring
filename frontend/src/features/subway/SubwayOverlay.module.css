@@ -87,3 +87,44 @@
   opacity: 0.4;
   cursor: default;
 }
+.ridership {
+  padding: 10px 0;
+  font-size: 12px;
+}
+
+.ridership p,
+.ridership-popup p {
+  margin: 4px 0;
+}
+
+.ridership-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 4px 8px;
+}
+
+.ridership-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ridership-legend i {
+  display: inline-block;
+  border-radius: 50%;
+  background: #77848a;
+  opacity: 0.38;
+}
+
+.ridership-popup {
+  min-width: 195px;
+  color: #172f39;
+}
+
+.ridership-popup td,
+.ridership-popup th {
+  padding-inline: 6px;
+  text-align: right;
+}
