@@ -29,6 +29,14 @@ OSM 기준 시각: **2026-11-09 05:53:46 UTC** (한국시간 14:53:46).
 - 동해선은 [코레일 연도별 광역철도 통계](https://info.korail.com/info/selectBbsNttList.do?bbsNo=425&key=867)의 23개 역, 2017년 1월~2026년 10월을 사용한다. 원본을 `data/donghae-ridership-reference-YYYY.xlsx`에 저장한다. 첫 개통 달에는 개통일 이후 일수로 일평균을 계산한다. 코레일 게시물의 재이용 조건 때문에 생성된 동해선 파일은 Git에서 제외된 `data/`에 저장하고 로컬 Vite 개발 서버에서만 제공한다.
 - 두 원본을 준비하고 프로젝트 루트에서 `python scripts/build-regional-ridership.py`를 실행한다. 운영 빌드에는 부산김해경전철 집계만 포함된다. 양쪽 모두 월별 하차를 해당 월의 일수로 나눈 값을 지도 원에 사용한다.
 
+### 대구·대전·광주 승하차
+
+- 대구 1~3호선은 [대구교통공사 월별 승차 CSV](https://www.data.go.kr/data/15060371/fileData.do)와 [월별 하차 CSV](https://www.data.go.kr/data/15060372/fileData.do)를 행·월 기준으로 연결한다. 94개 역, 2006년 1월~2026년 10월이다. 분리 집계된 환승역은 호선별로 표시한다.
+- 대전 1호선은 [철도산업정보센터 월별 표](https://www.kric.go.kr/jsp/industry/rss/citystapassList.jsp?q_org_cd=A010010025)의 22개 역, 2006년 3월~2026년 10월이다.
+- 광주 1호선은 [철도산업정보센터 월별 표](https://www.kric.go.kr/jsp/industry/rss/citystapassList.jsp?q_org_cd=A010010026)의 2004년 7월~2026년 9월과 [광주교통공사 일별 CSV](https://www.data.go.kr/data/15060048/fileData.do)의 2026년 10월을 사용한다. 출처가 바뀌면 역 팝업에서도 다른 출처 링크를 표시한다.
+- 대전·광주 연도별 표를 `data/kric-regional-audit/<도시 ID>-YYYY-<페이지>.html`, 위 공공데이터포털 CSV를 같은 폴더의 `operator-<데이터 ID>`로 저장하고 `python scripts/build-city-ridership.py`를 실행한다.
+- 대경선 8개 역은 동해선과 같은 코레일 원본에서 추출한다. `python scripts/build-regional-ridership.py`로 2024년 12월~2026년 10월 자료를 생성한다. 운영 빌드에서는 제외하며, 로컬 개발 화면에서만 표시한다.
+
 노선과 역 데이터는 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)에 기반하며 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)로 제공한다. 원본 압축 스냅샷, 질의문, 가공 코드와 보정 내역을 저장소에 함께 제공한다. 지도 출처 표시를 유지한다.
 
 원본·검증 파일: `docs/data-samples/subway/`.

@@ -16,10 +16,16 @@ type Station = {
   shift: number;
   months: Record<string, MonthlyCount>;
 };
-type Ridership = { months: string[]; source: string; provider?: string; stations: Station[] };
+type Source = { source: string; provider?: string };
+type Ridership = Source & {
+  months: string[];
+  stations: Station[];
+  sourceOverride?: Source & { from: string };
+};
 type Props = {
   map: LibreMap | null;
   enabled: boolean;
+  region: string;
   month: number | null;
   route: string;
   dock: HTMLElement | null;
@@ -30,13 +36,35 @@ export const RIDERSHIP_SOURCE_ID = "subway-ridership";
 const shifts = [0, -16, 16] as const;
 const number = new Intl.NumberFormat("ko-KR");
 const daily = ([, alightings, days]: MonthlyCount) => Math.round(alightings / days);
+const publicFiles: Record<string, string[] | undefined> = {
+  busan: ["busan-ridership.json", "busan-gimhae-ridership.json"],
+  daegu: ["daegu-ridership.json"],
+  daejeon: ["daejeon-ridership.json"],
+  gwangju: ["gwangju-ridership.json"],
+};
+const localFiles: Record<string, string | undefined> = {
+  busan: "donghae-ridership.local.json",
+  daegu: "daegyeong-ridership.local.json",
+};
 
-export default function SubwayRidership({ map, enabled, month, route, dock, lines }: Props) {
-  const [data, setData] = useState<Ridership[] | null>(null);
-  const [error, setError] = useState("");
+export default function SubwayRidership({
+  map,
+  enabled,
+  region,
+  month,
+  route,
+  dock,
+  lines,
+}: Props) {
+  const [cache, setCache] = useState<Record<string, Ridership[]>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState("");
   const [popupHost] = useState(() => document.createElement("div"));
+  const files = publicFiles[region];
+  const active = enabled && !!files;
+  const data = cache[region];
+  const error = errors[region];
   const monthKey = month === null ? "" : formatMonth(month).replace(".", "-");
   const visibleFeeds = data?.filter(
     (feed) => !route || feed.stations.some((item) => item.routes.includes(route)),
@@ -45,6 +73,9 @@ export default function SubwayRidership({ map, enabled, month, route, dock, line
     feed.stations.filter((item) => !route || item.routes.includes(route)),
   );
   const station = visibleStations?.find((item) => item.id === picked);
+  const stationFeed = visibleFeeds?.find((feed) => station && feed.stations.includes(station));
+  const override = stationFeed?.sourceOverride;
+  const stationSource = override && monthKey >= override.from ? override : stationFeed;
   const totals = station?.months[monthKey];
   const stationMonths = station && Object.keys(station.months);
   const monthYear = monthKey.slice(0, 4);
@@ -55,31 +86,35 @@ export default function SubwayRidership({ map, enabled, month, route, dock, line
   const legendColor = lines.find((line) => line.id === route)?.color;
 
   useEffect(() => {
-    if (!enabled || data) return;
+    if (!active || !files || data) return;
     const controller = new AbortController();
     const load = (file: string) =>
       fetchJson<Ridership>(`/data/subway/${file}`, {
         signal: controller.signal,
         timeout: 15000,
-        error: "부산 승하차 자료를 불러오지 못했습니다.",
+        error: "승하차 자료를 불러오지 못했습니다.",
       });
-    const localDonghae = import.meta.env.DEV
-      ? load("donghae-ridership.local.json").catch(() => null)
-      : Promise.resolve(null);
-    Promise.all([load("busan-ridership.json"), load("busan-gimhae-ridership.json"), localDonghae])
+    const localFile = import.meta.env.DEV ? localFiles[region] : undefined;
+    const local = localFile ? load(localFile).catch(() => null) : Promise.resolve(null);
+    Promise.all([...files.map(load), local])
       .then((result) => {
-        if (!controller.signal.aborted) setData(result.filter((feed) => feed !== null));
+        if (!controller.signal.aborted) {
+          setCache((current) => ({ ...current, [region]: result.filter((feed) => feed !== null) }));
+          setErrors((current) => ({ ...current, [region]: "" }));
+        }
       })
       .catch((reason: unknown) => {
-        if (!controller.signal.aborted)
-          setError(reason instanceof Error ? reason.message : "부산 승하차 조회 실패");
+        if (!controller.signal.aborted) {
+          const message = reason instanceof Error ? reason.message : "승하차 조회 실패";
+          setErrors((current) => ({ ...current, [region]: message }));
+        }
       });
     return () => controller.abort();
-  }, [enabled, data, attempt]);
+  }, [active, data, files, region, attempt]);
 
-  const hasData = data !== null;
+  const hasData = !!data;
   useEffect(() => {
-    if (!map || !enabled || !hasData) return;
+    if (!map || !active || !hasData) return;
     map.addSource(RIDERSHIP_SOURCE_ID, {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
@@ -128,10 +163,10 @@ export default function SubwayRidership({ map, enabled, month, route, dock, line
       for (const layer of layers) if (map.getLayer(layer)) map.removeLayer(layer);
       if (map.getSource(RIDERSHIP_SOURCE_ID)) map.removeSource(RIDERSHIP_SOURCE_ID);
     };
-  }, [map, enabled, hasData]);
+  }, [map, active, hasData]);
 
   useEffect(() => {
-    if (!map || !enabled || !data) return;
+    if (!map || !active || !data) return;
     const colors = new Map(lines.map(({ id, color }) => [id, color]));
     const features: FeatureCollection<Point> = {
       type: "FeatureCollection",
@@ -150,10 +185,10 @@ export default function SubwayRidership({ map, enabled, month, route, dock, line
         })),
     };
     map.getSource<GeoJSONSource>(RIDERSHIP_SOURCE_ID)?.setData(features);
-  }, [map, enabled, data, route, monthKey, lines]);
+  }, [map, active, data, route, monthKey, lines]);
 
   useEffect(() => {
-    if (!map || !enabled || !station) return;
+    if (!map || !active || !station) return;
     const popup = new Popup({ offset: 14, maxWidth: "300px", closeOnClick: false })
       .setLngLat(station.coordinates)
       .setDOMContent(popupHost)
@@ -164,9 +199,9 @@ export default function SubwayRidership({ map, enabled, month, route, dock, line
       popup.off("close", close);
       popup.remove();
     };
-  }, [map, enabled, station, popupHost]);
+  }, [map, active, station, popupHost]);
 
-  if (!enabled) return null;
+  if (!active) return null;
   return (
     <>
       {dock &&
@@ -179,8 +214,8 @@ export default function SubwayRidership({ map, enabled, month, route, dock, line
                 <button
                   type="button"
                   onClick={() => {
-                    setError("");
-                    setAttempt(attempt + 1);
+                    setErrors((current) => ({ ...current, [region]: "" }));
+                    setAttempt((value) => value + 1);
                   }}
                 >
                   다시 시도
@@ -226,7 +261,19 @@ export default function SubwayRidership({ map, enabled, month, route, dock, line
                     <a href={feed.source} target="_blank" rel="noreferrer">
                       {feed.provider ?? "부산교통공사"}
                     </a>{" "}
-                    · {feed.months[0]}~{feed.months.at(-1)}
+                    · {feed.months[0]}~
+                    {feed.sourceOverride
+                      ? feed.months.findLast((key) => key < feed.sourceOverride!.from)
+                      : feed.months.at(-1)}
+                    {feed.sourceOverride && (
+                      <>
+                        <br />
+                        <a href={feed.sourceOverride.source} target="_blank" rel="noreferrer">
+                          {feed.sourceOverride.provider}
+                        </a>{" "}
+                        · {feed.sourceOverride.from}~
+                      </>
+                    )}
                   </p>
                 ))}
               </>
@@ -252,6 +299,13 @@ export default function SubwayRidership({ map, enabled, month, route, dock, line
                 <p>
                   일평균 하차 {number.format(daily(totals))}명 · {totals[2]}일 집계
                 </p>
+                {stationSource && (
+                  <p>
+                    <a href={stationSource.source} target="_blank" rel="noreferrer">
+                      {stationSource.provider ?? "부산교통공사"}
+                    </a>
+                  </p>
+                )}
               </>
             ) : (
               <p>해당 월 자료 없음</p>

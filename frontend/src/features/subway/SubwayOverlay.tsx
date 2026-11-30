@@ -362,7 +362,8 @@ export default function SubwayOverlay({
     <>
       <SubwayRidership
         map={map}
-        enabled={enabled && region === "busan"}
+        enabled={enabled}
+        region={region}
         month={playbackMonth}
         route={selected}
         dock={dock}
