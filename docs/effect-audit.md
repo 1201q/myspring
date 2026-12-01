@@ -2,6 +2,7 @@
 
 - 점검일: 2026-12-01
 - 범위: `frontend/` (레포 루트는 Spring 백엔드라서 프론트엔드 패키지만 봄)
+- 1~4절은 effect 점검, 5절은 effect 밖의 공통 로직입니다.
 - 코드는 고치지 않았습니다. 아래 위치는 모두 레포 루트 기준 `file:line`입니다.
 
 ## 0. 사전 확인
@@ -303,3 +304,113 @@ function useAbortableResource<T>(
 ### 4-5. (선택) `fitBbox` 함수
 
 `NationalPlayback.tsx:265`, `:381`, `MapRail.tsx:109`, `SubwayOverlay.tsx:240`에서 `[west, south, east, north]`를 `fitBounds` 인자로 바꾸는 코드가 반복됩니다. 훅이 아닌 일반 함수로 충분합니다. 2절 :381의 맞춤 중복을 정리할 때 같이 하면 좋습니다.
+
+---
+
+## 5. 공통 로직 (effect 밖)
+
+4절은 effect를 묶는 훅입니다. 이 절은 effect와 상관없이 반복되는 state 패턴, UI, 함수입니다. 4절과 겹치는 것은 번호로 가리킵니다.
+
+### 5-1. 재시도 state 정리 (4-2와 함께)
+
+재시도용 `attempt` state가 8개 있습니다.
+
+- `frontend/src/app/App.tsx:99`
+- `frontend/src/features/subway/SubwayRidership.tsx:66`
+- `frontend/src/features/subway/SubwayOverlay.tsx:95`
+- `frontend/src/features/business/LocationRecords.tsx:20`
+- `frontend/src/features/playback/NationalPlayback.tsx:120`, `:126`, `:144`
+- `frontend/src/features/dong/useDongStatistics.ts:18`
+
+`NationalPlayback`에는 `xxx` / `xxxError` / `xxxAttempt` 세트가 3벌(경계, 재생 데이터, 시군구) 있습니다. 4-2의 `useAbortableResource`가 `{ data, error, retry }`를 돌려주면 이 state를 함께 지울 수 있습니다. 다만 `:126`의 `attempt`는 지역 목록(:249)과 재생 데이터(:294) 두 요청이 같이 씁니다. 나눌 때는 Toast의 '다시 조회'가 두 요청을 모두 다시 부르도록 맞춰야 합니다.
+
+### 5-2. `useKeyedState`: 키가 바뀌면 값이 저절로 비는 state (6곳 이상)
+
+"응답이나 선택이 지금 키(지역·데이터셋·버전)의 것일 때만 쓴다"는 비교가 여러 곳에 있습니다.
+
+| 위치 | 비교 |
+| --- | --- |
+| `frontend/src/features/playback/NationalPlayback.tsx:124` | `loaded?.manifest.regionId === regionId` |
+| `frontend/src/features/playback/NationalPlayback.tsx:328` | `sigungu?.regionId === regionId` |
+| `frontend/src/features/playback/NationalPlayback.tsx:330` | `area?.regionId === regionId` |
+| `frontend/src/features/playback/NationalPlayback.tsx:431` | `selectedDong?.regionId === regionId` |
+| `frontend/src/features/dong/useDongStatistics.ts:132`–`:145` | `datasetKey`·`attempt` 비교 5번 |
+| `frontend/src/features/subway/SubwayOverlay.tsx:90` | `selection.version === playbackRegionVersion` |
+
+```ts
+// frontend/src/lib/useKeyedState.ts (제안)
+export function useKeyedState<T>(key: string) {
+  const [state, setState] = useState<{ key: string; value: T } | null>(null);
+  const value = state?.key === key ? state.value : null;
+  const set = useCallback((next: T | null) => setState(next === null ? null : { key, value: next }), [key]);
+  return [value, set] as const;
+}
+```
+
+- 키가 바뀌면 렌더 중에 값이 `null`이 됩니다. 그래서 "prop이 바뀌면 state 리셋"용 effect가 필요 없습니다.
+- 2절의 `SubwayRidership.tsx:207` 결함(옛 팝업이 다시 뜸)은 `picked`를 `useKeyedState(\`${region}:${route}\`)`로 바꾸면 고쳐집니다.
+- 차이: 키가 A→B→A로 돌아오면 A 때의 값이 되살아납니다. `SubwayOverlay`의 노선 선택처럼 "돌아와도 풀려 있어야" 하는 곳은 지금 방식(버전 번호)을 유지하거나, 키에 버전을 포함해야 합니다.
+
+### 5-3. `usePopover`: 시트·팝오버의 닫기와 첫 포커스 (3곳)
+
+`FilterCapsule`, `LayerSheet`, `PlaybackBar`의 연월 피커가 같은 일을 합니다. `useDismiss`로 닫기를 걸고, 마운트될 때 CSS 모듈 클래스로 `querySelector`해서 포커스나 스크롤을 옮깁니다(`frontend/src/ui/FilterCapsule.tsx:68`, `frontend/src/ui/LayerSheet.tsx:20`, `frontend/src/features/playback/PlaybackBar.tsx:274`).
+
+```ts
+// 제안 시그니처
+function usePopover(
+  root: RefObject<HTMLElement | null>,
+  options: {
+    onClose: () => void;
+    active?: boolean;
+    ignore?: string;
+    /** 열릴 때 포커스나 스크롤로 보여 줄 요소. */
+    initialFocus?: string | ((root: HTMLElement) => HTMLElement | null);
+    initialAction?: "focus" | "scrollIntoView";
+  },
+): void;
+```
+
+- 2절에서 "정당" 또는 "대체"로 본 포커스 effect 3개(`FilterCapsule.tsx:66`, `LayerSheet.tsx:19`, `PlaybackBar.tsx:272`)가 이 훅 하나로 모입니다.
+- 지금은 각자 document에 `keydown`을 걸어서, Escape를 누르면 열린 시트가 한꺼번에 모두 닫힙니다. 공용 훅에서 "가장 나중에 열린 것만 닫기"(스택)를 다룰 수 있습니다. 이건 동작이 바뀌는 부분이라 원하는 동작인지 먼저 정해야 합니다(확인 필요).
+
+### 5-4. `<InlineError>`: 독 안의 오류와 다시 시도
+
+화면 위쪽 오류는 `Toast`(`frontend/src/ui/Toast.tsx`)로 통일되어 있습니다. 그런데 독과 팝업 안의 오류 표시는 따로따로 만들어져 있습니다.
+
+| 위치 | 지금 모양 |
+| --- | --- |
+| `frontend/src/features/subway/SubwayOverlay.tsx:278` | `dock-error` div + 버튼 |
+| `frontend/src/features/playback/NationalPlayback.tsx:912` | `dock-error` div + 버튼 |
+| `frontend/src/features/subway/SubwayRidership.tsx:229` | 클래스 없는 `<p>` + 버튼 |
+| `frontend/src/features/business/LocationRecords.tsx:86`, `:93` | 행마다 `detail-note` `<p>` + 목록 아래 '실패한 조회 다시 시도' 버튼 |
+
+`<InlineError message onRetry retryLabel?>` 하나로 맞추면 모양과 문구('다시 시도')가 같아지고, 5-1의 `retry`를 그대로 넘길 수 있습니다. 새 UI 요소이므로 CLAUDE.md에 따라 디자인 시스템 문서도 같이 갱신해야 합니다.
+
+### 5-5. `fitBbox(map, bbox, options)` (4-5 상세)
+
+| 위치 | padding | maxZoom |
+| --- | --- | --- |
+| `frontend/src/ui/MapRail.tsx:112` | 45 | 11 |
+| `frontend/src/features/playback/NationalPlayback.tsx:271` | 45 | 11 |
+| `frontend/src/features/playback/NationalPlayback.tsx:391` | 60 | 11 / 14 |
+| `frontend/src/features/subway/SubwayOverlay.tsx:258` | 80 | 12 |
+
+`[west, south, east, north]`를 `[[w, s], [e, n]]`로 바꾸는 코드를 함수 하나로 모읍니다. "지역 맞춤"의 padding은 상수 하나(예: `REGION_FIT`)로 정하면, 2절 `:381`에서 시군구 선택 여부에 따라 여백이 45/60으로 달라지던 문제도 함께 없어집니다.
+
+### 5-6. 작은 정리
+
+- **fetch 방식 통일**: `frontend/src/app/App.tsx:108`(업종 목록)과 `:219`(테마 스타일)는 `fetchJson`을 쓰지 않고 `fetch`를 직접 씁니다. 그래서 timeout이 없고 오류 처리도 다른 곳과 다릅니다. `fetchJson`(`frontend/src/lib/fetchJson.ts`)으로 바꾸면 됩니다. `frontend/src/data/nationalPlaybackData.ts:77`, `:118`은 진행률·스트림 처리 때문에 `fetch`를 직접 쓰는 것이 맞습니다.
+- **재생을 멈추는 핸들러**: `NationalPlayback.tsx`에 `setPlaying(false)`이 12번 나옵니다. 업종 변경 핸들러는 똑같은 것이 두 번 있습니다(`:797`, `:814`). 핸들러 하나(`changeCategory`)로 합치고, 필요하면 `pauseThen(fn)` 래퍼를 둡니다.
+- **달 범위 맞추기**: `Math.max(min, Math.min(max, …))`가 3번 나옵니다(`NationalPlayback.tsx:318`, `:782`, `:846`). `clampMonth(value)` 하나로 충분하고, 3절 B안의 `moveTo`와 같이 정리하면 됩니다.
+- **팝업 위치 계산**: `frontend/src/app/App.tsx:383`–`:404`의 left/top/maxHeight/transform 계산을 순수 함수 `popupPlacement(point, containerSize, popupWidth)`로 빼면, 다른 순수 함수처럼 `*.test.mjs`로 테스트할 수 있습니다. 지금은 `getContainer().clientWidth/Height`를 렌더 중에 여러 번 읽고 있습니다.
+
+### 5-7. 진행 순서 제안
+
+| 순서 | 작업 | 이유 |
+| --- | --- | --- |
+| 1 | 4-2 `useAbortableResource` + 5-1 | state 약 24개와 fetch effect 8개가 정리됨. 나머지 작업이 쉬워짐 |
+| 2 | 5-2 `useKeyedState` | `NationalPlayback`·`useDongStatistics`의 키 비교가 사라지고, `SubwayRidership` 팝업 결함이 고쳐짐 |
+| 3 | 4-1 `useMapSnapshot` | 1절 우선순위 2번(줌마다 `App` 전체 렌더)이 해결됨 |
+| 4 | 3절 B안 + 5-6 `clampMonth`·`changeCategory` | 1절 우선순위 1번(재생 한 칸마다 추가 렌더)이 해결됨 |
+| 5 | 5-3, 5-4, 5-5 | 동작과 디자인 확인이 필요한 정리. Escape 동작과 InlineError 디자인을 먼저 정해야 함 |
+| 6 | 4-3 `useEffectEvent`, 5-6 나머지, 4-4 | 위험이 낮은 정리 |
