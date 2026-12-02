@@ -379,6 +379,8 @@ export default function App() {
               onRoadSelect={showRoadInfo}
               showDongs={layers.dong}
               showPopulation={layers.population}
+              showSgis={layers.sgis}
+              sgisDock={dockOpen && activeDockTab === "sgis" ? dockBody : null}
               showRanks={layers.rank}
               dongDock={dockOpen && activeDockTab === "dong" ? dockBody : null}
               populationDock={dockOpen && activeDockTab === "population" ? dockBody : null}
