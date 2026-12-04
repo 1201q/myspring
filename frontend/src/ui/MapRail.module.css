@@ -57,6 +57,11 @@
   cursor: default;
 }
 /* Tooltip to the left of the rail. */
+@media (hover: hover) {
+  .rail-stack:has(.rail-btn[data-tip]:is(:hover, :focus-visible):not(:disabled)) {
+    z-index: var(--z-tooltip);
+  }
+}
 .rail-btn[data-tip]::after {
   content: attr(data-tip);
   position: absolute;

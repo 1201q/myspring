@@ -2,7 +2,7 @@
 .rank,
 .rank-pill {
   position: absolute;
-  z-index: var(--z-chrome);
+  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
   top: calc(var(--space-4) + var(--control-lg) + var(--space-3));
   left: var(--space-4);
 }

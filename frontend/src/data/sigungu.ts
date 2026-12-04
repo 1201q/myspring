@@ -39,7 +39,7 @@ export async function loadSigungu(
   return data;
 }
 
-/** 최상위 선택지(시군구와 일반구가 있는 시). 시는 소속 구를 children으로 가집니다. 코드 순. */
+/** 최상위 선택지. 광주 5구를 먼저 표시하고 나머지는 경계 데이터 순서를 따릅니다. */
 export function areaOptions(boundaries: SigunguBoundaries): AreaOption[] {
   const option = (p: SigunguProperties): AreaOption => ({
     code: p.code,
@@ -54,6 +54,8 @@ export function areaOptions(boundaries: SigunguBoundaries): AreaOption[] {
   for (const f of boundaries.features)
     if (f.properties.kind === "gu" && f.properties.parent)
       byCode.get(f.properties.parent)?.children.push(option(f.properties));
+  const gwangjuIndex = top.findIndex((o) => o.code === "12200");
+  if (gwangjuIndex > 0) top.unshift(...top.splice(gwangjuIndex, 1));
   return top;
 }
 

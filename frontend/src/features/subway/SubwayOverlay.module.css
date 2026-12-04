@@ -366,10 +366,17 @@
 }
 
 /* Station popup: MapLibre only anchors it; the glass card is ours. */
+.station-shell {
+  /* Keep station details above MapLibre's control pane (z-index: 2). */
+  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+}
 .station-shell :global(.maplibregl-popup-content) {
   padding: 0;
   background: transparent;
   box-shadow: none;
+}
+.station-preview :global(.maplibregl-popup-content) {
+  pointer-events: none;
 }
 .station-shell :global(.maplibregl-popup-tip) {
   display: none;

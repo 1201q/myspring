@@ -1,11 +1,12 @@
 import dockStyles from "../../ui/DockContent.module.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import { GeoJsonLayer, ScatterplotLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
+import { GeoJsonLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
 import type { Color } from "@deck.gl/core";
-import type { Feature, MultiPolygon, Polygon } from "geojson";
-import { DataFilterExtension } from "@deck.gl/extensions";
-import type { Map as LibreMap } from "maplibre-gl";
+import type { Feature, FeatureCollection, MultiPolygon, Polygon } from "geojson";
+import { DataFilterExtension, PathStyleExtension } from "@deck.gl/extensions";
+import type { PathStyleExtensionProps } from "@deck.gl/extensions";
+import type { GeoJSONSource, Map as LibreMap } from "maplibre-gl";
 import { loadRegionDataset, loadRegions } from "../../data/nationalPlaybackData";
 import type { Dataset, LoadProgress, Region } from "../../data/nationalPlaybackData";
 import { loadRegionBoundaries } from "../../data/regionBoundaries";
@@ -30,11 +31,12 @@ import {
 } from "../../data/sigungu";
 import type { SigunguBoundaries, SigunguProperties } from "../../data/sigungu";
 import PlaybackBar, { PlaybackBarLoading } from "./PlaybackBar";
-import { activitySeries, formatMonth } from "./playbackSeries";
+import { activitySeries, formatMonth, monthIndex } from "./playbackSeries";
 import Toast from "../../ui/Toast";
 import { sumRange } from "../../lib/monthlyCounts";
 import { formatCount, formatDelta } from "../../lib/format";
 import { createPortal } from "react-dom";
+import { hasRidershipAt } from "../subway/ridershipLayers";
 
 type Props = {
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
@@ -65,6 +67,15 @@ type Props = {
   onClearSelection: () => void;
 };
 // deck 툴팁은 지도 안의 DOM 노드라 CSS 토큰을 바로 쓸 수 있습니다.
+const LAST_AVAILABLE_MONTH = monthIndex(2026, 10);
+const AREA_HIGHLIGHTS = "playback-area-highlights";
+const DONG_BACKGROUND = "playback-dong-background";
+const DONG_BORDER = "playback-dong-border";
+
+function rgba([r, g, b, alpha]: [number, number, number, number]) {
+  return `rgba(${r}, ${g}, ${b}, ${alpha / 255})`;
+}
+
 const tooltipStyle = {
   fontSize: "12px",
   fontFamily: "var(--font-sans)",
@@ -135,7 +146,7 @@ export default function NationalPlayback({
   } | null>(null);
   // 재생 지역 안에서 고른 시군구. 지역 id로 묶여 있어 지역을 바꾸면 풀립니다.
   const [area, setArea] = useState<{ code: string; regionId: string } | null>(null);
-  // 지역 시트에서 포인터나 포커스가 있는 시군구. 지도에 미리 윤곽을 그립니다.
+  // 지역 시트에서 포인터나 포커스가 있는 시군구. 지도에서 배경색으로 강조합니다.
   const [previewArea, setPreviewArea] = useState<string | null>(null);
   const [sigungu, setSigungu] = useState<{ regionId: string; data: SigunguBoundaries } | null>(
     null,
@@ -200,14 +211,13 @@ export default function NationalPlayback({
         const canvas = gl.canvas;
         if (!(canvas instanceof HTMLCanvasElement)) return;
         const container = map.getContainer();
-        const mapCanvas = map.getCanvas();
-        // Deck can draw into its default 300×150 canvas before its first resize.
-        // Reveal the overlay only after a frame is drawn at the map's size.
+        // Hide frames rendered with Deck's initial viewport before it matches the map's layout.
+        // Compare CSS sizes only: the two canvases manage their backing buffers independently.
         const ready =
-          viewportWidth === container.clientWidth &&
-          viewportHeight === container.clientHeight &&
-          canvas.width === mapCanvas.width &&
-          canvas.height === mapCanvas.height;
+          viewportWidth > 0 &&
+          viewportHeight > 0 &&
+          Math.abs(viewportWidth - container.clientWidth) <= 1 &&
+          Math.abs(viewportHeight - container.clientHeight) <= 1;
         canvas.style.visibility = ready ? "visible" : "hidden";
       },
     });
@@ -303,7 +313,11 @@ export default function NationalPlayback({
         setMonth((value) =>
           Math.max(
             result.manifest.minMonth,
-            Math.min(result.manifest.maxMonth, value ?? result.manifest.maxMonth - 1),
+            Math.min(
+              LAST_AVAILABLE_MONTH,
+              result.manifest.maxMonth,
+              value ?? result.manifest.maxMonth - 1,
+            ),
           ),
         );
       })
@@ -313,7 +327,7 @@ export default function NationalPlayback({
       });
     return () => controller.abort();
   }, [selectedRegion, regionId, attempt, data]);
-  const max = data?.manifest.maxMonth ?? 0,
+  const max = Math.min(data?.manifest.maxMonth ?? 0, LAST_AVAILABLE_MONTH),
     min = data?.manifest.minMonth ?? 0;
   const currentMonth = Math.max(min, Math.min(max, month ?? min));
   const displayedMonth = data ? currentMonth : null;
@@ -431,6 +445,76 @@ export default function NationalPlayback({
     selectedDong?.regionId === regionId
       ? dongFeatures?.features.find((f) => f.properties.code === selectedDong.code)?.properties
       : null;
+  useEffect(() => {
+    if (!map) return;
+    // The business overlay is a separate canvas. Keep geographic fills in the base map.
+    const before = map
+      .getStyle()
+      .layers.find((layer) => layer.id.startsWith("subway-") || layer.type === "symbol")?.id;
+    for (const id of [AREA_HIGHLIGHTS, DONG_BACKGROUND]) {
+      map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer(
+        { id, source: id, type: "fill", paint: { "fill-color": ["to-color", ["get", "color"]] } },
+        before,
+      );
+    }
+    map.addLayer(
+      { id: DONG_BORDER, source: DONG_BACKGROUND, type: "line", paint: { "line-width": 0.7 } },
+      before,
+    );
+    return () => {
+      for (const id of [DONG_BORDER, DONG_BACKGROUND, AREA_HIGHLIGHTS]) {
+        if (map.getLayer(id)) map.removeLayer(id);
+      }
+      for (const id of [DONG_BACKGROUND, AREA_HIGHLIGHTS]) {
+        if (map.getSource(id)) map.removeSource(id);
+      }
+    };
+  }, [map]);
+  useEffect(() => {
+    if (!map) return;
+    map.getSource<GeoJSONSource>(DONG_BACKGROUND)?.setData({
+      type: "FeatureCollection",
+      features:
+        showDongs && dongFeatures
+          ? dongFeatures.features.map(({ geometry, properties }) => ({
+              type: "Feature",
+              geometry,
+              properties: { color: rgba(dongColor(properties, dongScale, palette)) },
+            }))
+          : [],
+    });
+    map.setPaintProperty(DONG_BORDER, "line-color", rgba([...palette.dongStroke, 110]));
+  }, [map, showDongs, dongFeatures, dongScale, palette]);
+  useEffect(() => {
+    if (!map) return;
+    const hoveredRegion = selectableBoundaries?.features.find(
+      (feature) => feature.properties.id === hoveredRegionId,
+    );
+    const preview = sigunguData?.features.find(
+      (feature) => feature.properties.code === previewArea,
+    );
+    const highlights: FeatureCollection<Polygon | MultiPolygon> = {
+      type: "FeatureCollection",
+      features: [],
+    };
+    if (hoveredRegion)
+      highlights.features.push({
+        ...hoveredRegion,
+        properties: { color: rgba([...palette.accent, 40]) },
+      });
+    if (areaFeature)
+      highlights.features.push({
+        ...areaFeature,
+        properties: { color: rgba([...palette.accent, 14]) },
+      });
+    if (preview)
+      highlights.features.push({
+        ...preview,
+        properties: { color: rgba([...palette.accent, 30]) },
+      });
+    map.getSource<GeoJSONSource>(AREA_HIGHLIGHTS)?.setData(highlights);
+  }, [map, selectableBoundaries, hoveredRegionId, sigunguData, previewArea, areaFeature, palette]);
   const locations = useMemo(
     () =>
       data
@@ -472,18 +556,8 @@ export default function NationalPlayback({
           data: selectableBoundaries,
           pickable: true,
           filled: true,
-          stroked: true,
-          getFillColor: (feature) =>
-            feature.properties.id === hoveredRegionId ? [...palette.accent, 40] : [0, 0, 0, 1],
-          getLineColor: (feature) =>
-            feature.properties.id === hoveredRegionId ? [...palette.accent, 255] : [0, 0, 0, 0],
-          getLineWidth: (feature) => (feature.properties.id === hoveredRegionId ? 2.5 : 0),
-          lineWidthUnits: "pixels",
-          updateTriggers: {
-            getFillColor: [hoveredRegionId, palette],
-            getLineColor: [hoveredRegionId, palette],
-            getLineWidth: [hoveredRegionId],
-          },
+          stroked: false,
+          getFillColor: [0, 0, 0, 0],
           onClick: (info) => {
             if (info.object) {
               changeRegion(info.object.properties.id);
@@ -493,72 +567,34 @@ export default function NationalPlayback({
           },
         })
       : null;
-    // 고른 시군구 바깥을 어둡게: 시군구를 뚫은 세계 폴리곤.
-    const maskLayer = areaFeature
-      ? new SolidPolygonLayer<{ polygon: [number, number][][] }>({
-          id: "sigungu-mask",
-          data: [
-            {
-              polygon: [
-                [
-                  [-180, -85],
-                  [180, -85],
-                  [180, 85],
-                  [-180, 85],
-                  [-180, -85],
-                ],
-                ...areaFeature.geometry.coordinates.map(
-                  (polygon) => polygon[0] as [number, number][],
-                ),
-              ],
-            },
-          ],
-          getPolygon: (d) => d.polygon,
-          getFillColor: [...palette.mapLand, theme === "dark" ? 165 : 150],
-          updateTriggers: { getFillColor: [palette, theme] },
-        })
-      : null;
-    const previewFeature = previewArea
-      ? sigunguData?.features.find((feature) => feature.properties.code === previewArea)
-      : undefined;
-    const previewLayer = previewFeature
-      ? new GeoJsonLayer<SigunguProperties>({
-          id: "sigungu-preview",
-          data: previewFeature,
-          filled: true,
-          stroked: true,
-          getFillColor: [...palette.accent, 30],
-          getLineColor: [...palette.accent, 230],
-          getLineWidth: 2,
-          lineWidthUnits: "pixels",
-          updateTriggers: { getFillColor: [palette], getLineColor: [palette] },
-        })
-      : null;
-    // 지역 전체를 골랐으면 그 지역 윤곽을 그립니다. 표시만 하고 pickable이 아닙니다.
     const regionFeature = !areaFeature
       ? boundaries?.features.find((feature) => feature.properties.id === regionId)
       : undefined;
     const regionOutline = regionFeature
-      ? new GeoJsonLayer<RegionProperties>({
+      ? new GeoJsonLayer<RegionProperties, PathStyleExtensionProps>({
           id: "region-outline",
           data: regionFeature,
           pickable: false,
           filled: false,
           stroked: true,
-          getLineColor: [...palette.accent, 255],
-          getLineWidth: 2.5,
+          getLineColor: theme === "dark" ? [163, 163, 163, 90] : [107, 107, 107, 90],
+          getLineWidth: 1.5,
           lineWidthUnits: "pixels",
-          updateTriggers: { getLineColor: [palette] },
+          getDashArray: [2, 2],
+          dashUnits: "pixels",
+          extensions: [new PathStyleExtension({ dash: true })],
+          updateTriggers: { getLineColor: [theme] },
         })
       : null;
     const areaOutline = areaFeature
       ? new GeoJsonLayer<SigunguProperties>({
           id: "sigungu-selected",
           data: areaFeature,
+          pickable: false,
           filled: false,
           stroked: true,
           getLineColor: [...palette.accent, 255],
-          getLineWidth: 2.5,
+          getLineWidth: 2,
           lineWidthUnits: "pixels",
           updateTriggers: { getLineColor: [palette] },
         })
@@ -570,12 +606,8 @@ export default function NationalPlayback({
             data: dongFeatures,
             pickable: true,
             filled: true,
-            stroked: true,
-            getFillColor: (feature) => dongColor(feature.properties, dongScale, palette),
-            getLineColor: [...palette.dongStroke, 110],
-            getLineWidth: 0.7,
-            lineWidthUnits: "pixels",
-            updateTriggers: { getFillColor: [dongScale, palette], getLineColor: [palette] },
+            stroked: false,
+            getFillColor: [0, 0, 0, 0],
             onClick: (info) => {
               if (!info.object) return false;
               setPlaying(false);
@@ -603,6 +635,7 @@ export default function NationalPlayback({
             );
           }
         }
+        if (group && map && hasRidershipAt(map, info.x, info.y)) group = undefined;
         if (group) setPlaying(false);
         hover.current(group ?? null, info.x, info.y);
         const id = info.object?.properties?.id;
@@ -610,7 +643,9 @@ export default function NationalPlayback({
         if (map) map.getCanvas().style.cursor = info.picked ? "pointer" : "";
       },
       getTooltip: (info) => {
+        const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
         if (info.layer?.id === "dong-net-change" && info.object) {
+          if (overStation()) return null;
           const p = info.object.properties;
           const delta = p.open - p.close;
           return {
@@ -623,7 +658,8 @@ export default function NationalPlayback({
         }
         const feature = info.object as
           Feature<Polygon | MultiPolygon, RegionProperties> | undefined;
-        if (!feature?.properties?.id || feature.properties.id === regionId) return null;
+        if (!feature?.properties?.id || feature.properties.id === regionId || overStation())
+          return null;
         return {
           text: feature.properties.name + " · 클릭하여 재생 지역 변경",
           style: {
@@ -634,11 +670,8 @@ export default function NationalPlayback({
       },
       layers: [
         regionLayer,
-        maskLayer,
         dongLayer,
-        previewLayer,
         regionOutline,
-        areaOutline,
         ...(data && binaryData
           ? [data.open, data.close].map(
               (points, kind) =>
@@ -711,6 +744,7 @@ export default function NationalPlayback({
             return true;
           },
         }),
+        areaOutline,
       ],
     });
   }, [
@@ -723,18 +757,14 @@ export default function NationalPlayback({
     map,
     regionId,
     selectableBoundaries,
-    hoveredRegionId,
     changeRegion,
     locations,
     overlappingLocations,
     showLocationCounts,
     dongFeatures,
-    dongScale,
     palette,
     theme,
     showDongs,
-    previewArea,
-    sigunguData,
     areaFeature,
     boundaries,
   ]);
@@ -762,8 +792,10 @@ export default function NationalPlayback({
   }, [data, monthlyCounts, from, currentMonth, min]);
   const series = useMemo(
     () =>
-      data && monthlyCounts ? activitySeries({ ...data.manifest, monthlyCounts }, codes, 3) : null,
-    [data, monthlyCounts, codes],
+      data && monthlyCounts
+        ? activitySeries({ ...data.manifest, maxMonth: max, monthlyCounts }, codes, 3)
+        : null,
+    [data, max, monthlyCounts, codes],
   );
   // 순위 패널용 모든 업종. 아래 합계는 업종 필터를 따릅니다.
   const allRows = useMemo(() => {

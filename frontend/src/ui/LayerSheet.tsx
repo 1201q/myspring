@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { ListOrdered, Map as MapIcon, TrainFront } from "lucide-react";
 import type { LayerKey, LayerState } from "./layers";
 import styles from "./LayerSheet.module.css";
 import { useDismiss } from "../lib/useDismiss";
+import { stackMapPanel } from "./mapPanelStack";
 
 const TILES: { key: LayerKey; label: string; note: string; Icon: typeof MapIcon }[] = [
   { key: "dong", label: "동별 증감", note: "개업 − 폐업", Icon: MapIcon },
@@ -15,6 +16,7 @@ type Props = { layers: LayerState; onToggle: (key: LayerKey) => void; onClose: (
 /** 레일의 레이어 버튼 옆 시트: 지도 레이어마다 타일 하나. */
 export default function LayerSheet({ layers, onToggle, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => stackMapPanel(root.current), []);
   useDismiss(root, onClose, { ignore: "[data-layer-trigger]" });
   useEffect(() => {
     root.current?.querySelector<HTMLElement>(`.${styles["ls-tile"]}`)?.focus();

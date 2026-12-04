@@ -1,7 +1,7 @@
 /* Bottom-centre playback bar. See the design system's PlaybackBar component. */
 .pb-wrap {
   position: absolute;
-  z-index: var(--z-chrome);
+  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
   bottom: var(--space-4);
   left: 50%;
   transform: translateX(-50%);
@@ -268,7 +268,6 @@
   position: absolute;
   bottom: calc(100% + var(--space-2));
   left: 96px;
-  z-index: var(--z-popover);
   width: 312px;
   --scroll-pad: var(--space-3);
   padding: var(--space-3);

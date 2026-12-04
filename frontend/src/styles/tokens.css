@@ -111,7 +111,7 @@
   --playbar-max: 820px;
   --z-map-overlay: 2;
   --z-chrome: 10;
-  --z-popover: 20;
+  --z-tooltip: 20;
   --z-toast: 30;
   --font-sans:
     "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",

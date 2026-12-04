@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, ListOrdered } from "lucide-react";
 import styles from "./RankPanel.module.css";
 import { formatCount } from "../lib/format";
+import { stackMapPanel } from "./mapPanelStack";
 
 export type RankRow = { id: string; code: number; name: string; open: number; close: number };
 type Props = {
@@ -65,6 +66,7 @@ export default function RankPanel({
   const selected = rows.find((r) => r.id === category);
   return (
     <section
+      ref={stackMapPanel}
       id="rank-panel"
       className={`${styles["rank"]} dn-glass`}
       aria-label={`${regionName} 업종별 개업 순위`}

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { ActivitySeries } from "./playbackSeries";
 import { formatMonth, monthIndex, monthNumber, monthYear } from "./playbackSeries";
 import styles from "./PlaybackBar.module.css";
 import { formatCount } from "../../lib/format";
 import { useDismiss } from "../../lib/useDismiss";
+import { stackMapPanel } from "../../ui/mapPanelStack";
 
 const UNITS = [
   { value: 1, label: "1개월" },
@@ -41,6 +42,10 @@ const fmt = formatCount;
 export default function PlaybackBar(props: Props) {
   const { min, max, current, from, unit, speed, playing, opens, closes, series } = props;
   const [picker, setPicker] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (picker) return stackMapPanel(root.current);
+  }, [picker]);
   const unitLabel = UNITS.find((u) => u.value === unit)?.label ?? "1개월";
   const nextSpeed = SPEEDS[(SPEEDS.indexOf(speed as (typeof SPEEDS)[number]) + 1) % SPEEDS.length];
   const nextUnit = UNITS[(UNITS.findIndex((u) => u.value === unit) + 1) % UNITS.length];
@@ -48,7 +53,7 @@ export default function PlaybackBar(props: Props) {
     .map((y) => ({ y, at: pct(monthIndex(y, 1), min, max) }))
     .filter((t) => t.at > 6 && t.at < 94);
   return (
-    <div className={styles["pb-wrap"]}>
+    <div className={styles["pb-wrap"]} ref={root}>
       <section className={`${styles["pb"]} dn-glass`} aria-label="시간 재생">
         <button
           type="button"

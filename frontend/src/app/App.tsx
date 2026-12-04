@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FeatureCollection, Point } from "geojson";
 import * as maplibregl from "maplibre-gl";
 import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -20,6 +20,7 @@ import SubwayOverlay from "../features/subway/SubwayOverlay";
 import MapRail from "../ui/MapRail";
 import LayerSheet from "../ui/LayerSheet";
 import InfoDock from "../ui/InfoDock";
+import { stackMapPanel } from "../ui/mapPanelStack";
 import { DEFAULT_LAYERS, DOCK_KEYS } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
 import { MAP_PALETTE } from "../lib/theme";
@@ -78,6 +79,7 @@ export default function App() {
     setPlaybackRegionVersion((v) => v + 1);
   }, []);
   const pinned = useRef(false);
+  const selectionPopup = useRef<HTMLDivElement | null>(null);
   const [isPinned, setIsPinned] = useState(false);
   const hoveredGroup = useRef<LocationGroup | null>(null);
   const [hoverPoint, setHoverPoint] = useState<{ x: number; y: number } | null>(null);
@@ -85,6 +87,10 @@ export default function App() {
   const [selected, setSelected] = useState<Business | null>(null);
   const [selectedPosition, setSelectedPosition] = useState<[number, number] | null>(null);
   const [locationIds, setLocationIds] = useState<number[]>([]);
+  const businessPopupOpen = !!selected || locationIds.length > 1;
+  useLayoutEffect(() => {
+    if (businessPopupOpen) return stackMapPanel(selectionPopup.current);
+  }, [businessPopupOpen]);
   const clearSelection = useCallback(() => {
     pinned.current = false;
     setIsPinned(false);
@@ -95,6 +101,24 @@ export default function App() {
     setLocationIds([]);
     setSelectedPosition(null);
   }, []);
+
+  useEffect(() => {
+    if (!mapInstance) return;
+    const closePinnedSelection = () => {
+      if (pinned.current) clearSelection();
+    };
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (selectionPopup.current && event.composedPath().includes(selectionPopup.current)) return;
+      closePinnedSelection();
+    };
+    mapInstance.on("movestart", closePinnedSelection);
+    // Close the old popup before the map handles a click on another point.
+    document.addEventListener("click", closeOnOutsideClick, true);
+    return () => {
+      mapInstance.off("movestart", closePinnedSelection);
+      document.removeEventListener("click", closeOnOutsideClick, true);
+    };
+  }, [mapInstance, clearSelection]);
   const [mapError, setMapError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [category, setCategory] = useState("");
@@ -376,6 +400,7 @@ export default function App() {
           </p>
         )}
         <div
+          ref={selectionPopup}
           className={`${popupStyles["selection-popup"]}${hoverPoint ? ` ${popupStyles["is-positioned"]}` : ""}${isPinned ? "" : ` ${popupStyles["is-hover"]}`}`}
           style={
             hoverPoint

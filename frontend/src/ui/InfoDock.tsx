@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import type { DockKey } from "./layers";
 import { DOCK_LABEL } from "./layers";
 import styles from "./InfoDock.module.css";
+import { stackMapPanel } from "./mapPanelStack";
 
 type Props = {
   tabs: DockKey[];
@@ -15,7 +16,11 @@ type Props = {
 /** Bottom-right card that exists only while a dock layer is on. One tab per such layer. */
 export default function InfoDock({ tabs, active, onTab, onClose, bodyRef }: Props) {
   return (
-    <section className={`${styles["dock"]} dn-glass-strong`} aria-label="레이어 정보">
+    <section
+      ref={stackMapPanel}
+      className={`${styles["dock"]} dn-glass-strong`}
+      aria-label="레이어 정보"
+    >
       <div className={styles["dock-head"]}>
         <div className={styles["dock-tabs"]} role="tablist" aria-label="켜진 레이어">
           {tabs.map((key) => (

@@ -17,6 +17,14 @@ import { formatMonth } from "../playback/playbackSeries";
 import dockStyles from "../../ui/DockContent.module.css";
 import styles from "./SubwayOverlay.module.css";
 import { localFiles, publicFiles } from "./ridershipFeeds";
+import {
+  RIDERSHIP_MIN_ZOOM as MIN_ZOOM,
+  RIDERSHIP_SOURCE_ID,
+  metropolitanShifts,
+  stationLayerId,
+  stationShifts,
+} from "./ridershipLayers";
+import { stackMapPanel } from "../../ui/mapPanelStack";
 
 type MonthlyCount = [boardings: number, alightings: number, days: number];
 type Station = {
@@ -47,11 +55,7 @@ type Props = {
   lines: ReadonlyArray<{ id: string; name: string; color: string }>;
 };
 
-export const RIDERSHIP_SOURCE_ID = "subway-ridership";
-const shifts = [0, -16, 16] as const;
-const metropolitanShifts = [0, -16, 16, -32, 32] as const;
 const LEGEND = [1000, 10000, 30000];
-const MIN_ZOOM = 9;
 const number = new Intl.NumberFormat("ko-KR");
 const daily = ([, alightings, days]: MonthlyCount) => Math.round(alightings / days);
 /** 원 반지름(px): 면적이 하루 평균 하차에 비례. 지도 레이어와 범례가 같은 식을 씁니다. */
@@ -79,6 +83,7 @@ export default function SubwayRidership({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState("");
+  const [hovered, setHovered] = useState("");
   const [query, setQuery] = useState("");
   const [showCircles, setShowCircles] = useState(true);
   const [zoom, setZoom] = useState(() => map?.getZoom() ?? MIN_ZOOM);
@@ -98,7 +103,15 @@ export default function SubwayRidership({
   const visibleStations = visibleFeeds?.flatMap((feed) =>
     feed.stations.filter((item) => !route || item.routes.includes(route)),
   );
-  const station = visibleStations?.find((item) => item.id === picked);
+  const pickedStation = visibleStations?.find((item) => item.id === picked);
+  const hoveredStation =
+    hovered && showCircles && zoom >= MIN_ZOOM
+      ? visibleStations?.find(
+          (item) => item.id === hovered && (!metropolitan || item.months[monthKey]),
+        )
+      : undefined;
+  const station = pickedStation ?? hoveredStation;
+  const isPreview = !!station && !pickedStation;
   const stationFeed = visibleFeeds?.find((feed) => station && feed.stations.includes(station));
   const override = stationFeed?.sourceOverride;
   const sources = Object.entries(station?.sourceChanges ?? {});
@@ -171,14 +184,14 @@ export default function SubwayRidership({
   }, [map]);
 
   const hasData = !!data;
-  const offsets = metropolitan ? metropolitanShifts : shifts;
+  const offsets = metropolitan ? metropolitanShifts : stationShifts;
   useEffect(() => {
     if (!map || !active || !hasData) return;
     map.addSource(RIDERSHIP_SOURCE_ID, {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
     });
-    const layers = offsets.map((shift) => `${RIDERSHIP_SOURCE_ID}-${shift}`);
+    const layers = offsets.map(stationLayerId);
     const before = map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
     offsets.forEach((shift, index) =>
       map.addLayer(
@@ -224,17 +237,43 @@ export default function SubwayRidership({
     );
     const click = (event: MapLayerMouseEvent) => {
       const id = event.features?.[0]?.properties?.stationId;
-      if (typeof id === "string") setPicked(id);
+      if (typeof id === "string") {
+        setHovered("");
+        setPicked(id);
+      }
+    };
+    const move = (event: MapLayerMouseEvent) => {
+      const id = event.features?.[0]?.properties?.stationId;
+      setHovered(typeof id === "string" && !map.isMoving() ? id : "");
+    };
+    const clearHover = () => setHovered("");
+    const closeStation = () => {
+      clearHover();
+      setPicked("");
+    };
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (!event.composedPath().includes(popupHost)) closeStation();
     };
     const enter = () => (map.getCanvas().style.cursor = "pointer");
-    const leave = () => (map.getCanvas().style.cursor = "");
+    const leave = () => {
+      map.getCanvas().style.cursor = "";
+      clearHover();
+    };
     map.on("click", layers, click);
+    map.on("mousemove", layers, move);
     map.on("mouseenter", layers, enter);
     map.on("mouseleave", layers, leave);
+    map.on("movestart", closeStation);
+    // Dismiss the old popup before a click can select another station.
+    document.addEventListener("click", closeOnOutsideClick, true);
     return () => {
       map.off("click", layers, click);
+      map.off("mousemove", layers, move);
       map.off("mouseenter", layers, enter);
       map.off("mouseleave", layers, leave);
+      map.off("movestart", closeStation);
+      document.removeEventListener("click", closeOnOutsideClick, true);
+      leave();
       for (const shift of offsets) {
         for (const layer of [
           `${RIDERSHIP_SOURCE_ID}-${shift}-selected`,
@@ -244,7 +283,7 @@ export default function SubwayRidership({
       }
       if (map.getSource(RIDERSHIP_SOURCE_ID)) map.removeSource(RIDERSHIP_SOURCE_ID);
     };
-  }, [map, active, hasData, offsets]);
+  }, [map, active, hasData, offsets, popupHost]);
 
   useEffect(() => {
     if (!map || !active || !hasData || !map.getSource(RIDERSHIP_SOURCE_ID)) return;
@@ -295,19 +334,24 @@ export default function SubwayRidership({
       maxWidth: "none",
       closeButton: false,
       closeOnClick: false,
-      className: styles["station-shell"],
+      focusAfterOpen: !isPreview,
+      className: isPreview
+        ? `${styles["station-shell"]} ${styles["station-preview"]}`
+        : styles["station-shell"],
     })
       .setLngLat(station.coordinates)
       .setDOMContent(popupHost)
       .addTo(map);
+    const unstack = stackMapPanel(popup.getElement());
     return () => {
+      unstack?.();
       popup.remove();
     };
-  }, [map, active, station, popupHost]);
+  }, [map, active, station, popupHost, isPreview]);
 
   const pick = (item: Station) => {
-    setPicked(item.id);
     map?.easeTo({ center: item.coordinates, zoom: Math.max(map.getZoom(), 12), duration: 600 });
+    setPicked(item.id);
   };
 
   if (!active) return null;
@@ -433,7 +477,7 @@ export default function SubwayRidership({
                         <li key={item.id}>
                           <button
                             type="button"
-                            aria-pressed={item.id === station?.id}
+                            aria-pressed={item.id === picked}
                             onClick={() => pick(item)}
                           >
                             <span className={`${styles.rank} dn-num`}>{rank}</span>
@@ -519,14 +563,19 @@ export default function SubwayRidership({
                 </span>
               )}
               <span className={`${styles.eyebrow} dn-num`}>{monthLabel}</span>
-              <button
-                type="button"
-                className={styles.close}
-                aria-label="역 상세 닫기"
-                onClick={() => setPicked("")}
-              >
-                <X aria-hidden="true" />
-              </button>
+              {!isPreview && (
+                <button
+                  type="button"
+                  className={styles.close}
+                  aria-label="역 상세 닫기"
+                  onClick={() => {
+                    setHovered("");
+                    setPicked("");
+                  }}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              )}
             </div>
             <h3>{station.label}</h3>
             {totals ? (
@@ -575,7 +624,7 @@ export default function SubwayRidership({
                 </div>
               </>
             )}
-            {stationSource && (
+            {!isPreview && stationSource && (
               <a href={stationSource.source} target="_blank" rel="noreferrer">
                 원천 데이터 보기
                 <ExternalLink aria-hidden="true" />

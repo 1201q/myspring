@@ -1,7 +1,7 @@
 /* Bottom-right info dock. See the design system's InfoDock component. */
 .dock {
   position: absolute;
-  z-index: var(--z-chrome);
+  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
   right: var(--space-4);
   bottom: calc(var(--space-4) + 60px + var(--space-4));
   width: var(--dock-w);

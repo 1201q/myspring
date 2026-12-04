@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, MapPin, Search, Store } from "lucide-react";
 import type { AreaOption, SigunguProperties } from "../data/sigungu";
 import styles from "./FilterCapsule.module.css";
 import { formatCount } from "../lib/format";
 import { useDismiss } from "../lib/useDismiss";
+import { stackMapPanel } from "./mapPanelStack";
 
 type Option = { id: string; name: string };
 type Props = {
@@ -55,6 +56,10 @@ export default function FilterCapsule({
   const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const sheetId = useId();
+
+  useLayoutEffect(() => {
+    if (open) return stackMapPanel(root.current);
+  }, [open]);
 
   useDismiss(root, () => setOpen(null), { active: !!open });
 

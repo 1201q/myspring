@@ -8,7 +8,8 @@ import styles from "./SubwayOverlay.module.css";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import { fetchJson } from "../../lib/fetchJson";
-import SubwayRidership, { RIDERSHIP_SOURCE_ID } from "./SubwayRidership";
+import SubwayRidership from "./SubwayRidership";
+import { RIDERSHIP_SOURCE_ID } from "./ridershipLayers";
 import { hasRidership } from "./ridershipFeeds";
 import { formatMonth } from "../playback/playbackSeries";
 
@@ -89,6 +90,7 @@ export default function SubwayOverlay({
 }: Props) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"lines" | "ridership">("lines");
+  const [ridershipDock, setRidershipDock] = useState<HTMLDivElement | null>(null);
   const [selection, setSelection] = useState({ id: "", version: 0 });
   const selected = selection.version === playbackRegionVersion ? selection.id : "";
   const [region, setRegion] = useState("seoul");
@@ -406,6 +408,7 @@ export default function SubwayOverlay({
               </p>
             </>
           )}
+          {ridershipView && <div ref={setRidershipDock} />}
         </>,
         dock,
       )
@@ -418,7 +421,7 @@ export default function SubwayOverlay({
         region={region}
         month={playbackMonth}
         route={selected}
-        dock={ridershipView ? dock : null}
+        dock={dock && ridershipView ? ridershipDock : null}
         theme={theme}
         lines={dataset?.manifest.lines ?? noLines}
       />
