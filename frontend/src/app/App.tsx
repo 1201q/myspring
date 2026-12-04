@@ -372,6 +372,8 @@ export default function App() {
               showDongs={layers.dong}
               showSgis={layers.sgis}
               sgisDock={dockOpen && activeDockTab === "sgis" ? dockBody : null}
+              showPopulation={layers.population}
+              populationDock={dockOpen && activeDockTab === "population" ? dockBody : null}
               showRanks={layers.rank}
               dongDock={dockOpen && activeDockTab === "dong" ? dockBody : null}
               theme={theme}

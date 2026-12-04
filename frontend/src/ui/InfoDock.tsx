@@ -1,4 +1,4 @@
-import { Grid2X2, Map as MapIcon, TrainFront, X } from "lucide-react";
+import { Grid2X2, Map as MapIcon, TrainFront, Users, X } from "lucide-react";
 import type { DockKey } from "./layers";
 import { DOCK_LABEL } from "./layers";
 import styles from "./InfoDock.module.css";
@@ -16,6 +16,7 @@ type Props = {
 /** Same icons as the layer sheet tiles. */
 const ICONS: Record<DockKey, typeof MapIcon> = {
   dong: MapIcon,
+  population: Users,
   sgis: Grid2X2,
   subway: TrainFront,
 };

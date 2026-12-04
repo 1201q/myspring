@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { ListOrdered, Map as MapIcon, TrainFront, Grid2X2 } from "lucide-react";
+import { ListOrdered, Map as MapIcon, TrainFront, Grid2X2, Users } from "lucide-react";
 import type { LayerKey, LayerState } from "./layers";
 import styles from "./LayerSheet.module.css";
 import { useDismiss } from "../lib/useDismiss";
@@ -14,6 +14,7 @@ const SECTIONS: { title: string; rule: string; radio: boolean; tiles: Tile[] }[]
     radio: true,
     tiles: [
       { key: "dong", label: "동별 증감", note: "개업 − 폐업", Icon: MapIcon },
+      { key: "population", label: "인구·세대", note: "주민등록 · 월별", Icon: Users },
       { key: "sgis", label: "SGIS 통계", note: "2015–2024", Icon: Grid2X2 },
     ],
   },

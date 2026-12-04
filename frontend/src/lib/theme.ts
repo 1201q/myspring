@@ -20,6 +20,7 @@ export type MapPalette = {
   dong: [RGB, RGB, RGB, RGB, RGB, RGB, RGB];
   dongEmpty: [number, number, number, number];
   stat: [RGB, RGB, RGB, RGB, RGB];
+  statDown: [RGB, RGB, RGB];
 };
 
 export const MAP_PALETTE: Record<Theme, MapPalette> = {
@@ -53,6 +54,11 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [151, 103, 191],
       [199, 146, 238],
     ],
+    statDown: [
+      [42, 50, 56],
+      [70, 83, 92],
+      [111, 130, 144],
+    ],
   },
   light: {
     open: [19, 161, 137],
@@ -84,6 +90,11 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [140, 98, 184],
       [99, 57, 154],
     ],
+    statDown: [
+      [221, 226, 229],
+      [179, 190, 197],
+      [127, 143, 153],
+    ],
   },
 };
 
@@ -105,3 +116,13 @@ export function statClasses(count: number, palette: MapPalette): RGB[] {
     return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGB;
   });
 }
+
+export function statChange(value: number, strength: number, palette: MapPalette): RGB {
+  if (value === 0) return palette.dong[3];
+  const step = strength > 0.66 ? 2 : strength > 0.33 ? 1 : 0;
+  return value < 0
+    ? palette.statDown[step]
+    : [palette.stat[1], palette.stat[2], palette.stat[4]][step];
+}
+
+export const rgb = ([r, g, b]: RGB) => `rgb(${r}, ${g}, ${b})`;
