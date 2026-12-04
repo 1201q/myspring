@@ -19,6 +19,32 @@ test("age shares, zero population and missing previous months retain their disti
     populationColor(0, 1, "population", MAP_PALETTE.dark),
   );
 });
+test("population fills use the stat ramp, never accent or the open/close colours", () => {
+  for (const palette of Object.values(MAP_PALETTE)) {
+    const rgb = (c) => c.slice(0, 3).join(",");
+    const banned = new Set(
+      [palette.accent, palette.open, palette.close, ...palette.dong.filter((_, i) => i !== 3)].map(
+        rgb,
+      ),
+    );
+    assert.deepEqual(populationColor(0, 100, "population", palette).slice(0, 3), palette.stat[0]);
+    assert.deepEqual(populationColor(100, 100, "population", palette).slice(0, 3), palette.stat[4]);
+    assert.deepEqual(populationColor(50, 100, "households", palette).slice(0, 3), palette.stat[2]);
+    assert.deepEqual(
+      populationColor(-100, 100, "change", palette).slice(0, 3),
+      palette.statDown[2],
+    );
+    assert.deepEqual(populationColor(-10, 100, "change", palette).slice(0, 3), palette.statDown[0]);
+    assert.deepEqual(populationColor(0, 100, "change", palette).slice(0, 3), palette.dong[3]);
+    assert.deepEqual(populationColor(100, 100, "change", palette).slice(0, 3), palette.stat[4]);
+    for (const metric of ["population", "change"])
+      for (const value of [-100, -50, 0, 30, 70, 100])
+        assert.ok(
+          !banned.has(rgb(populationColor(value, 100, metric, palette))),
+          `${metric} ${value}`,
+        );
+  }
+});
 test("all published regions match boundaries, dimensions, population totals and source hashes", async () => {
   const source = JSON.parse(
     await readFile(new URL("../../../public/data/population/source.json", import.meta.url)),

@@ -1,5 +1,6 @@
 import type { DongBoundaries } from "../dong/dongStatistics";
 import type { MapPalette } from "../../lib/theme";
+import { STAT_ALPHA, statChange } from "../../lib/theme.ts";
 
 export type PopulationRow = { population: number; households: number; ages: number[] };
 export type PopulationDataset = {
@@ -38,6 +39,15 @@ export function populationValue(
         : null;
   }
 }
+/** Classes for level metrics: equal fifths of the current scale (legend: `populationBreaks`). */
+export const POPULATION_CLASSES = 5;
+export const populationBreaks = (scale: number) =>
+  Array.from({ length: POPULATION_CLASSES + 1 }, (_, i) => (scale * i) / POPULATION_CLASSES);
+
+/**
+ * Fill colour: level metrics use the stat ramp in five classes; the change metric is diverging
+ * (stat-down for decreases, dong-even for none, stat for increases). Never accent or open/close.
+ */
 export function populationColor(
   value: number | null,
   scale: number,
@@ -45,27 +55,10 @@ export function populationColor(
   palette: MapPalette,
 ): [number, number, number, number] {
   if (value === null) return palette.dongEmpty;
-  const strength = Math.abs(value) / Math.max(1, scale);
-  if (metric === "change")
-    return [
-      ...palette.dong[
-        value === 0
-          ? 3
-          : value < 0
-            ? strength > 0.66
-              ? 0
-              : strength > 0.33
-                ? 1
-                : 2
-            : strength > 0.66
-              ? 6
-              : strength > 0.33
-                ? 5
-                : 4
-      ],
-      165,
-    ];
-  return [...palette.accent, Math.round(35 + Math.min(1, strength) * 155)];
+  const strength = Math.min(1, Math.abs(value) / Math.max(1, scale));
+  if (metric === "change") return [...statChange(value, strength, palette), STAT_ALPHA];
+  const index = Math.min(POPULATION_CLASSES - 1, Math.floor(strength * POPULATION_CLASSES));
+  return [...palette.stat[index], STAT_ALPHA];
 }
 export function validPopulationDataset(
   value: PopulationDataset,

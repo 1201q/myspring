@@ -21,7 +21,9 @@
 - **글래스는 세 단계뿐**입니다(`src/styles/glass.css`): `dn-glass-sm`(칩·툴팁·토스트), `dn-glass`(늘 떠 있는 것), `dn-glass-strong`(시트·독·팝업).
   - 블러 없는 반투명 배경, 그라디언트는 쓰지 않습니다.
   - 시트·피커는 다른 글래스의 **자식이 아니라 형제**로 둡니다. `backdrop-filter`가 겹치면 안쪽 블러가 지도를 흐리지 못합니다.
-- 색은 데이터에만: 개업 `open`(채운 점), 폐업 `close`(빈 고리), 동별 증감 `dong-*`. 상호작용·선택·포커스는 `accent`, 선택 상태는 반전(`selected`/`on-selected`). 개업·폐업은 항상 점/고리 모양을 색과 함께 씁니다.
+- 색은 데이터에만: 개업 `open`(채운 점), 폐업 `close`(빈 고리), 동별 증감 `dong-*`, 통계(인구·세대, SGIS) `stat-*`. 상호작용·선택·포커스는 `accent`, 선택 상태는 반전(`selected`/`on-selected`). 개업·폐업은 항상 점/고리 모양을 색과 함께 씁니다.
+  - 통계 면은 `lib/theme.ts`의 `statClasses(구간 수)`(순차)와 `statChange`(증감: 감소 `statDown`, 증가 `stat`)만 씁니다. `accent`나 `open`·`close`로 통계를 칠하지 않습니다(`population.test.mjs`가 검사).
+  - 상권 영역·상권 길·버스정류장 같은 맥락 레이어는 무채색(`context-line`, `context-line-strong`, `stop`)과 선 모양(점선·실선·네모)으로만 그리고, 고른 것만 `accent`로 표시합니다.
 - 숫자에는 `dn-num`(tabular-nums), 천 단위는 `toLocaleString("ko-KR")`. 월은 `2024.03`(`playbackSeries.ts`의 `formatMonth`), 일자는 `2019.05.14`(`lib/format.ts`의 `formatDate`), 기간은 `2024.01 – 2024.03`.
 - 아이콘은 `lucide-react`(선 1.75). 문자 기호(▶, ×, ▾)나 이모지를 아이콘으로 쓰지 않습니다. 글꼴은 Pretendard(`pretendard` 패키지).
 - 문구: 존댓말, 짧게. 화면에는 '개업/폐업'('인허가'는 날짜 이름과 집계 설명에서만). 자료가 말하는 것보다 세게 말하지 않습니다 — 폐업일이 없으면 '영업 중'이 아니라 '폐업 기록 없음'.
@@ -40,6 +42,8 @@
 | 위 가운데 | 오류 토스트 | `features/playback/NationalPlayback.tsx`의 `.toasts` |
 
 - 아래쪽 92px(재생 바 + 여백)는 재생 바 전용입니다. 순위 패널과 정보 독은 그 위에서 멈춥니다. 새 플로팅 요소를 넣으면 1440·820·375px에서 서로 겹치지 않는지 확인합니다.
+- 레이어 시트는 세 묶음입니다. **지도 칠하기**(동별 증감·인구·세대·SGIS)는 하나만 켜집니다(`ui/layers.ts`의 `toggleLayerState`, 라디오). **위에 겹치기**(상권 영역·상권 길·지하철·버스)는 여럿, **패널**은 개업 순위. 칠하기 레이어끼리 우선순위 규칙을 새로 만들지 않습니다.
+- 정보 독 탭은 아이콘 탭(고른 탭만 이름), 순서는 `DOCK_KEYS`(칠하기 → 겹치기). 통계·맥락 탭 내용은 `ui/StatParts.tsx`의 조각으로 같은 순서를 지킵니다: `StatHead`(이름 + 기준 시점 `When`) → `Segmented`/`Chips`/`YearStepper` → `ClassLegend` 또는 `ContextKey` → 고른 곳 카드 → `Note` → `Source`. 네이티브 `<select>`와 문자(■) 범례를 쓰지 않습니다. 재생 월을 따르는 자료는 `When linked`(점선)로 구분합니다.
 - 정보 독은 틀과 탭만 그리고, 탭 내용은 자료를 가진 컴포넌트가 `createPortal`로 넣습니다(동별 증감 → `NationalPlayback.tsx`, 지하철 → `SubwayOverlay.tsx`). 새 레이어도 같은 방식으로 붙입니다.
 - 시군구로 좁혀 보기: 재생 자료는 시도 단위 그대로이고 브라우저에서 거릅니다. 동별 Worker(`features/dong/dongStatistics.worker.ts`)가 점마다 행정동을 배정하면,
   행정동 코드 앞 5자리 = 시군구로 `data/sigungu.ts`가 점 필터(deck.gl 두 번째 필터 카테고리)와 `monthlyCounts`와 같은 모양의 시군구 집계를 만듭니다.

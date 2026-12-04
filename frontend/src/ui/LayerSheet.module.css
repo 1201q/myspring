@@ -4,8 +4,10 @@
   z-index: var(--z-popover);
   top: var(--space-4);
   right: calc(var(--space-4) + var(--control-lg) + 2px + var(--space-3));
-  width: var(--panel-w);
+  width: 316px;
   max-width: calc(100% - 100px);
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
   padding: var(--space-3);
   border-radius: var(--radius-lg);
   animation: ls-in 0.12s ease-out;
@@ -81,6 +83,59 @@
 }
 .ls-tile[aria-pressed="true"] small {
   color: var(--accent);
+}
+/* Sections: fill (one at a time), overlay, panel. */
+.ls-sec + .ls-sec {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--divider);
+}
+.ls-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 4px var(--space-2);
+}
+.ls-sec-head h3 {
+  margin: 0;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.ls-sec-head small {
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+/* Radio tiles carry a small dot, filled with accent on the one that paints the map. */
+.ls-tile[role="radio"] {
+  position: relative;
+}
+.ls-tile[role="radio"]::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-subtle);
+}
+.ls-tile[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ls-tile[aria-checked="true"] small {
+  color: var(--accent);
+}
+.ls-tile[role="radio"][aria-checked="true"]::after {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--glass-strong);
 }
 .ls-foot {
   margin: var(--space-3) 4px 2px;

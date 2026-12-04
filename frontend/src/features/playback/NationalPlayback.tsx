@@ -361,6 +361,8 @@ export default function NationalPlayback({
   // 동별 Worker가 시군구 필터용 점 배정도 하므로, 둘 중 하나만 필요해도 돌립니다.
   const dong = useDongStatistics(showDongs || !!areaCode, data, from, currentMonth, codes);
   const sgis = useSgisGrid(showSgis, map);
+  // 행정동 clicked on the SGIS layer; kept across metric and year changes.
+  const [sgisPick, setSgisPick] = useState<string | null>(null);
   const {
     grid: sgisGrid,
     metric: sgisMetric,
@@ -368,6 +370,10 @@ export default function NationalPlayback({
     mode: sgisMode,
     meters: sgisMeters,
   } = sgis;
+  const sgisSelected =
+    sgisPick && sgis.grid && sgis.mode === "dong"
+      ? sgis.grid.features.find((feature) => feature.properties.code === sgisPick)
+      : undefined;
   const population = usePopulation(showPopulation, regionId);
   const populationMonth = formatMonth(currentMonth).replace(".", "-");
   const populationMonthIndex = population.data?.months.indexOf(populationMonth) ?? -1;
@@ -627,7 +633,20 @@ export default function NationalPlayback({
     const sgisBoundary = area?.regionId === regionId ? areaFeature : regionFeature;
     const sgisLayer =
       sgisGrid && sgisBoundary
-        ? sgisGridLayer(sgisGrid, sgisMetric, sgisMode, sgisMeters, palette)
+        ? sgisGridLayer(sgisGrid, sgisMetric, sgisMode, sgisMeters, palette, setSgisPick)
+        : null;
+    const sgisOutline =
+      sgisLayer && sgisSelected
+        ? new GeoJsonLayer({
+            id: "sgis-selected",
+            data: sgisSelected,
+            filled: false,
+            stroked: true,
+            getLineColor: [...palette.accent, 255],
+            getLineWidth: 2.5,
+            lineWidthUnits: "pixels",
+            updateTriggers: { getLineColor: [palette] },
+          })
         : null;
     const sgisMask =
       sgisLayer && sgisBoundary
@@ -786,6 +805,7 @@ export default function NationalPlayback({
         regionLayer,
         sgisMask,
         sgisLayer,
+        sgisOutline,
         maskLayer,
         dongLayer,
         populationLayer,
@@ -892,6 +912,7 @@ export default function NationalPlayback({
     sgisYear,
     sgisMode,
     sgisMeters,
+    sgisSelected,
     populationFeatures,
     populationScale,
     populationMetric,
@@ -970,10 +991,26 @@ export default function NationalPlayback({
           onSelectId(id);
         }}
       />
-      {sgisDock && createPortal(<SgisGridPanel {...sgis} palette={palette} />, sgisDock)}
+      {sgisDock &&
+        createPortal(
+          <SgisGridPanel
+            {...sgis}
+            palette={palette}
+            onZoom={() => map?.easeTo({ zoom: sgis.minZoom, duration: 400 })}
+            selection={
+              sgisSelected
+                ? { name: sgisSelected.properties.name ?? "", value: sgisSelected.properties.value }
+                : null
+            }
+            onClear={() => setSgisPick(null)}
+            currentZoom={sgis.zoom}
+          />,
+          sgisDock,
+        )}
       {populationDock &&
         createPortal(
           <PopulationPanel
+            palette={palette}
             metric={populationMetric}
             onMetric={setPopulationMetric}
             month={populationMonth}

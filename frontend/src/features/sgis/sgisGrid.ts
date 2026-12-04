@@ -7,7 +7,7 @@ import type { FeatureCollection, MultiPolygon, Polygon, Position } from "geojson
 import type { Map as LibreMap } from "maplibre-gl";
 import { formatCount } from "../../lib/format";
 import type { MapPalette } from "../../lib/theme";
-import { populationColor } from "../population/population";
+import { STAT_ALPHA, statClasses } from "../../lib/theme.ts";
 
 const populationBins = [0, 1, 2000, 5000, 15000, 30000];
 const sexBins = [0, 1, 1000, 2500, 7500, 15000];
@@ -26,7 +26,7 @@ export const SGIS_METRICS = {
 };
 export type SgisMetric = keyof typeof SGIS_METRICS;
 export type SgisMode = "dong" | "grid";
-type SgisProperties = { name?: string; value: number | null };
+type SgisProperties = { name?: string; code?: string; value: number | null };
 type Census = FeatureCollection<Polygon | MultiPolygon, SgisProperties>;
 type DongSource = FeatureCollection<
   Polygon | MultiPolygon,
@@ -50,16 +50,9 @@ export const sgisBins = (mode: SgisMode, metric: SgisMetric, meters: SgisGridSca
   mode === "dong" ? SGIS_METRICS[metric].bins : SGIS_GRID_SCALES[meters].bins;
 export const formatSgisValue = (value: number, metric: SgisMetric) =>
   `${formatCount(value)}${SGIS_METRICS[metric].unit}`;
+/** One stat-ramp colour per class (bins are class minimums), as drawn on the map and in the legend. */
 export function sgisColors(bins: number[], palette: MapPalette): Color[] {
-  return bins.map((_, index) => {
-    const [red, green, blue, alpha] = populationColor(
-      index,
-      bins.length - 1,
-      "population",
-      palette,
-    );
-    return [red, green, blue, Math.round(alpha * 0.75)];
-  });
+  return statClasses(bins.length, palette).map((color) => [...color, STAT_ALPHA]);
 }
 export const SGIS_MASK_ID = "sgis-region-mask";
 
@@ -192,6 +185,7 @@ export function useSgisGrid(enabled: boolean, map: LibreMap | null) {
           ...feature,
           properties: {
             name: feature.properties.name,
+            code: feature.properties.code,
             value:
               (metric === "population"
                 ? feature.properties.population[yearIndex]
@@ -255,6 +249,8 @@ export function useSgisGrid(enabled: boolean, map: LibreMap | null) {
 
   return {
     grid,
+    /** Current map zoom while a fine grid is watched (for "줌 9부터 · 지금 7.4"). */
+    zoom: currentViewport?.zoom ?? null,
     boundaryDate: index?.boundaryDate ?? null,
     mode,
     meters,
@@ -302,6 +298,8 @@ export function sgisGridLayer(
   mode: SgisMode,
   meters: SgisGridScale,
   palette: MapPalette,
+  /** Dong mode: called with the clicked 행정동 code. */
+  onPick?: (code: string | null) => void,
 ) {
   const bins = sgisBins(mode, metric, meters);
   const colors = sgisColors(bins, palette);
@@ -309,6 +307,11 @@ export function sgisGridLayer(
     id: "sgis-grid",
     data: grid,
     pickable: true,
+    onClick: (info) => {
+      if (mode !== "dong" || !onPick) return false;
+      onPick(info.object?.properties.code ?? null);
+      return true;
+    },
     extensions: [new MaskExtension()],
     maskId: SGIS_MASK_ID,
     maskByInstance: false,

@@ -11,10 +11,14 @@ import type { Theme } from "../../lib/theme";
 import { polygonsOf, ringBounds } from "../../lib/geo";
 import dockStyles from "../../ui/DockContent.module.css";
 import styles from "./CommercialOverlay.module.css";
+import { Chips, ContextKey, StatHead, When } from "../../ui/StatParts";
+import parts from "../../ui/StatParts.module.css";
 
 const SOURCE = "commercial-boundaries";
 const FILL = "commercial-fill";
 const LINE = "commercial-outline";
+/** Solid accent outline for the selected area only (dash patterns cannot vary per feature). */
+const LINE_SELECTED = "commercial-outline-selected";
 const sourceUrl = "https://www.data.go.kr/data/15090955/fileData.do";
 type Dataset = Awaited<ReturnType<typeof loadCommercialBoundaries>>;
 type Props = {
@@ -120,8 +124,12 @@ export default function CommercialOverlay({
       { id: LINE, type: "line", source: SOURCE, minzoom: 9, paint: { "line-opacity": 0 } },
       before,
     );
+    map.addLayer(
+      { id: LINE_SELECTED, type: "line", source: SOURCE, minzoom: 9, paint: { "line-opacity": 0 } },
+      before,
+    );
     return () => {
-      for (const id of [LINE, FILL]) if (map.getLayer(id)) map.removeLayer(id);
+      for (const id of [LINE_SELECTED, LINE, FILL]) if (map.getLayer(id)) map.removeLayer(id);
       if (map.getSource(SOURCE)) map.removeSource(SOURCE);
     };
   }, [map, dataset]);
@@ -129,8 +137,9 @@ export default function CommercialOverlay({
   useEffect(() => {
     if (!map || !dataset) return;
     const palette = MAP_PALETTE[theme];
-    for (const id of [FILL, LINE])
+    for (const id of [FILL, LINE, LINE_SELECTED])
       map.setLayoutProperty(id, "visibility", enabled ? "visible" : "none");
+    map.setFilter(LINE_SELECTED, ["==", ["get", "id"], visibleSelectedId]);
     for (const id of [FILL, LINE])
       map.setFilter(
         id,
@@ -138,26 +147,22 @@ export default function CommercialOverlay({
           ? null
           : ["in", ["get", "id"], ["literal", visibleFeatures.map((f) => f.properties.id)]],
       );
+    // Context layer: no fill colour except the selected area (accent-soft). The near-zero fill
+    // elsewhere only keeps areas clickable.
     map.setPaintProperty(FILL, "fill-color", palette.accentHex);
     map.setPaintProperty(FILL, "fill-opacity", [
       "case",
       ["==", ["get", "id"], visibleSelectedId],
-      0.2,
-      0.04,
+      0.16,
+      0.01,
     ]);
-    map.setPaintProperty(LINE, "line-color", [
-      "case",
-      ["==", ["get", "id"], visibleSelectedId],
-      palette.accentHex,
-      palette.inkMutedHex,
-    ]);
-    map.setPaintProperty(LINE, "line-opacity", 0.9);
-    map.setPaintProperty(LINE, "line-width", [
-      "case",
-      ["==", ["get", "id"], visibleSelectedId],
-      3,
-      1,
-    ]);
+    map.setPaintProperty(LINE, "line-color", palette.contextLine);
+    map.setPaintProperty(LINE, "line-opacity", 1);
+    map.setPaintProperty(LINE, "line-width", 1.5);
+    map.setPaintProperty(LINE, "line-dasharray", [3, 2.5]);
+    map.setPaintProperty(LINE_SELECTED, "line-color", palette.accentHex);
+    map.setPaintProperty(LINE_SELECTED, "line-opacity", 1);
+    map.setPaintProperty(LINE_SELECTED, "line-width", 2.5);
   }, [map, dataset, theme, enabled, visibleSelectedId, visibleFeatures, trendFilter]);
 
   useEffect(() => {
@@ -207,7 +212,9 @@ export default function CommercialOverlay({
       `${p.name} ${p.sigunguName}`.toLocaleLowerCase("ko-KR").includes(q),
     ) ?? [];
   return createPortal(
-    <>
+    <div className={parts.stack}>
+      <StatHead title="상권 영역" when={<When label="경계" value="2024.01.01" />} />
+      <ContextKey items={["area"]} />
       <p className={styles.note}>
         {dataset &&
           `${[...new Set(dataset.data.features.map((f) => f.properties.sidoName))].join("·")} · `}
@@ -256,31 +263,26 @@ export default function CommercialOverlay({
       )}
       {dataset && (
         <>
-          <label className={styles.trendFilter}>
-            트렌드 상권
-            <select
-              aria-label="트렌드 상권"
-              value={trendFilter}
-              onChange={(e) => {
-                onTrendChange(e.target.value as CommercialTrendFilter);
-                setSelectedId("");
-              }}
-            >
-              <option value="all">
-                전체 ({dataset.data.features.length.toLocaleString("ko-KR")})
-              </option>
-              {!compatibleTrends && trendFilter !== "all" && (
-                <option value={trendFilter} disabled>
-                  선택한 분류 · 자료 확인 필요
-                </option>
-              )}
-              {compatibleTrends?.themes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label} ({(trendCounts.get(t.id) ?? 0).toLocaleString("ko-KR")})
-                </option>
-              ))}
-            </select>
-          </label>
+          <Chips<CommercialTrendFilter>
+            label="트렌드 상권"
+            groups={[
+              {
+                options: [
+                  { value: "all", label: "전체", count: dataset.data.features.length },
+                  ...(compatibleTrends?.themes ?? []).map((t) => ({
+                    value: t.id,
+                    label: t.label,
+                    count: trendCounts.get(t.id) ?? 0,
+                  })),
+                ],
+              },
+            ]}
+            value={trendFilter}
+            onChange={(value) => {
+              onTrendChange(value);
+              setSelectedId("");
+            }}
+          />
           {!trends && !trendError && (
             <p className={styles.note} role="status">
               트렌드 분류를 불러오는 중…
@@ -365,7 +367,7 @@ export default function CommercialOverlay({
           </>
         )}
       </details>
-    </>,
+    </div>,
     dock,
   );
 }

@@ -23,7 +23,7 @@ import BusStopOverlay from "../features/bus/BusStopOverlay";
 import MapRail from "../ui/MapRail";
 import LayerSheet from "../ui/LayerSheet";
 import InfoDock from "../ui/InfoDock";
-import { DEFAULT_LAYERS, DOCK_KEYS } from "../ui/layers";
+import { DEFAULT_LAYERS, DOCK_KEYS, toggleLayerState } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
 import { MAP_PALETTE } from "../lib/theme";
 import type { Theme } from "../lib/theme";
@@ -70,7 +70,8 @@ export default function App() {
   const dockOpen = activeDockTab !== null && !dockHidden;
   const toggleLayer = (key: LayerKey) => {
     const on = !layers[key];
-    setLayers({ ...layers, [key]: on });
+    // Fill layers are a radio group: switching one on switches the others off.
+    setLayers((current) => toggleLayerState(current, key));
     if (on && key !== "rank") {
       setDockTab(key);
       setDockHidden(false);
@@ -362,6 +363,7 @@ export default function App() {
             key={playbackRegionId}
             map={mapInstance}
             region={playbackRegionId}
+            theme={theme}
             dock={dockOpen && activeDockTab === "bus" ? dockBody : null}
           />
         )}

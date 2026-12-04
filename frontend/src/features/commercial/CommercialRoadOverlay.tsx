@@ -14,6 +14,8 @@ import { nearbyRoadEvents, roadLines } from "./roadProximity";
 import type { NearbyRecord, RoadFeature, RoadKind } from "./roadProximity";
 import styles from "./CommercialOverlay.module.css";
 import roadStyles from "./CommercialRoadOverlay.module.css";
+import { Chips, ContextKey, Note, StatHead, When, ZoomHint } from "../../ui/StatParts";
+import parts from "../../ui/StatParts.module.css";
 
 const SOURCE = "commercial-roads";
 const LAYERS = [
@@ -230,10 +232,12 @@ export default function CommercialRoadOverlay(props: Props) {
         type: "line",
         source: SOURCE,
         minzoom: 13,
+        layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-opacity": i === 3 ? 0 : 0.85,
-          "line-width": i === 3 ? 14 : i === 2 ? 5 : 3,
-          ...(i === 0 ? { "line-dasharray": [2, 2] } : {}),
+          "line-opacity": i === 3 ? 0 : 1,
+          "line-width": i === 3 ? 14 : i === 2 ? 4 : i === 1 ? 3 : 2,
+          // Alley roads: dotted (round caps on short dashes), developed: solid.
+          ...(i === 0 ? { "line-dasharray": [0.5, 2.5] } : {}),
         },
       });
     const click = (event: MapLayerMouseEvent) => {
@@ -258,7 +262,7 @@ export default function CommercialRoadOverlay(props: Props) {
       map.setPaintProperty(
         id,
         "line-color",
-        i === 2 ? palette.accentHex : i === 0 ? palette.inkMutedHex : palette.inkHex,
+        i === 2 ? palette.accentHex : i === 0 ? palette.contextLine : palette.contextLineStrong,
       );
       const filter = [
         "all",
@@ -296,19 +300,17 @@ export default function CommercialRoadOverlay(props: Props) {
   }
   if (!enabled || !dock) return null;
   return createPortal(
-    <div className={roadStyles.root}>
-      <p className={styles.note}>
-        2023년 1분기 분류입니다. 면 경계와 독립된 도로 구간이며, 재생 시점에 따라 바뀌지 않습니다.
-      </p>
-      <div className={roadStyles.controls}>
-        <span className={roadStyles.alley}>골목상권 · 점선</span>
-        <span className={roadStyles.developed}>발달상권 · 실선</span>
-      </div>
-      <p className={styles.note}>
-        {zoom < 13
-          ? "지도를 확대하면 상권 길을 불러옵니다."
-          : "길이나 목록을 선택해 주변 개폐업을 살펴보세요."}
-      </p>
+    <div className={`${roadStyles.root} ${parts.stack}`}>
+      <StatHead title="상권 길" when={<When label="분류" value="2023년 1분기" />} />
+      <ContextKey items={["developed", "alley"]} />
+      <Note>면 경계와 독립된 도로 구간이며, 재생 시점에 따라 바뀌지 않습니다.</Note>
+      {zoom < 13 ? (
+        <ZoomHint onZoom={() => map?.easeTo({ zoom: 13, duration: 400 })}>
+          상권 길은 줌 13부터 보입니다 · 지금 <b className="dn-num">{zoom.toFixed(1)}</b>
+        </ZoomHint>
+      ) : (
+        <p className={styles.note}>길이나 목록을 선택해 주변 개폐업을 살펴보세요.</p>
+      )}
       {error && (
         <p role="alert">
           {error} <button onClick={() => setAttempt((v) => v + 1)}>다시 시도</button>
@@ -361,18 +363,20 @@ export default function CommercialRoadOverlay(props: Props) {
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          <label className={roadStyles.controls}>
-            분류{" "}
-            <select
-              aria-label="상권 길 분류"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as typeof kind)}
-            >
-              <option value="all">모두</option>
-              <option value="alley">골목상권</option>
-              <option value="developed">발달상권</option>
-            </select>
-          </label>
+          <Chips<typeof kind>
+            label="상권 길 분류"
+            groups={[
+              {
+                options: [
+                  { value: "all", label: "전체" },
+                  { value: "developed", label: "발달상권" },
+                  { value: "alley", label: "골목상권" },
+                ],
+              },
+            ]}
+            value={kind}
+            onChange={setKind}
+          />
           <RoadResults
             key={`${query}:${kind}`}
             features={matches}
