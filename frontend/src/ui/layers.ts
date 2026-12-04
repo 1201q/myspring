@@ -1,9 +1,29 @@
 /** Map layers the user can switch on from the layer sheet. */
-export type LayerKey = "dong" | "subway" | "rank";
+export type LayerKey = "dong" | "sgis" | "subway" | "rank";
 /** Layers that bring a tab into the info dock when on. */
 export type DockKey = Exclude<LayerKey, "rank">;
 export type LayerState = Record<LayerKey, boolean>;
 
-export const DEFAULT_LAYERS: LayerState = { dong: false, subway: false, rank: true };
-export const DOCK_KEYS: DockKey[] = ["dong", "subway"];
-export const DOCK_LABEL: Record<DockKey, string> = { dong: "동별 증감", subway: "지하철 노선" };
+export const DEFAULT_LAYERS: LayerState = {
+  dong: false,
+  subway: false,
+  sgis: false,
+  rank: true,
+};
+/** Layers that paint areas with colour. Only one is on at a time (layer sheet radio group). */
+export const FILL_KEYS: LayerKey[] = ["dong", "sgis"];
+/** Turns a layer on or off; turning a fill layer on turns the other fill layers off. */
+export function toggleLayerState(layers: LayerState, key: LayerKey): LayerState {
+  const on = !layers[key];
+  const next = { ...layers, [key]: on };
+  if (on && FILL_KEYS.includes(key))
+    for (const other of FILL_KEYS) if (other !== key) next[other] = false;
+  return next;
+}
+/** Dock tab order: fill layers, then overlays (design system: InfoDock). */
+export const DOCK_KEYS: DockKey[] = ["dong", "sgis", "subway"];
+export const DOCK_LABEL: Record<DockKey, string> = {
+  dong: "동별 증감",
+  subway: "지하철 노선",
+  sgis: "SGIS 통계",
+};

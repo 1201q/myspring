@@ -19,6 +19,7 @@ export type MapPalette = {
   /** neg-3, neg-2, neg-1, even, pos-1, pos-2, pos-3 */
   dong: [RGB, RGB, RGB, RGB, RGB, RGB, RGB];
   dongEmpty: [number, number, number, number];
+  stat: [RGB, RGB, RGB, RGB, RGB];
 };
 
 export const MAP_PALETTE: Record<Theme, MapPalette> = {
@@ -45,6 +46,13 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [47, 212, 184],
     ],
     dongEmpty: [110, 125, 133, 26],
+    stat: [
+      [43, 36, 56],
+      [71, 53, 95],
+      [107, 74, 142],
+      [151, 103, 191],
+      [199, 146, 238],
+    ],
   },
   light: {
     open: [19, 161, 137],
@@ -69,5 +77,31 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [14, 143, 124],
     ],
     dongEmpty: [110, 125, 133, 26],
+    stat: [
+      [235, 227, 243],
+      [211, 191, 230],
+      [179, 146, 211],
+      [140, 98, 184],
+      [99, 57, 154],
+    ],
   },
 };
+
+/** Fill opacity (0–255) for statistics fills, as for dong fills; dots are drawn above. */
+export const STAT_ALPHA = 184;
+
+/**
+ * Colours for a number of ordered classes, spread evenly over the five stat stops (linear RGB
+ * interpolation). Each metric keeps its own class count while map and legend stay identical.
+ */
+export function statClasses(count: number, palette: MapPalette): RGB[] {
+  return Array.from({ length: count }, (_, index) => {
+    const at = count === 1 ? 4 : (index * 4) / (count - 1);
+    const low = Math.floor(at);
+    const high = Math.min(4, low + 1);
+    const t = at - low;
+    const a = palette.stat[low];
+    const b = palette.stat[high];
+    return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGB;
+  });
+}

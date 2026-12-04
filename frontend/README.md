@@ -63,3 +63,18 @@ node --test src/data/nationalPlaybackData.test.mjs
 `npm run build`는 TypeScript 검사와 배포용 정적 파일 생성을 수행합니다. `dist`를 배포할 때는 운영 웹 서버에서도 `/api`를 Spring으로 전달해야 합니다. Vite 개발 프록시는 배포 파일에 포함되지 않습니다.
 
 MapLibre worker는 Vite의 `?worker&url`로 번들링하여 개발 및 배포 환경에서 같은 출처로 로드합니다.
+
+## SGIS 전국 연도별 통계
+
+지도 레이어에서 **SGIS 통계**를 켜면 전국 행정동의 2015~2024년 총인구, 성별 인구, 평균나이, 인구밀도, 노령화지수, 노년·유년부양비, 총가구 수, 사업체 수, 종사자 수를 볼 수 있습니다. 격자는 500m·1km·100km 해상도에서 2015~2024년 거주인구를 제공합니다. 500m는 지도 줌 9부터 화면과 겹치는 자료만 불러옵니다. 기준연도는 개폐업 재생 기간과 별도로 선택하며 범례는 지표와 해상도별로 고정합니다. 2023년 사업체·종사자 총괄은 함께 제공된 산업분류 10차·11차 자료 중 11차를 사용합니다.
+
+SGIS 자료제공에서 받은 인구총괄(`to_in_001`)을 행정동 경계의 `ADM_CD`, 격자 경계의 `GRID_CD`에 각각 연결합니다. 행정동은 모든 연도에 2025-06-30 기준 경계 3,559개를 사용합니다. 경계는 지도 표시용으로 단순화하고 경위도로 변환합니다.
+
+다운로드 폴더에는 행정구역·격자 CSV와 격자 경계를 압축 해제하고, 행정동 경계 ZIP은 `bnd_all_00_2025_2Q` 폴더에 둡니다. 저장소 루트에서 Python의 `pyshp`, `pyproj`, `shapely>=2.1`로 발행 파일을 다시 만들 수 있습니다.
+
+```powershell
+python scripts/build-sgis-census.py <SGIS_다운로드_폴더> frontend/public/data/sgis-census
+
+# 요청한 해상도만 재생성
+python scripts/build-sgis-census.py <SGIS_다운로드_폴더> frontend/public/data/sgis-census --grid-meters 500 100000
+```

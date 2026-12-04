@@ -39,15 +39,23 @@
   margin-bottom: var(--space-3);
 }
 .dock-tabs {
+  min-width: 0;
+  overflow-x: auto;
   display: inline-flex;
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-pill);
   background: var(--fill-hover);
 }
+/* Icon tabs: icons only, the selected tab adds its name. */
 .dock-tabs button {
   height: var(--control-sm);
-  padding: 0 var(--space-3);
+  min-width: var(--control-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 7px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -57,14 +65,28 @@
   font-weight: 600;
   white-space: nowrap;
 }
+.dock-tabs button svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke-width: 1.75;
+}
+.dock-tabs button span {
+  display: none;
+}
 .dock-tabs button:hover {
   color: var(--ink);
 }
 .dock-tabs button[aria-selected="true"] {
+  padding: 0 11px 0 9px;
   background: var(--selected);
   color: var(--on-selected);
 }
+.dock-tabs button[aria-selected="true"] span {
+  display: inline;
+}
 .dock-close {
+  flex: none;
   width: 28px;
   height: 28px;
   margin-left: auto;

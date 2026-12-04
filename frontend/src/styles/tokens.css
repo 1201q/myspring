@@ -36,6 +36,11 @@
   --dong-pos-2: #1f9e8a;
   --dong-pos-3: #2fd4b8;
   --dong-empty: rgba(110, 125, 133, 0.1);
+  --stat-1: #2b2438;
+  --stat-2: #47355f;
+  --stat-3: #6b4a8e;
+  --stat-4: #9767bf;
+  --stat-5: #c792ee;
   --danger: #ff8593;
   --danger-soft: rgba(255, 133, 147, 0.14);
   --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.32), 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -79,6 +84,11 @@
   --dong-pos-2: #5cc2ae;
   --dong-pos-3: #0e8f7c;
   --dong-empty: rgba(110, 125, 133, 0.1);
+  --stat-1: #ebe3f3;
+  --stat-2: #d3bfe6;
+  --stat-3: #b392d3;
+  --stat-4: #8c62b8;
+  --stat-5: #63399a;
   --danger: #c2253b;
   --danger-soft: rgba(194, 37, 59, 0.1);
   --shadow-float: 0 4px 16px rgba(20, 40, 34, 0.1), 0 1px 2px rgba(20, 40, 34, 0.08);

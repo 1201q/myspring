@@ -21,7 +21,7 @@ import MapRail from "../ui/MapRail";
 import LayerSheet from "../ui/LayerSheet";
 import InfoDock from "../ui/InfoDock";
 import { stackMapPanel } from "../ui/mapPanelStack";
-import { DEFAULT_LAYERS, DOCK_KEYS } from "../ui/layers";
+import { DEFAULT_LAYERS, DOCK_KEYS, toggleLayerState } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
 import { MAP_PALETTE } from "../lib/theme";
 import type { Theme } from "../lib/theme";
@@ -68,7 +68,7 @@ export default function App() {
   const dockOpen = activeDockTab !== null && !dockHidden;
   const toggleLayer = (key: LayerKey) => {
     const on = !layers[key];
-    setLayers({ ...layers, [key]: on });
+    setLayers((current) => toggleLayerState(current, key));
     if (on && key !== "rank") {
       setDockTab(key);
       setDockHidden(false);
@@ -370,6 +370,8 @@ export default function App() {
           >
             <NationalPlayback
               showDongs={layers.dong}
+              showSgis={layers.sgis}
+              sgisDock={dockOpen && activeDockTab === "sgis" ? dockBody : null}
               showRanks={layers.rank}
               dongDock={dockOpen && activeDockTab === "dong" ? dockBody : null}
               theme={theme}

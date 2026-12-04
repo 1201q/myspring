@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Grid2X2, Map as MapIcon, TrainFront, X } from "lucide-react";
 import type { DockKey } from "./layers";
 import { DOCK_LABEL } from "./layers";
 import styles from "./InfoDock.module.css";
@@ -13,7 +13,17 @@ type Props = {
   bodyRef: (el: HTMLDivElement | null) => void;
 };
 
-/** Bottom-right card that exists only while a dock layer is on. One tab per such layer. */
+/** Same icons as the layer sheet tiles. */
+const ICONS: Record<DockKey, typeof MapIcon> = {
+  dong: MapIcon,
+  sgis: Grid2X2,
+  subway: TrainFront,
+};
+
+/**
+ * Bottom-right card that exists only while a dock layer is on. One icon tab per such layer; the
+ * selected tab also shows its name, so up to five tabs fit the dock width.
+ */
 export default function InfoDock({ tabs, active, onTab, onClose, bodyRef }: Props) {
   return (
     <section
@@ -23,19 +33,25 @@ export default function InfoDock({ tabs, active, onTab, onClose, bodyRef }: Prop
     >
       <div className={styles["dock-head"]}>
         <div className={styles["dock-tabs"]} role="tablist" aria-label="켜진 레이어">
-          {tabs.map((key) => (
-            <button
-              type="button"
-              role="tab"
-              key={key}
-              id={`dock-tab-${key}`}
-              aria-selected={key === active}
-              aria-controls="dock-body"
-              onClick={() => onTab(key)}
-            >
-              {DOCK_LABEL[key]}
-            </button>
-          ))}
+          {tabs.map((key) => {
+            const Icon = ICONS[key];
+            return (
+              <button
+                type="button"
+                role="tab"
+                key={key}
+                id={`dock-tab-${key}`}
+                aria-selected={key === active}
+                aria-controls="dock-body"
+                aria-label={DOCK_LABEL[key]}
+                title={DOCK_LABEL[key]}
+                onClick={() => onTab(key)}
+              >
+                <Icon aria-hidden="true" />
+                <span>{DOCK_LABEL[key]}</span>
+              </button>
+            );
+          })}
         </div>
         <button
           type="button"
