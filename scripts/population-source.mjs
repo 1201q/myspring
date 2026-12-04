@@ -14,6 +14,46 @@ export function areaNamesMatch(source, boundary) {
   return a === b || a.replace(/제(?=\d+동$)/, "") === b;
 }
 
+export function populationSourceBoundaries(boundary, transitions) {
+  let areas = [boundary];
+  for (const { areas: changedAreas } of transitions) {
+    areas = areas.flatMap((area) => {
+      const change = changedAreas[area.code];
+      return change && areaNamesMatch(change.name, area.fullName)
+        ? change.sources.map(([code, fullName]) => ({ code, fullName }))
+        : [area];
+    });
+  }
+  return areas;
+}
+
+export function combinePopulationRows(rows) {
+  if (!rows.length || rows.some((row) => row === null)) return null;
+  if (rows.length === 1) return rows[0];
+  const population = rows.reduce((sum, row) => sum + row.population, 0);
+  const households = rows.every((row) => row.households !== null)
+    ? rows.reduce((sum, row) => sum + row.households, 0)
+    : null;
+  const ages = rows.every((row) => row.ages)
+    ? rows[0].ages.map((_, i) =>
+        rows.reduce((sum, row) => sum + row.ages[i], 0),
+      )
+    : null;
+  const ageSources = rows.filter(
+    (row) => row.populationSource === "age",
+  ).length;
+  return {
+    population,
+    households,
+    ages,
+    aggregated: true,
+    ...(rows.some((row) => row.ageConflict) ? { ageConflict: true } : {}),
+    ...(ageSources
+      ? { populationSource: ageSources === rows.length ? "age" : "mixed" }
+      : {}),
+  };
+}
+
 export function monthKeys(from, to) {
   const index = (value) => {
     assert.match(value, /^\d{4}-(0[1-9]|1[0-2])$/);
@@ -22,7 +62,7 @@ export function monthKeys(from, to) {
   };
   const start = index(from),
     end = index(to);
-  assert.ok(start <= end && end - start < 120, "Invalid month range");
+  assert.ok(start <= end && end - start < 1200, "Invalid month range");
   return Array.from(
     { length: end - start + 1 },
     (_, i) =>
@@ -59,7 +99,12 @@ export function parseCsv(text) {
   return rows;
 }
 
-export function sourceRows(table, month, kind) {
+export function sourceRows(
+  table,
+  month,
+  kind,
+  { strictAgeSum = true, batch = false } = {},
+) {
   const [header, ...rows] = table;
   const [year, mm] = month.split("-");
   const prefix = `${year}년${mm}월_`;
@@ -87,13 +132,15 @@ export function sourceRows(table, month, kind) {
   const result = new Map();
   for (const row of rows) {
     assert.equal(row.length, header.length, "CSV column count mismatch");
+    if (batch && [totalColumn, ...fields].every((i) => !row[i].trim()))
+      continue;
     const match = row[0].match(/^(.*?)\((\d{10})\)$/);
     assert.ok(match, `Invalid administrative area: ${row[0]}`);
     const [, rawName, code] = match;
     assert.ok(!result.has(code), `Duplicate code: ${code}`);
     const total = number(row[totalColumn]);
     const values = fields.map((i) => number(row[i]));
-    if (kind === "age")
+    if (kind === "age" && strictAgeSum)
       assert.equal(
         values.reduce((a, b) => a + b, 0),
         total,
@@ -107,4 +154,26 @@ export function sourceRows(table, month, kind) {
   }
   assert.ok(result.size > 0, "Empty source");
   return result;
+}
+
+export function matchPopulationRow(boundaryName, age, households) {
+  const ageRow = age && areaNamesMatch(age.name, boundaryName) ? age : null;
+  const householdRow =
+    households && areaNamesMatch(households.name, boundaryName)
+      ? households
+      : null;
+  if (!ageRow && !householdRow) return null;
+
+  const population = householdRow?.total ?? ageRow.total;
+  const ageConflict =
+    ageRow &&
+    (ageRow.total !== population ||
+      ageRow.ages.reduce((sum, count) => sum + count, 0) !== ageRow.total);
+  return {
+    population,
+    households: householdRow?.households ?? null,
+    ages: ageConflict ? null : (ageRow?.ages ?? null),
+    ...(ageConflict ? { ageConflict: true } : {}),
+    ...(!householdRow ? { populationSource: "age" } : {}),
+  };
 }

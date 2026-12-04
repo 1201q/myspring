@@ -14,6 +14,12 @@ test("age shares, zero population and missing previous months retain their disti
   assert.equal(populationValue(null, row, "population"), null);
   assert.equal(populationValue({ ...row, population: 0 }, null, "young"), null);
   assert.equal(populationValue({ ...row, population: 0 }, null, "population"), 0);
+  assert.equal(populationValue({ ...row, ages: null, ageConflict: true }, null, "young"), null);
+  assert.equal(populationValue({ ...row, ages: null, ageConflict: true }, null, "population"), 100);
+  assert.equal(
+    populationValue({ ...row, households: null, populationSource: "age" }, row, "change"),
+    null,
+  );
   assert.notDeepEqual(
     populationColor(null, 1, "population", MAP_PALETTE.dark),
     populationColor(0, 1, "population", MAP_PALETTE.dark),
@@ -74,10 +80,78 @@ test("all published regions match boundaries, dimensions, population totals and 
       });
   }
 });
-test("latest month agrees with downloaded official Seoul example", async () => {
+test("October 2026 agrees with the downloaded official Seoul example", async () => {
   const dataset = JSON.parse(
     await readFile(new URL("../../../public/data/population/seoul.json", import.meta.url)),
   );
-  assert.equal(dataset.rows["1111051500"].at(-1).population, 10589);
-  assert.equal(dataset.rows["1111051500"].at(-1).households, 4824);
+  const october = dataset.months.indexOf("2026-10");
+  assert.equal(dataset.rows["1111051500"][october].population, 10589);
+  assert.equal(dataset.rows["1111051500"][october].households, 4824);
+});
+
+test("historical publish preserves household counts on a real age-sum conflict", async () => {
+  const dataset = JSON.parse(
+    await readFile(new URL("../../../public/data/population/gyeongnam.json", import.meta.url)),
+  );
+  const october = dataset.months.indexOf("2013-10");
+  const conflict = dataset.rows["4812561000"][october];
+  assert.equal(conflict.population, 19574);
+  assert.equal(conflict.households, 7891);
+  assert.equal(conflict.aggregated, true);
+  assert.equal(conflict.ages, null);
+  assert.equal(conflict.ageConflict, true);
+});
+
+test("published populations resolve across administrative code changes", async () => {
+  for (const [region, month, code, population] of [
+    ["gangwon", "2023-05", "5111025000", 7262],
+    ["jeonbuk", "2023-12", "5211151000", 9759],
+    ["jeonbuk", "2023-12", "5211357500", 17345],
+    ["jeonnamgwangju", "2026-06", "1211051000", 8694],
+    ["jeonnamgwangju", "2026-06", "1230069700", 31501],
+    ["daegu", "2008-01", "2772037000", 1651],
+    ["chungnam", "2008-01", "4413125000", 27422],
+    ["sejong", "2012-06", "3611036000", 7912],
+    ["incheon", "2025-10", "2812551000", 4437],
+    ["chungbuk", "2025-10", "4377025600", 19683],
+  ]) {
+    const dataset = JSON.parse(
+      await readFile(new URL(`../../../public/data/population/${region}.json`, import.meta.url)),
+    );
+    assert.equal(dataset.rows[code][dataset.months.indexOf(month)].population, population);
+  }
+});
+
+test("Bucheon uses individual dongs before and after the metropolitan-dong period", async () => {
+  const dataset = JSON.parse(
+    await readFile(new URL("../../../public/data/population/gyeonggi.json", import.meta.url)),
+  );
+  const rows = dataset.rows["4119251000"];
+  for (const [month, population] of [
+    ["2016-06", 13788],
+    ["2016-07", 13758],
+    ["2019-06", 13131],
+    ["2019-07", null],
+    ["2023-12", null],
+    ["2024-01", 12039],
+  ]) {
+    assert.equal(rows[dataset.months.indexOf(month)]?.population ?? null, population, month);
+  }
+});
+
+test("Godeok combines both successors after the October 2026 split", async () => {
+  const dataset = JSON.parse(
+    await readFile(new URL("../../../public/data/population/gyeonggi.json", import.meta.url)),
+  );
+  const rows = dataset.rows["4122066000"];
+  const september = rows[dataset.months.indexOf("2026-09")];
+  const october = rows[dataset.months.indexOf("2026-10")];
+  const november = rows[dataset.months.indexOf("2026-11")];
+  assert.equal(september.population, 67920);
+  assert.equal(september.aggregated, undefined);
+  assert.equal(october.population, 68069);
+  assert.equal(october.households, 29974);
+  assert.equal(october.aggregated, true);
+  assert.equal(populationValue(october, september, "change"), 149);
+  assert.equal(november.population, 68370);
 });

@@ -2,7 +2,14 @@ import type { DongBoundaries } from "../dong/dongStatistics";
 import type { MapPalette } from "../../lib/theme";
 import { STAT_ALPHA, statChange } from "../../lib/theme.ts";
 
-export type PopulationRow = { population: number; households: number; ages: number[] };
+export type PopulationRow = {
+  population: number;
+  households: number | null;
+  ages: number[] | null;
+  ageConflict?: true;
+  aggregated?: true;
+  populationSource?: "age" | "mixed";
+};
 export type PopulationDataset = {
   version: number;
   regionId: string;
@@ -30,11 +37,17 @@ export function populationValue(
     case "households":
       return row.households;
     case "change":
-      return previous ? row.population - previous.population : null;
+      return previous &&
+        row.populationSource !== "mixed" &&
+        row.populationSource === previous.populationSource
+        ? row.population - previous.population
+        : null;
     case "young":
-      return row.population ? ((row.ages[2] + row.ages[3]) / row.population) * 100 : null;
+      return row.population && row.ages
+        ? ((row.ages[2] + row.ages[3]) / row.population) * 100
+        : null;
     case "senior":
-      return row.population
+      return row.population && row.ages
         ? (row.ages.slice(6).reduce((a, b) => a + b, 0) / row.population) * 100
         : null;
   }
@@ -91,12 +104,18 @@ export function validPopulationDataset(
           row === null ||
           (Number.isSafeInteger(row.population) &&
             row.population >= 0 &&
-            Number.isSafeInteger(row.households) &&
-            row.households >= 0 &&
-            Array.isArray(row.ages) &&
-            row.ages.length === 11 &&
-            row.ages.every((n) => Number.isSafeInteger(n) && n >= 0) &&
-            row.ages.reduce((a, b) => a + b, 0) === row.population),
+            (row.populationSource === undefined ||
+              ((row.populationSource === "age" || row.populationSource === "mixed") &&
+                row.households === null)) &&
+            (row.households === null ||
+              (Number.isSafeInteger(row.households) && row.households >= 0)) &&
+            (row.ageConflict === undefined || (row.ageConflict === true && row.ages === null)) &&
+            (row.aggregated === undefined || row.aggregated === true) &&
+            (row.ages === null ||
+              (Array.isArray(row.ages) &&
+                row.ages.length === 11 &&
+                row.ages.every((n) => Number.isSafeInteger(n) && n >= 0) &&
+                row.ages.reduce((a, b) => a + b, 0) === row.population))),
       )
     );
   });

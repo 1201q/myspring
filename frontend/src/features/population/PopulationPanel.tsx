@@ -5,7 +5,7 @@ import { rgb } from "../../lib/theme";
 import type { MapPalette } from "../../lib/theme";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
-import { Chips, ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
+import { AgeDistribution, Chips, ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
 
 type Props = {
   metric: PopulationMetric;
@@ -56,6 +56,7 @@ export default function PopulationPanel({
   palette,
 }: Props) {
   const row = selection?.row ?? null;
+  const change = populationValue(row, selection?.previous ?? null, "change");
   const unit = POPULATION_METRICS[metric].unit;
   const level = (value: number) =>
     percent(metric)
@@ -144,7 +145,15 @@ export default function PopulationPanel({
                           <dt>
                             <span className={parts.shown}>{POPULATION_METRICS[metric].label}</span>
                           </dt>
-                          <dd>{value === null ? "비교 자료 없음" : formatValue(value, metric)}</dd>
+                          <dd>
+                            {value !== null
+                              ? formatValue(value, metric)
+                              : metric === "change"
+                                ? "비교 자료 없음"
+                                : percent(metric) && row.ageConflict
+                                  ? "자료 불일치"
+                                  : "자료 없음"}
+                          </dd>
                         </>
                       );
                     })()}
@@ -157,7 +166,11 @@ export default function PopulationPanel({
                     {metric !== "households" && (
                       <>
                         <dt>세대 수</dt>
-                        <dd>{formatCount(row.households)}세대</dd>
+                        <dd>
+                          {row.households === null
+                            ? "자료 없음"
+                            : `${formatCount(row.households)}세대`}
+                        </dd>
                       </>
                     )}
                     <dt>세대당 인구</dt>
@@ -169,29 +182,22 @@ export default function PopulationPanel({
                     {metric !== "change" && (
                       <>
                         <dt>전월 대비</dt>
-                        <dd>
-                          {selection.previous
-                            ? `${signed(row.population - selection.previous.population)}명`
-                            : "비교 자료 없음"}
-                        </dd>
+                        <dd>{change === null ? "비교 자료 없음" : `${signed(change)}명`}</dd>
                       </>
                     )}
                   </dl>
-                  <div className={`${parts.bars} dn-num`} aria-label="10세 단위 연령 분포">
-                    {row.ages.map((count, i) => {
-                      const share = row.population ? (count / row.population) * 100 : 0;
-                      const name = i === 10 ? "100세+" : `${i * 10}–${i * 10 + 9}세`;
-                      return (
-                        <div key={i} title={`${name} ${formatCount(count)}명`}>
-                          <span>{name}</span>
-                          <i>
-                            <b style={{ width: `${Math.min(100, share * 3)}%` }} />
-                          </i>
-                          <span>{share.toFixed(0)}%</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {row.aggregated && (
+                    <p className={parts.note}>
+                      현재 지도 경계에 맞춰 여러 행정동의 자료를 합산했습니다.
+                    </p>
+                  )}
+                  {row.ages ? (
+                    <AgeDistribution ages={row.ages} population={row.population} />
+                  ) : (
+                    <p className={parts.note}>
+                      {row.ageConflict ? "연령별 인구 자료 불일치" : "연령별 인구 자료 없음"}
+                    </p>
+                  )}
                 </>
               ) : (
                 <p className={parts.note}>이 월의 자료가 없거나 현재 경계와 대응하지 않습니다.</p>
@@ -218,8 +224,9 @@ export default function PopulationPanel({
           대비입니다. 연령은 10세 단위이며 60세 이상 비중은 65세 이상 고령인구 비중과 다릅니다.
         </p>
         <p>
-          2026.10 행정동 경계에 코드와 명칭이 일치하는 자료만 표시합니다. 과거 경계는 복원하지
-          않습니다. 자료 없음은 0명이 아닙니다. 색 구간은 현재 화면의 지역·지표에 따라 바뀝니다.
+          2026.10 행정동 경계를 사용합니다. 공식 변경 이력으로 관할구역을 확인한 과거 자료는 이어
+          표시합니다. 두 표의 총인구나 연령 합계가 다르면 연령 지표를 결측 처리합니다. 과거 경계는
+          복원하지 않았습니다.
         </p>
         <p>주민등록 인구는 실제 방문객·유동인구나 업종의 수익성을 의미하지 않습니다.</p>
       </details>

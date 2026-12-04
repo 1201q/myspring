@@ -5,6 +5,9 @@ import {
   monthKeys,
   areaNamesMatch,
   sourceRows,
+  matchPopulationRow,
+  populationSourceBoundaries,
+  combinePopulationRows,
 } from "./population-source.mjs";
 
 test("CSV keeps thousands separators, escaped quotes, CRLF and quoted newlines", () => {
@@ -48,4 +51,103 @@ test("household source preserves 10-digit codes and refuses blanks or duplicate 
     sourceRows([header, [row[0], "", "1"]], "2026-10", "households"),
   );
   assert.throws(() => sourceRows([header, row], "2026-09", "households"));
+});
+
+test("batch columns omit absent monthly rows while keeping explicit zero counts", () => {
+  const data = [
+    [
+      "행정구역",
+      "2008년01월_총인구수",
+      "2008년01월_세대수",
+      "2008년02월_총인구수",
+      "2008년02월_세대수",
+    ],
+    ["첫동(1100000001)", "", "", "5", "2"],
+    ["둘째동(1100000002)", "0", "0", "0", "0"],
+  ];
+  const january = sourceRows(data, "2008-01", "households", { batch: true });
+  assert.equal(january.has("1100000001"), false);
+  assert.equal(january.get("1100000002").total, 0);
+});
+
+test("conflicts preserve population and households while withholding the age breakdown", () => {
+  const age = {
+    name: "교방동",
+    total: 11644,
+    ages: [11645, ...Array(10).fill(0)],
+  };
+  const households = { name: "교방동", total: 11644, households: 4300 };
+  assert.deepEqual(matchPopulationRow("교방동", age, households), {
+    population: 11644,
+    households: 4300,
+    ages: null,
+    ageConflict: true,
+  });
+  assert.deepEqual(
+    matchPopulationRow("교방동", { ...age, total: 11645 }, households),
+    {
+      population: 11644,
+      households: 4300,
+      ages: null,
+      ageConflict: true,
+    },
+  );
+  assert.equal(matchPopulationRow("다른동", age, households), null);
+});
+
+test("historical source areas follow verified transitions through a merger", () => {
+  const boundary = {
+    code: "5211357500",
+    fullName: "전북특별자치도 전주시 덕진구 금암동",
+  };
+  const merger = {
+    areas: {
+      [boundary.code]: {
+        name: boundary.fullName,
+        sources: [
+          ["5211358000", "전북특별자치도 전주시 덕진구 금암1동"],
+          ["5211359000", "전북특별자치도 전주시 덕진구 금암2동"],
+        ],
+      },
+    },
+  };
+  const earlier = {
+    areas: {
+      5211358000: {
+        name: "전북특별자치도 전주시 덕진구 금암1동",
+        sources: [["4511358000", "전라북도 전주시 덕진구 금암1동"]],
+      },
+    },
+  };
+  assert.deepEqual(
+    populationSourceBoundaries(boundary, [merger, earlier]).map(
+      ({ code }) => code,
+    ),
+    ["4511358000", "5211359000"],
+  );
+  const unrelated = { ...boundary, fullName: "다른동" };
+  assert.deepEqual(populationSourceBoundaries(unrelated, [merger]), [
+    unrelated,
+  ]);
+});
+
+test("mergers sum complete predecessors and preserve metric-level missingness", () => {
+  const row = { population: 4, households: 2, ages: [4, ...Array(10).fill(0)] };
+  assert.equal(combinePopulationRows([row, null]), null);
+  assert.deepEqual(combinePopulationRows([row, row]), {
+    population: 8,
+    households: 4,
+    ages: [8, ...Array(10).fill(0)],
+    aggregated: true,
+  });
+  assert.deepEqual(
+    combinePopulationRows([row, { ...row, ages: null, ageConflict: true }]),
+    {
+      population: 8,
+      households: 4,
+      ages: null,
+      aggregated: true,
+      ageConflict: true,
+    },
+  );
 });

@@ -43,23 +43,12 @@ import { usePopulation } from "../population/usePopulation";
 import PopulationPanel from "../population/PopulationPanel";
 import { populationColor, populationValue, POPULATION_METRICS } from "../population/population";
 import type { PopulationMetric } from "../population/population";
-import SgisGridPanel from "../sgis/SgisGridPanel";
-import {
-  formatSgisValue,
-  SGIS_GRID_SCALES,
-  SGIS_METRICS,
-  SGIS_MASK_ID,
-  sgisGridLayer,
-  useSgisGrid,
-} from "../sgis/sgisGrid";
 
 type Props = {
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
   showDongs: boolean;
   showPopulation: boolean;
   populationDock: HTMLElement | null;
-  showSgis: boolean;
-  sgisDock: HTMLElement | null;
   /** 개업 순위 패널 켜짐(레이어 시트에서). */
   showRanks: boolean;
   /** 동별 증감 탭이 보일 때의 정보 독 본문. 범례와 상세를 여기에 그립니다. */
@@ -127,8 +116,6 @@ export default function NationalPlayback({
   showDongs,
   showPopulation,
   populationDock,
-  showSgis,
-  sgisDock,
   showRanks,
   dongDock,
   theme,
@@ -368,20 +355,6 @@ export default function NationalPlayback({
     (area?.regionId === regionId &&
       sigunguData?.features.find((feature) => feature.properties.code === area.code)) ||
     null;
-  const sgis = useSgisGrid(showSgis, map);
-  // 행정동 clicked on the SGIS layer; kept across metric and year changes.
-  const [sgisPick, setSgisPick] = useState<string | null>(null);
-  const {
-    grid: sgisGrid,
-    metric: sgisMetric,
-    year: sgisYear,
-    mode: sgisMode,
-    meters: sgisMeters,
-  } = sgis;
-  const sgisSelected =
-    sgisPick && sgis.grid && sgis.mode === "dong"
-      ? sgis.grid.features.find((feature) => feature.properties.code === sgisPick)
-      : undefined;
   const areaCode = areaFeature?.properties.code ?? null;
   const areaChoices = useMemo(() => (sigunguData ? areaOptions(sigunguData) : []), [sigunguData]);
   // 동별 Worker가 시군구 필터용 점 배정도 하므로, 둘 중 하나만 필요해도 돌립니다.
@@ -660,34 +633,6 @@ export default function NationalPlayback({
     const regionFeature = !areaFeature
       ? boundaries?.features.find((feature) => feature.properties.id === regionId)
       : undefined;
-    const sgisBoundary = areaFeature ?? regionFeature;
-    const sgisLayer =
-      sgisGrid && sgisBoundary
-        ? sgisGridLayer(sgisGrid, sgisMetric, sgisMode, sgisMeters, palette, setSgisPick)
-        : null;
-    const sgisOutline =
-      sgisLayer && sgisSelected
-        ? new GeoJsonLayer({
-            id: "sgis-selected",
-            data: sgisSelected,
-            filled: false,
-            stroked: true,
-            getLineColor: [...palette.accent, 255],
-            getLineWidth: 2.5,
-            lineWidthUnits: "pixels",
-            updateTriggers: { getLineColor: [palette] },
-          })
-        : null;
-    const sgisMask =
-      sgisLayer && sgisBoundary
-        ? new GeoJsonLayer<RegionProperties | SigunguProperties>({
-            id: SGIS_MASK_ID,
-            data: sgisBoundary,
-            operation: "mask",
-            filled: true,
-            stroked: false,
-          })
-        : null;
     const regionOutline = regionFeature
       ? new GeoJsonLayer<RegionProperties, PathStyleExtensionProps>({
           id: "region-outline",
@@ -735,7 +680,7 @@ export default function NationalPlayback({
           })
         : null;
     const populationLayer =
-      showPopulation && !sgisGrid && populationFeatures
+      showPopulation && populationFeatures
         ? new GeoJsonLayer({
             id: "resident-population",
             data: populationFeatures,
@@ -787,20 +732,6 @@ export default function NationalPlayback({
       },
       getTooltip: (info) => {
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
-        if (info.layer?.id === "sgis-grid" && info.object) {
-          if (overStation()) return null;
-          const { name, value } = info.object.properties;
-          if (value === null) return null;
-          const label =
-            sgisMode === "dong"
-              ? `${name} · SGIS 행정동`
-              : `SGIS ${SGIS_GRID_SCALES[sgisMeters].label} 격자`;
-          return {
-            text: `${sgisYear}년 · ${label}\n${SGIS_METRICS[sgisMetric].label} ${formatSgisValue(value, sgisMetric)}`,
-            style: { ...tooltipStyle, padding: "10px 12px" },
-          };
-        }
-
         if (info.layer?.id === "resident-population" && info.object) {
           const p = info.object.properties;
           const metric = POPULATION_METRICS[populationMetric];
@@ -839,9 +770,6 @@ export default function NationalPlayback({
       },
       layers: [
         regionLayer,
-        sgisMask,
-        sgisLayer,
-        sgisOutline,
         populationLayer,
         dongLayer,
         regionOutline,
@@ -945,12 +873,6 @@ export default function NationalPlayback({
     populationScale,
     populationMetric,
     populationMonth,
-    sgisGrid,
-    sgisMetric,
-    sgisYear,
-    sgisMode,
-    sgisMeters,
-    sgisSelected,
   ]);
   useEffect(() => {
     onClearSelection();
@@ -1107,22 +1029,6 @@ export default function NationalPlayback({
               : progressLabel(progress, name))}
         />
       )}
-      {sgisDock &&
-        createPortal(
-          <SgisGridPanel
-            {...sgis}
-            palette={palette}
-            onZoom={() => map?.easeTo({ zoom: sgis.minZoom, duration: 400 })}
-            selection={
-              sgisSelected
-                ? { name: sgisSelected.properties.name ?? "", value: sgisSelected.properties.value }
-                : null
-            }
-            onClear={() => setSgisPick(null)}
-            currentZoom={sgis.zoom}
-          />,
-          sgisDock,
-        )}
       {dongDock &&
         createPortal(
           <>

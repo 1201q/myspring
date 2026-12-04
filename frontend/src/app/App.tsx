@@ -370,8 +370,6 @@ export default function App() {
           >
             <NationalPlayback
               showDongs={layers.dong}
-              showSgis={layers.sgis}
-              sgisDock={dockOpen && activeDockTab === "sgis" ? dockBody : null}
               showPopulation={layers.population}
               populationDock={dockOpen && activeDockTab === "population" ? dockBody : null}
               showRanks={layers.rank}
