@@ -12,6 +12,7 @@ export type MapPalette = {
   mapLandHex: string;
   inkHex: string;
   inkMutedHex: string;
+  inkSubtleHex: string;
   selected: RGB;
   onSelected: RGB;
   dongStroke: RGB;
@@ -30,6 +31,7 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     mapLandHex: "#0f1417",
     inkHex: "#eef3f1",
     inkMutedHex: "#a3b1ad",
+    inkSubtleHex: "#808e8a",
     selected: [238, 243, 241],
     onSelected: [15, 20, 23],
     dongStroke: [15, 20, 23],
@@ -53,6 +55,7 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     mapLandHex: "#eceeea",
     inkHex: "#0f1a17",
     inkMutedHex: "#4f5d58",
+    inkSubtleHex: "#64716d",
     selected: [15, 26, 23],
     onSelected: [255, 255, 255],
     dongStroke: [255, 255, 255],

@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection, LineString, Point } from "geojson";
 import type { Map as LibreMap } from "maplibre-gl";
 import { createPortal } from "react-dom";
-import { Info, Search } from "lucide-react";
+import { CalendarDays, Info, Link2, Search } from "lucide-react";
 import styles from "./SubwayOverlay.module.css";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import { fetchJson } from "../../lib/fetchJson";
 import SubwayRidership, { RIDERSHIP_SOURCE_ID } from "./SubwayRidership";
+import { hasRidership } from "./ridershipFeeds";
+import { formatMonth } from "../playback/playbackSeries";
 
 type Line = { id: string; name: string; color: string; region: string };
 type Manifest = { osmBaseTimestamp: string; lines: Line[] };
@@ -86,6 +88,7 @@ export default function SubwayOverlay({
   playbackMonth,
 }: Props) {
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<"lines" | "ridership">("lines");
   const [selection, setSelection] = useState({ id: "", version: 0 });
   const selected = selection.version === playbackRegionVersion ? selection.id : "";
   const [region, setRegion] = useState("seoul");
@@ -266,9 +269,50 @@ export default function SubwayOverlay({
   const q = query.trim();
   const listed = q ? visibleLines.filter((line) => line.name.includes(q)) : visibleLines;
   const regionName = regions.find((r) => r.id === region)?.name;
+  const ridershipView = view === "ridership" && hasRidership(region);
   const panel = dock
     ? createPortal(
         <>
+          <div className={styles.head}>
+            <h3>지하철 노선</h3>
+            {ridershipView ? (
+              <span
+                className={`${styles.when} ${styles["when-linked"]}`}
+                title="재생 월을 따릅니다"
+              >
+                <Link2 aria-hidden="true" />
+                재생 월{" "}
+                <b className="dn-num">
+                  {playbackMonth === null ? "—" : formatMonth(playbackMonth)}
+                </b>
+              </span>
+            ) : (
+              <span className={styles.when} title="재생 월과 관계없이 현재 노선을 그립니다">
+                <CalendarDays aria-hidden="true" />
+                <b>현재 노선</b>
+              </span>
+            )}
+          </div>
+          {hasRidership(region) && (
+            <div className={styles.seg} role="tablist" aria-label="지하철 보기">
+              {(
+                [
+                  ["lines", "노선"],
+                  ["ridership", "역별 승하차"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={(id === "ridership") === ridershipView}
+                  onClick={() => setView(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {!dataset && !error && (
             <p className={dockStyles["dock-hint"]} role="status">
               노선을 불러오는 중…
@@ -294,7 +338,7 @@ export default function SubwayOverlay({
               나옵니다.
             </p>
           )}
-          {dataset && visibleLines.length > 0 && (
+          {!ridershipView && dataset && visibleLines.length > 0 && (
             <>
               <label className={styles["subway-search"]}>
                 <Search aria-hidden="true" />
@@ -333,27 +377,35 @@ export default function SubwayOverlay({
               </ul>
             </>
           )}
-          <div className={`${dockStyles["dock-note"]} ${styles["subway-note"]}`}>
-            <Info aria-hidden="true" />
-            <span>
-              {selected ? "고른 노선만 표시 중" : "현재 노선 기준 · 과거 월에도 바뀌지 않음"}
-            </span>
-            {selected && (
-              <button
-                type="button"
-                onClick={() => setSelection({ id: "", version: playbackRegionVersion })}
-              >
-                전체 보기
-              </button>
-            )}
-            <button type="button" disabled={!dataset || !visibleLines.length} onClick={fitTransit}>
-              범위 보기
-            </button>
-          </div>
-          <p className={styles["subway-source"]}>
-            확대하면 역과 역명이 나옵니다 · OSM{" "}
-            {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
-          </p>
+          {!ridershipView && (
+            <>
+              <div className={`${dockStyles["dock-note"]} ${styles["subway-note"]}`}>
+                <Info aria-hidden="true" />
+                <span>
+                  {selected ? "고른 노선만 표시 중" : "현재 노선 기준 · 과거 월에도 바뀌지 않음"}
+                </span>
+                {selected && (
+                  <button
+                    type="button"
+                    onClick={() => setSelection({ id: "", version: playbackRegionVersion })}
+                  >
+                    전체 보기
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!dataset || !visibleLines.length}
+                  onClick={fitTransit}
+                >
+                  범위 보기
+                </button>
+              </div>
+              <p className={styles["subway-source"]}>
+                확대하면 역과 역명이 나옵니다 · OSM{" "}
+                {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
+              </p>
+            </>
+          )}
         </>,
         dock,
       )
@@ -366,7 +418,8 @@ export default function SubwayOverlay({
         region={region}
         month={playbackMonth}
         route={selected}
-        dock={dock}
+        dock={ridershipView ? dock : null}
+        theme={theme}
         lines={dataset?.manifest.lines ?? noLines}
       />
       {panel}

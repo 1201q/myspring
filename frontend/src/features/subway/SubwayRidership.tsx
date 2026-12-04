@@ -1,11 +1,22 @@
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import type { FeatureCollection, Point } from "geojson";
 import { Popup } from "maplibre-gl";
-import type { GeoJSONSource, Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  Map as LibreMap,
+  MapLayerMouseEvent,
+} from "maplibre-gl";
 import { createPortal } from "react-dom";
+import { ExternalLink, Info, Search, X } from "lucide-react";
 import { fetchJson } from "../../lib/fetchJson";
+import { MAP_PALETTE } from "../../lib/theme";
+import type { Theme } from "../../lib/theme";
 import { formatMonth } from "../playback/playbackSeries";
+import dockStyles from "../../ui/DockContent.module.css";
 import styles from "./SubwayOverlay.module.css";
+import { localFiles, publicFiles } from "./ridershipFeeds";
 
 type MonthlyCount = [boardings: number, alightings: number, days: number];
 type Station = {
@@ -30,27 +41,29 @@ type Props = {
   region: string;
   month: number | null;
   route: string;
+  /** 정보 독 본문. '역별 승하차' 보기일 때만 넘깁니다. */
   dock: HTMLElement | null;
-  lines: ReadonlyArray<{ id: string; color: string }>;
+  theme: Theme;
+  lines: ReadonlyArray<{ id: string; name: string; color: string }>;
 };
 
 export const RIDERSHIP_SOURCE_ID = "subway-ridership";
 const shifts = [0, -16, 16] as const;
 const metropolitanShifts = [0, -16, 16, -32, 32] as const;
+const LEGEND = [1000, 10000, 30000];
+const MIN_ZOOM = 9;
 const number = new Intl.NumberFormat("ko-KR");
 const daily = ([, alightings, days]: MonthlyCount) => Math.round(alightings / days);
-const publicFiles: Record<string, string[] | undefined> = {
-  seoul: ["seoul-ridership.json"],
-  busan: ["busan-ridership.json", "busan-gimhae-ridership.json"],
-  daegu: ["daegu-ridership.json"],
-  daejeon: ["daejeon-ridership.json"],
-  gwangju: ["gwangju-ridership.json"],
-};
-const localFiles: Record<string, string | undefined> = {
-  busan: "donghae-ridership.local.json",
-  daegu: "daegyeong-ridership.local.json",
-  seoul: "seoul-ridership.local.json",
-};
+/** 원 반지름(px): 면적이 하루 평균 하차에 비례. 지도 레이어와 범례가 같은 식을 씁니다. */
+const radiusOf = (value: number) => Math.max(3, 0.13 * Math.sqrt(value));
+const dotted = (key: string) => key.replace("-", ".");
+const noData: ExpressionSpecification = ["<", ["get", "daily"], 0];
+const radius: ExpressionSpecification = [
+  "case",
+  noData,
+  3,
+  ["max", 3, ["*", 0.13, ["sqrt", ["max", 0, ["get", "daily"]]]]],
+];
 
 export default function SubwayRidership({
   map,
@@ -59,19 +72,26 @@ export default function SubwayRidership({
   month,
   route,
   dock,
+  theme,
   lines,
 }: Props) {
   const [cache, setCache] = useState<Record<string, Ridership[]>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState("");
+  const [query, setQuery] = useState("");
+  const [showCircles, setShowCircles] = useState(true);
+  const [zoom, setZoom] = useState(() => map?.getZoom() ?? MIN_ZOOM);
   const [popupHost] = useState(() => document.createElement("div"));
   const metropolitan = region === "seoul";
   const files = publicFiles[region];
   const active = enabled && !!files;
   const data = cache[region];
   const error = errors[region];
-  const monthKey = month === null ? "" : formatMonth(month).replace(".", "-");
+  const monthLabel = month === null ? "" : formatMonth(month);
+  const monthKey = monthLabel.replace(".", "-");
+  const colors = new Map(lines.map(({ id, color }) => [id, color]));
+  const routeLine = lines.find((line) => line.id === route);
   const visibleFeeds = data?.filter(
     (feed) => !route || feed.stations.some((item) => item.routes.includes(route)),
   );
@@ -95,7 +115,20 @@ export default function SubwayRidership({
     stationMonths?.some((key) => key.startsWith(monthYear)) && monthYear
       ? monthYear
       : stationMonths?.at(-1)?.slice(0, 4);
-  const legendColor = lines.find((line) => line.id === route)?.color;
+  const lineColor = (item: Station) => colors.get(route || item.routes[0]);
+  const ranked = (visibleStations ?? [])
+    .filter((item) => item.months[monthKey])
+    .map((item) => ({ item, value: daily(item.months[monthKey]) }))
+    .sort((a, b) => b.value - a.value)
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const q = query.trim();
+  const listed = q ? ranked.filter(({ item }) => item.label.includes(q)) : ranked;
+  const firstMonth = visibleFeeds?.map((feed) => feed.months[0]).sort()[0];
+  const lastMonth = visibleFeeds
+    ?.map((feed) => feed.months.at(-1) ?? "")
+    .sort()
+    .at(-1);
+  const range = firstMonth && lastMonth ? `${dotted(firstMonth)} – ${dotted(lastMonth)}` : "";
 
   useEffect(() => {
     if (!active || !files || data) return;
@@ -127,14 +160,24 @@ export default function SubwayRidership({
     return () => controller.abort();
   }, [active, data, files, metropolitan, region, attempt]);
 
+  useEffect(() => {
+    if (!map) return;
+    const update = () => setZoom(map.getZoom());
+    update();
+    map.on("zoomend", update);
+    return () => {
+      map.off("zoomend", update);
+    };
+  }, [map]);
+
   const hasData = !!data;
+  const offsets = metropolitan ? metropolitanShifts : shifts;
   useEffect(() => {
     if (!map || !active || !hasData) return;
     map.addSource(RIDERSHIP_SOURCE_ID, {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
     });
-    const offsets = metropolitan ? metropolitanShifts : shifts;
     const layers = offsets.map((shift) => `${RIDERSHIP_SOURCE_ID}-${shift}`);
     const before = map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
     offsets.forEach((shift, index) =>
@@ -144,24 +187,34 @@ export default function SubwayRidership({
           source: RIDERSHIP_SOURCE_ID,
           type: "circle",
           filter: ["==", ["get", "shift"], shift],
-          minzoom: 9,
+          minzoom: MIN_ZOOM,
+          // 큰 원을 먼저(아래) 그려 작은 원이 가려지지 않게 합니다.
+          layout: { "circle-sort-key": ["-", 0, ["get", "daily"]] },
           paint: {
-            "circle-radius": [
-              "case",
-              ["<", ["get", "daily"], 0],
-              3,
-              ["max", 3, ["*", 0.13, ["sqrt", ["max", 0, ["get", "daily"]]]]],
-            ],
-            "circle-color": ["case", ["<", ["get", "daily"], 0], "#77848a", ["get", "color"]],
-            "circle-opacity": 0.38,
-            "circle-stroke-opacity": 0.62,
-            "circle-stroke-color": [
-              "case",
-              ["<", ["get", "daily"], 0],
-              "#77848a",
-              ["get", "color"],
-            ],
+            "circle-radius": radius,
+            "circle-opacity": ["case", noData, 0.55, 0.38],
+            "circle-stroke-opacity": ["case", noData, 0, 0.7],
             "circle-stroke-width": 1,
+            "circle-translate": [shift, 0],
+            "circle-translate-anchor": "viewport",
+          },
+        },
+        before,
+      ),
+    );
+    // 고른 역: 원 바깥 3px에 accent 고리. 원 자체 색은 바꾸지 않습니다.
+    offsets.forEach((shift) =>
+      map.addLayer(
+        {
+          id: `${RIDERSHIP_SOURCE_ID}-${shift}-selected`,
+          source: RIDERSHIP_SOURCE_ID,
+          type: "circle",
+          filter: ["==", ["get", "stationId"], ""],
+          minzoom: MIN_ZOOM,
+          paint: {
+            "circle-radius": ["+", radius, 3],
+            "circle-opacity": 0,
+            "circle-stroke-width": 2.5,
             "circle-translate": [shift, 0],
             "circle-translate-anchor": "viewport",
           },
@@ -173,17 +226,48 @@ export default function SubwayRidership({
       const id = event.features?.[0]?.properties?.stationId;
       if (typeof id === "string") setPicked(id);
     };
+    const enter = () => (map.getCanvas().style.cursor = "pointer");
+    const leave = () => (map.getCanvas().style.cursor = "");
     map.on("click", layers, click);
+    map.on("mouseenter", layers, enter);
+    map.on("mouseleave", layers, leave);
     return () => {
       map.off("click", layers, click);
-      for (const layer of layers) if (map.getLayer(layer)) map.removeLayer(layer);
+      map.off("mouseenter", layers, enter);
+      map.off("mouseleave", layers, leave);
+      for (const shift of offsets) {
+        for (const layer of [
+          `${RIDERSHIP_SOURCE_ID}-${shift}-selected`,
+          `${RIDERSHIP_SOURCE_ID}-${shift}`,
+        ])
+          if (map.getLayer(layer)) map.removeLayer(layer);
+      }
       if (map.getSource(RIDERSHIP_SOURCE_ID)) map.removeSource(RIDERSHIP_SOURCE_ID);
     };
-  }, [map, active, hasData, metropolitan]);
+  }, [map, active, hasData, offsets]);
+
+  useEffect(() => {
+    if (!map || !active || !hasData || !map.getSource(RIDERSHIP_SOURCE_ID)) return;
+    const palette = MAP_PALETTE[theme];
+    const fill: ExpressionSpecification = ["case", noData, palette.inkSubtleHex, ["get", "color"]];
+    for (const shift of offsets) {
+      const id = `${RIDERSHIP_SOURCE_ID}-${shift}`;
+      map.setPaintProperty(id, "circle-color", fill);
+      map.setPaintProperty(id, "circle-stroke-color", fill);
+      map.setLayoutProperty(id, "visibility", showCircles ? "visible" : "none");
+      map.setPaintProperty(`${id}-selected`, "circle-stroke-color", palette.accentHex);
+      map.setLayoutProperty(`${id}-selected`, "visibility", showCircles ? "visible" : "none");
+      map.setFilter(`${id}-selected`, [
+        "all",
+        ["==", ["get", "shift"], shift],
+        ["==", ["get", "stationId"], station?.id ?? ""],
+      ]);
+    }
+  }, [map, active, hasData, offsets, theme, showCircles, station]);
 
   useEffect(() => {
     if (!map || !active || !data) return;
-    const colors = new Map(lines.map(({ id, color }) => [id, color]));
+    const palette = new Map(lines.map(({ id, color }) => [id, color]));
     const features: FeatureCollection<Point> = {
       type: "FeatureCollection",
       features: data
@@ -196,7 +280,7 @@ export default function SubwayRidership({
           properties: {
             stationId: item.id,
             shift: route ? 0 : item.shift,
-            color: colors.get(route || item.routes[0]) ?? "#77848a",
+            color: palette.get(route || item.routes[0]) ?? "",
             daily: item.months[monthKey] ? daily(item.months[monthKey]) : -1,
           },
         })),
@@ -206,28 +290,97 @@ export default function SubwayRidership({
 
   useEffect(() => {
     if (!map || !active || !station) return;
-    const popup = new Popup({ offset: 14, maxWidth: "300px", closeOnClick: false })
+    const popup = new Popup({
+      offset: 16,
+      maxWidth: "none",
+      closeButton: false,
+      closeOnClick: false,
+      className: styles["station-shell"],
+    })
       .setLngLat(station.coordinates)
       .setDOMContent(popupHost)
       .addTo(map);
-    const close = () => setPicked("");
-    popup.on("close", close);
     return () => {
-      popup.off("close", close);
       popup.remove();
     };
   }, [map, active, station, popupHost]);
 
+  const pick = (item: Station) => {
+    setPicked(item.id);
+    map?.easeTo({ center: item.coordinates, zoom: Math.max(map.getZoom(), 12), duration: 600 });
+  };
+
   if (!active) return null;
+
+  const legendColor = routeLine?.color ?? "var(--ink-muted)";
+  const R = radiusOf(LEGEND[LEGEND.length - 1]);
+  const legend = (
+    <div className={styles.sizes}>
+      <svg
+        viewBox={`0 0 ${2 * R + 46} ${2 * R + 4}`}
+        width={2 * R + 46}
+        height={2 * R + 4}
+        style={{ color: legendColor }}
+        aria-hidden="true"
+      >
+        {[...LEGEND].reverse().map((value) => {
+          const r = radiusOf(value);
+          return (
+            <circle
+              key={value}
+              className={styles["sizes-circle"]}
+              cx={R + 1}
+              cy={2 * R + 2 - r}
+              r={r}
+            />
+          );
+        })}
+        {LEGEND.map((value) => {
+          const y = 2 * R + 2 - 2 * radiusOf(value);
+          return (
+            <g key={value}>
+              <line className={styles["sizes-leader"]} x1={R + 1} x2={2 * R + 10} y1={y} y2={y} />
+              <text x={2 * R + 14} y={y + 3.5}>
+                {value >= 10000 ? `${value / 10000}만` : `${value / 1000}천`}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <div className={styles["sizes-note"]}>
+        <span>원 면적 = 하루 평균 하차</span>
+        {routeLine && (
+          <span className={styles["line-chip"]}>
+            <i style={{ backgroundColor: routeLine.color }} />
+            {routeLine.name} · {ranked.length}개 역
+          </span>
+        )}
+        <span className={styles["no-data"]}>
+          <i />그 달 집계 없음
+        </span>
+      </div>
+    </div>
+  );
+
+  const months = year
+    ? Array.from({ length: 12 }, (_, index) => {
+        const key = `${year}-${String(index + 1).padStart(2, "0")}`;
+        const count = station?.months[key];
+        return { key, value: count ? daily(count) : 0 };
+      })
+    : [];
+  const peak = Math.max(1, ...months.map(({ value }) => value));
+  const popupColor = station ? lineColor(station) : undefined;
+  const popupLine = station && lines.find((line) => line.id === (route || station.routes[0]));
+
   return (
     <>
       {dock &&
         createPortal(
           <section className={styles.ridership} aria-label="역별 승하차">
-            <strong>역별 승하차</strong>
             {error ? (
-              <p role="alert">
-                {error}{" "}
+              <div className={dockStyles["dock-error"]} role="alert">
+                {error}
                 <button
                   type="button"
                   onClick={() => {
@@ -237,124 +390,198 @@ export default function SubwayRidership({
                 >
                   다시 시도
                 </button>
+              </div>
+            ) : !data ? (
+              <p className={dockStyles["dock-hint"]} role="status">
+                승하차 자료를 불러오는 중…
               </p>
-            ) : visibleStations?.length ? (
-              <>
-                <p>
-                  {visibleStations.some((item) => item.months[monthKey])
-                    ? `${monthKey} · 원 면적은 하루 평균 하차에 비례`
-                    : "선택한 달의 자료가 없습니다."}
-                </p>
-                <div className={styles["ridership-legend"]} aria-label="하루 평균 하차 범례">
-                  {[1000, 10000, 30000].map((value) => (
-                    <span key={value}>
-                      <i
-                        style={{
-                          width: 0.26 * Math.sqrt(value),
-                          height: 0.26 * Math.sqrt(value),
-                          backgroundColor: legendColor,
-                        }}
-                      />
-                      {number.format(value)}명
-                    </span>
-                  ))}
-                </div>
-                <label>
-                  역 선택{" "}
-                  <select
-                    value={station?.id ?? ""}
-                    onChange={(event) => setPicked(event.target.value)}
-                  >
-                    <option value="">역을 고르세요</option>
-                    {visibleStations.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {metropolitan && <p>역별 제공 기간과 출처는 역 상세에서 확인할 수 있습니다.</p>}
-                {!metropolitan &&
-                  visibleFeeds?.map((feed) => (
-                    <p key={feed.source}>
-                      <a href={feed.source} target="_blank" rel="noreferrer">
-                        {feed.provider ?? "부산교통공사"}
-                      </a>{" "}
-                      · {feed.months[0]}~
-                      {feed.sourceOverride
-                        ? feed.months.findLast((key) => key < feed.sourceOverride!.from)
-                        : feed.months.at(-1)}
-                      {feed.sourceOverride && (
-                        <>
-                          <br />
-                          <a href={feed.sourceOverride.source} target="_blank" rel="noreferrer">
-                            {feed.sourceOverride.provider}
-                          </a>{" "}
-                          · {feed.sourceOverride.from}~
-                        </>
-                      )}
-                    </p>
-                  ))}
-              </>
-            ) : data ? (
-              <p>이 노선에서 제공하는 승하차 자료가 없습니다.</p>
+            ) : !visibleStations?.length ? (
+              <p className={dockStyles["dock-hint"]}>
+                이 노선에서 제공하는 승하차 자료가 없습니다.
+              </p>
             ) : (
-              <p role="status">승하차 자료를 불러오는 중…</p>
+              <>
+                {legend}
+                {zoom < MIN_ZOOM && (
+                  <div className={styles.zoomhint} role="status">
+                    <span>
+                      역별 승하차 원은 줌 {MIN_ZOOM}부터 보입니다 · 지금{" "}
+                      <b className="dn-num">{zoom.toFixed(1)}</b>
+                    </span>
+                    <button type="button" onClick={() => map?.easeTo({ zoom: 10, duration: 500 })}>
+                      확대
+                    </button>
+                  </div>
+                )}
+                {ranked.length ? (
+                  <>
+                    <label className={styles["subway-search"]}>
+                      <Search aria-hidden="true" />
+                      <input
+                        type="search"
+                        placeholder={`${routeLine?.name ?? ""} 역 찾기`.trim()}
+                        aria-label="역 찾기"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                      />
+                    </label>
+                    <ol
+                      className={`${styles.stations} dn-scroll`}
+                      aria-label="하루 평균 하차 많은 역"
+                    >
+                      {listed.map(({ item, value, rank }) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            aria-pressed={item.id === station?.id}
+                            onClick={() => pick(item)}
+                          >
+                            <span className={`${styles.rank} dn-num`}>{rank}</span>
+                            <i style={{ backgroundColor: lineColor(item) }} aria-hidden="true" />
+                            <span className={styles["station-name"]}>{item.label}</span>
+                            <span className={`${styles.value} dn-num`}>{number.format(value)}</span>
+                          </button>
+                        </li>
+                      ))}
+                      {!listed.length && (
+                        <li className={styles["subway-empty"]}>'{q}'에 맞는 역이 없습니다.</li>
+                      )}
+                    </ol>
+                  </>
+                ) : (
+                  <p className={dockStyles["dock-hint"]}>
+                    이 달은 승하차 자료가 없습니다{range && ` · ${range}`}
+                  </p>
+                )}
+                <div className={styles["switch-row"]}>
+                  <span id="ridership-switch">지도에 승하차 원 표시</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    className={styles.switch}
+                    aria-checked={showCircles}
+                    aria-labelledby="ridership-switch"
+                    onClick={() => setShowCircles((value) => !value)}
+                  />
+                </div>
+                <div className={styles.source}>
+                  <Info aria-hidden="true" />
+                  {metropolitan ? (
+                    <span>
+                      역마다 제공 기간과 출처가 달라 역 상세에 적습니다{range && ` · ${range}`}
+                    </span>
+                  ) : (
+                    <span>
+                      출처{" "}
+                      {visibleFeeds?.map((feed, index) => (
+                        <span key={feed.source}>
+                          {index > 0 && " · "}
+                          <a href={feed.source} target="_blank" rel="noreferrer">
+                            {feed.provider ?? "부산교통공사"}
+                          </a>{" "}
+                          {dotted(feed.months[0])} –{" "}
+                          {dotted(
+                            (feed.sourceOverride
+                              ? feed.months.findLast((key) => key < feed.sourceOverride!.from)
+                              : feed.months.at(-1)) ?? "",
+                          )}
+                          {feed.sourceOverride && (
+                            <>
+                              {" · "}
+                              <a href={feed.sourceOverride.source} target="_blank" rel="noreferrer">
+                                {feed.sourceOverride.provider}
+                              </a>{" "}
+                              {dotted(feed.sourceOverride.from)} –
+                            </>
+                          )}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </div>
+              </>
             )}
           </section>,
           dock,
         )}
       {station &&
         createPortal(
-          <div className={styles["ridership-popup"]}>
-            <strong>
-              {station.label} · {monthKey || "선택 월 없음"}
-            </strong>
+          <article
+            className={`${styles.station} dn-glass-strong`}
+            aria-label={`${station.label} 승하차`}
+            style={popupColor ? ({ "--line": popupColor } as CSSProperties) : undefined}
+          >
+            <div className={styles["station-top"]}>
+              {popupLine && (
+                <span className={styles["line-chip"]}>
+                  <i style={{ backgroundColor: popupLine.color }} />
+                  {popupLine.name}
+                </span>
+              )}
+              <span className={`${styles.eyebrow} dn-num`}>{monthLabel}</span>
+              <button
+                type="button"
+                className={styles.close}
+                aria-label="역 상세 닫기"
+                onClick={() => setPicked("")}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </div>
+            <h3>{station.label}</h3>
             {totals ? (
               <>
                 <p>
-                  승차 {number.format(totals[0])}명 · 하차 {number.format(totals[1])}명
+                  하루 평균 <b className="dn-num">{number.format(daily(totals))}</b>명이 내립니다.
                 </p>
-                <p>
-                  일평균 하차 {number.format(daily(totals))}명 · {totals[2]}일 집계
-                </p>
-                {stationSource && (
-                  <p>
-                    <a href={stationSource.source} target="_blank" rel="noreferrer">
-                      {stationSource.provider ?? "부산교통공사"}
-                    </a>
-                  </p>
-                )}
+                <dl className="dn-num">
+                  <dt>승차</dt>
+                  <dd>{number.format(totals[0])}</dd>
+                  <dt>하차</dt>
+                  <dd>{number.format(totals[1])}</dd>
+                  <dt>일평균 하차</dt>
+                  <dd>
+                    <span className={styles["is-line"]}>{number.format(daily(totals))}</span>
+                  </dd>
+                  <dt>집계</dt>
+                  <dd>{totals[2]}일</dd>
+                </dl>
               </>
             ) : (
-              <p>해당 월 자료 없음</p>
+              <p>이 달은 집계가 없습니다.</p>
             )}
-            <details>
-              <summary>{year}년 월별 승하차</summary>
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">월</th>
-                    <th scope="col">승차</th>
-                    <th scope="col">하차</th>
-                    <th scope="col">집계 일수</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.entries(station.months)
-                    .filter(([key]) => key.slice(0, 4) === year)
-                    .map(([key, [on, off, days]]) => (
-                      <tr key={key}>
-                        <th scope="row">{key.slice(5)}월</th>
-                        <td>{number.format(on)}</td>
-                        <td>{number.format(off)}</td>
-                        <td>{days}일</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </details>
-          </div>,
+            {months.length > 0 && (
+              <>
+                <div
+                  className={styles.months}
+                  aria-label={`${year}년 월별 하루 평균 하차`}
+                  role="img"
+                >
+                  {months.map(({ key, value }) => (
+                    <i
+                      key={key}
+                      className={key === monthKey ? styles["is-on"] : undefined}
+                      style={{ height: `${(value / peak) * 100}%` }}
+                      title={`${dotted(key)} · ${value ? `${number.format(value)}명` : "집계 없음"}`}
+                    />
+                  ))}
+                </div>
+                <div className={`${styles["months-at"]} dn-num`} aria-hidden="true">
+                  {months.map(({ key }) => (
+                    <span key={key} className={key === monthKey ? styles["is-on"] : undefined}>
+                      {Number(key.slice(5))}
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
+            {stationSource && (
+              <a href={stationSource.source} target="_blank" rel="noreferrer">
+                원천 데이터 보기
+                <ExternalLink aria-hidden="true" />
+              </a>
+            )}
+          </article>,
           popupHost,
         )}
     </>
