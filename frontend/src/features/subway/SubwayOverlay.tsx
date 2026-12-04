@@ -1,4 +1,5 @@
 import dockStyles from "../../ui/DockContent.module.css";
+import { StatHead } from "../../ui/StatParts";
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection, LineString, Point } from "geojson";
 import type { Map as LibreMap } from "maplibre-gl";
@@ -276,24 +277,28 @@ export default function SubwayOverlay({
     ? createPortal(
         <>
           <div className={styles.head}>
-            <h3>지하철 노선</h3>
-            {ridershipView ? (
-              <span
-                className={`${styles.when} ${styles["when-linked"]}`}
-                title="재생 월을 따릅니다"
-              >
-                <Link2 aria-hidden="true" />
-                재생 월{" "}
-                <b className="dn-num">
-                  {playbackMonth === null ? "—" : formatMonth(playbackMonth)}
-                </b>
-              </span>
-            ) : (
-              <span className={styles.when} title="재생 월과 관계없이 현재 노선을 그립니다">
-                <CalendarDays aria-hidden="true" />
-                <b>현재 노선</b>
-              </span>
-            )}
+            <StatHead
+              title="지하철 노선"
+              when={
+                ridershipView ? (
+                  <span
+                    className={`${styles.when} ${styles["when-linked"]}`}
+                    title="재생 월을 따릅니다"
+                  >
+                    <Link2 aria-hidden="true" />
+                    재생 월{" "}
+                    <b className="dn-num">
+                      {playbackMonth === null ? "—" : formatMonth(playbackMonth)}
+                    </b>
+                  </span>
+                ) : (
+                  <span className={styles.when} title="재생 월과 관계없이 현재 노선을 그립니다">
+                    <CalendarDays aria-hidden="true" />
+                    <b>현재 노선</b>
+                  </span>
+                )
+              }
+            />
           </div>
           {hasRidership(region) && (
             <div className={styles.seg} role="tablist" aria-label="지하철 보기">

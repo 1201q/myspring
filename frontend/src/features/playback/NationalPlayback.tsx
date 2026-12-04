@@ -510,7 +510,7 @@ export default function NationalPlayback({
       : null;
   useEffect(() => {
     if (!map) return;
-    // The business overlay is a separate canvas. Keep geographic fills in the base map.
+    // Keep choropleths below subway layers, labels, and the separate business canvas.
     const before = map
       .getStyle()
       .layers.find((layer) => layer.id.startsWith("subway-") || layer.type === "symbol")?.id;
@@ -536,19 +536,37 @@ export default function NationalPlayback({
   }, [map]);
   useEffect(() => {
     if (!map) return;
+    const features = showPopulation
+      ? populationFeatures?.features.map(({ geometry, properties }) => ({
+          type: "Feature" as const,
+          geometry,
+          properties: {
+            color: rgba(populationColor(properties.value, populationScale, populationMetric, palette)),
+          },
+        }))
+      : showDongs
+        ? dongFeatures?.features.map(({ geometry, properties }) => ({
+            type: "Feature" as const,
+            geometry,
+            properties: { color: rgba(dongColor(properties, dongScale, palette)) },
+          }))
+        : null;
     map.getSource<GeoJSONSource>(DONG_BACKGROUND)?.setData({
       type: "FeatureCollection",
-      features:
-        showDongs && dongFeatures
-          ? dongFeatures.features.map(({ geometry, properties }) => ({
-              type: "Feature",
-              geometry,
-              properties: { color: rgba(dongColor(properties, dongScale, palette)) },
-            }))
-          : [],
+      features: features ?? [],
     });
     map.setPaintProperty(DONG_BORDER, "line-color", rgba([...palette.dongStroke, 110]));
-  }, [map, showDongs, dongFeatures, dongScale, palette]);
+  }, [
+    map,
+    showDongs,
+    dongFeatures,
+    dongScale,
+    showPopulation,
+    populationFeatures,
+    populationScale,
+    populationMetric,
+    palette,
+  ]);
   useEffect(() => {
     if (!map) return;
     const hoveredRegion = selectableBoundaries?.features.find(
@@ -686,18 +704,10 @@ export default function NationalPlayback({
             data: populationFeatures,
             pickable: true,
             filled: true,
-            stroked: true,
-            getFillColor: (feature) =>
-              populationColor(feature.properties.value, populationScale, populationMetric, palette),
-            getLineColor: [...palette.dongStroke, 110],
-            getLineWidth: 0.7,
-            lineWidthUnits: "pixels",
-            updateTriggers: {
-              getFillColor: [populationScale, populationMetric, palette],
-              getLineColor: [palette],
-            },
+            stroked: false,
+            getFillColor: [0, 0, 0, 0],
             onClick: (info) => {
-              if (!info.object) return false;
+              if (!info.object || (map && hasRidershipAt(map, info.x, info.y))) return false;
               setPlaying(false);
               setSelectedDong({ code: info.object.properties.code, regionId });
               return true;
@@ -733,6 +743,7 @@ export default function NationalPlayback({
       getTooltip: (info) => {
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
         if (info.layer?.id === "resident-population" && info.object) {
+          if (overStation()) return null;
           const p = info.object.properties;
           const metric = POPULATION_METRICS[populationMetric];
           const value =
@@ -870,7 +881,6 @@ export default function NationalPlayback({
     boundaries,
     showPopulation,
     populationFeatures,
-    populationScale,
     populationMetric,
     populationMonth,
   ]);

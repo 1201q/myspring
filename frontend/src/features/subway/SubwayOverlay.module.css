@@ -89,17 +89,7 @@
 }
 /* Tab head: name + reference-time badge, then the view switch. */
 .head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   margin-bottom: var(--space-3);
-}
-.head h3 {
-  margin: 0;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 650;
 }
 .when {
   display: inline-flex;
