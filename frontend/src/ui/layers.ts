@@ -24,6 +24,6 @@ export function toggleLayerState(layers: LayerState, key: LayerKey): LayerState 
 export const DOCK_KEYS: DockKey[] = ["dong", "population", "subway"];
 export const DOCK_LABEL: Record<DockKey, string> = {
   dong: "동별 증감",
-  population: "인구·세대",
+  population: "인구",
   subway: "지하철 노선",
 };

@@ -5,13 +5,11 @@ import { rgb } from "../../lib/theme";
 import type { MapPalette } from "../../lib/theme";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
-import { AgeDistribution, Chips, ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
+import { AgeDistribution, Chips, ClassLegend, Note, Source } from "../../ui/StatParts";
 
 type Props = {
   metric: PopulationMetric;
   onMetric: (metric: PopulationMetric) => void;
-  /** "2026-10": the playback month this layer follows. */
-  month: string;
   range: string;
   loaded: boolean;
   error: string;
@@ -39,11 +37,9 @@ const formatValue = (value: number, metric: PopulationMetric) =>
   (metric === "change" ? signed(value) : percent(metric) ? value.toFixed(1) : formatCount(value)) +
   POPULATION_METRICS[metric].unit;
 
-/** 인구·세대 tab (design system: StatPanel). Follows the playback month, so its badge is linked. */
 export default function PopulationPanel({
   metric,
   onMetric,
-  month,
   range,
   loaded,
   error,
@@ -84,10 +80,6 @@ export default function PopulationPanel({
         };
   return (
     <div className={parts.stack}>
-      <StatHead
-        title={POPULATION_METRICS[metric].label}
-        when={<When label="재생 월" value={month.replace("-", ".")} linked />}
-      />
       <Chips<PopulationMetric>
         label="표시 지표"
         groups={[

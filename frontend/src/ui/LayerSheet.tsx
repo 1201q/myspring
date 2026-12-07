@@ -14,7 +14,7 @@ const SECTIONS: { title: string; rule: string; radio: boolean; tiles: Tile[] }[]
     radio: true,
     tiles: [
       { key: "dong", label: "동별 증감", note: "개업 − 폐업", Icon: MapIcon },
-      { key: "population", label: "인구·세대", note: "주민등록 · 월별", Icon: Users },
+      { key: "population", label: "인구", note: "행정동 · 격자", Icon: Users },
     ],
   },
   {

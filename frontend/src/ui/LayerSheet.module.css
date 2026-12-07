@@ -45,9 +45,6 @@
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-2);
 }
-.ls-tiles[role="radiogroup"] {
-  grid-template-columns: repeat(2, 1fr);
-}
 .ls-tile {
   display: grid;
   justify-items: center;

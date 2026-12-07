@@ -32,7 +32,7 @@ import {
 } from "../../data/sigungu";
 import type { SigunguBoundaries, SigunguProperties } from "../../data/sigungu";
 import PlaybackBar, { PlaybackBarLoading } from "./PlaybackBar";
-import { activitySeries, formatMonth, monthIndex } from "./playbackSeries";
+import { activitySeries, formatMonth, monthIndex, monthYear } from "./playbackSeries";
 import Toast from "../../ui/Toast";
 import { sumRange } from "../../lib/monthlyCounts";
 import { formatCount, formatDelta } from "../../lib/format";
@@ -43,6 +43,16 @@ import { usePopulation } from "../population/usePopulation";
 import PopulationPanel from "../population/PopulationPanel";
 import { populationColor, populationValue, POPULATION_METRICS } from "../population/population";
 import type { PopulationMetric } from "../population/population";
+import statParts from "../../ui/StatParts.module.css";
+import { StatHead, When } from "../../ui/StatParts";
+import SgisGridPanel from "../sgis/SgisGridPanel";
+import {
+  formatSgisValue,
+  SGIS_GRID_SCALES,
+  SGIS_MASK_ID,
+  sgisGridLayer,
+  useSgisGrid,
+} from "../sgis/sgisGrid";
 
 type Props = {
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
@@ -114,7 +124,7 @@ function progressLabel(value: LoadProgress, name: string): { text: string; perce
 }
 export default function NationalPlayback({
   showDongs,
-  showPopulation,
+  showPopulation: populationEnabled,
   populationDock,
   showRanks,
   dongDock,
@@ -355,6 +365,16 @@ export default function NationalPlayback({
     (area?.regionId === regionId &&
       sigunguData?.features.find((feature) => feature.properties.code === area.code)) ||
     null;
+  const [populationTab, setPopulationTab] = useState<"dong" | "grid">("dong");
+  const showPopulation = populationEnabled && populationTab === "dong";
+  const sgisDistrict = useMemo(
+    () => areaFeature ? { code: areaFeature.properties.code, bounds: areaBounds(areaFeature.geometry) } : null,
+    [areaFeature],
+  );
+  const sgis = useSgisGrid(
+    populationEnabled && populationTab === "grid", map, monthYear(currentMonth), sgisDistrict,
+  );
+  const { grid: sgisGrid, year: sgisYear, meters: sgisMeters } = sgis;
   const areaCode = areaFeature?.properties.code ?? null;
   const areaChoices = useMemo(() => (sigunguData ? areaOptions(sigunguData) : []), [sigunguData]);
   // 동별 Worker가 시군구 필터용 점 배정도 하므로, 둘 중 하나만 필요해도 돌립니다.
@@ -651,6 +671,21 @@ export default function NationalPlayback({
     const regionFeature = !areaFeature
       ? boundaries?.features.find((feature) => feature.properties.id === regionId)
       : undefined;
+    const sgisBoundary = areaFeature ?? regionFeature;
+    const sgisLayer =
+      sgisGrid && sgisBoundary
+        ? sgisGridLayer(sgisGrid, sgisMeters, palette)
+        : null;
+    const sgisMask =
+      sgisLayer && sgisBoundary
+        ? new GeoJsonLayer<RegionProperties | SigunguProperties>({
+            id: SGIS_MASK_ID,
+            data: sgisBoundary,
+            operation: "mask",
+            filled: true,
+            stroked: false,
+          })
+        : null;
     const regionOutline = regionFeature
       ? new GeoJsonLayer<RegionProperties, PathStyleExtensionProps>({
           id: "region-outline",
@@ -742,6 +777,16 @@ export default function NationalPlayback({
       },
       getTooltip: (info) => {
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
+        if (info.layer?.id === "sgis-grid" && info.object) {
+          if (overStation()) return null;
+          const { value } = info.object.properties;
+          const label = SGIS_GRID_SCALES[sgisMeters].label;
+          return {
+            text: `${sgisYear}년 · SGIS ${label} 격자\n거주인구 ${formatSgisValue(value)}`,
+            style: { ...tooltipStyle, padding: "10px 12px" },
+          };
+        }
+
         if (info.layer?.id === "resident-population" && info.object) {
           if (overStation()) return null;
           const p = info.object.properties;
@@ -781,6 +826,8 @@ export default function NationalPlayback({
       },
       layers: [
         regionLayer,
+        sgisMask,
+        sgisLayer,
         populationLayer,
         dongLayer,
         regionOutline,
@@ -883,6 +930,9 @@ export default function NationalPlayback({
     populationFeatures,
     populationMetric,
     populationMonth,
+    sgisGrid,
+    sgisYear,
+    sgisMeters,
   ]);
   useEffect(() => {
     onClearSelection();
@@ -933,35 +983,85 @@ export default function NationalPlayback({
     <>
       {populationDock &&
         createPortal(
-          <PopulationPanel
-            palette={palette}
-            metric={populationMetric}
-            onMetric={setPopulationMetric}
-            month={populationMonth}
-            range={
-              population.data
-                ? `${population.data.months[0]} ~ ${population.data.months.at(-1)}`
-                : ""
-            }
-            loaded={!!population.data}
-            error={population.error}
-            retry={population.retry}
-            matched={
-              populationFeatures?.features.filter((f) => f.properties.value !== null).length ?? 0
-            }
-            total={populationFeatures?.features.length ?? 0}
-            scale={populationScale}
-            selection={
-              populationSelection
-                ? {
-                    name: populationSelection.fullName,
-                    row: populationSelection.row,
-                    previous: populationSelection.previous,
-                  }
-                : null
-            }
-            onClear={() => setSelectedDong(null)}
-          />,
+          <div className={statParts.stack}>
+            <StatHead
+              title={populationTab === "dong" ? "인구 (행정동)" : "인구 (격자)"}
+              when={
+                populationTab === "dong" ? (
+                  <When label="기준" value={populationMonth.replace("-", ".")} linked />
+                ) : (
+                  <When label="SGIS 자료" value={sgisYear === null ? "—" : `${sgisYear}년`} linked />
+                )
+              }
+            />
+            <div className={statParts.seg} role="tablist" aria-label="인구 지도 단위">
+              {(["dong", "grid"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  id={`population-tab-${tab}`}
+                  aria-controls="population-mode-panel"
+                  aria-selected={populationTab === tab}
+                  tabIndex={populationTab === tab ? 0 : -1}
+                  onClick={() => {
+                    setSelectedDong(null);
+                    setPopulationTab(tab);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                    event.preventDefault();
+                    const next = event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+                      'button[aria-selected="false"]',
+                    );
+                    next?.focus();
+                    next?.click();
+                  }}
+                >
+                  {tab === "dong" ? "행정동" : "격자"}
+                </button>
+              ))}
+            </div>
+            <div role="tabpanel" id="population-mode-panel" aria-labelledby={`population-tab-${populationTab}`}>
+            {populationTab === "dong" ? (
+              <PopulationPanel
+                palette={palette}
+                metric={populationMetric}
+                onMetric={setPopulationMetric}
+                range={
+                  population.data
+                    ? `${population.data.months[0]} ~ ${population.data.months.at(-1)}`
+                    : ""
+                }
+                loaded={!!population.data}
+                error={population.error}
+                retry={population.retry}
+                matched={
+                  populationFeatures?.features.filter((f) => f.properties.value !== null).length ?? 0
+                }
+                total={populationFeatures?.features.length ?? 0}
+                scale={populationScale}
+                selection={
+                  populationSelection
+                    ? {
+                        name: populationSelection.fullName,
+                        row: populationSelection.row,
+                        previous: populationSelection.previous,
+                      }
+                    : null
+                }
+                onClear={() => setSelectedDong(null)}
+              />
+            ) : (
+              <SgisGridPanel
+                {...sgis}
+                palette={palette}
+                onZoom={() => map?.easeTo({ zoom: sgis.minZoom, duration: 400 })}
+                currentZoom={sgis.zoom}
+              />
+            )}
+            </div>
+          </div>,
           populationDock,
         )}
       <FilterCapsule
