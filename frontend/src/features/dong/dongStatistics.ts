@@ -1,7 +1,7 @@
-import type { FeatureCollection, Polygon, MultiPolygon, Position } from "geojson";
+import type { FeatureCollection, Polygon, MultiPolygon } from "geojson";
 import type { Points } from "../../data/nationalPlaybackData";
 import type { MapPalette } from "../../lib/theme";
-import { polygonsOf, ringBounds } from "../../lib/geo.ts";
+import { createPolygonLocator } from "../../lib/geo.ts";
 
 export type DongProperties = {
   code: string;
@@ -13,50 +13,9 @@ export type DongBoundaries = FeatureCollection<Polygon | MultiPolygon, DongPrope
 export type DongCount = { open: number; close: number };
 export type DongResult = { counts: DongCount[]; unassigned: DongCount };
 
-// 경계를 포함하는 ray casting. 구멍 안쪽은 바깥으로 칩니다.
-function ringState(x: number, y: number, ring: Position[]): number {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[j],
-      [bx, by] = ring[i];
-    const cross = (x - ax) * (by - ay) - (y - ay) * (bx - ax);
-    if (
-      Math.abs(cross) < 1e-12 &&
-      x >= Math.min(ax, bx) &&
-      x <= Math.max(ax, bx) &&
-      y >= Math.min(ay, by) &&
-      y <= Math.max(ay, by)
-    )
-      return 2;
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
-  }
-  return inside ? 1 : 0;
-}
 export function createDongLocator(boundaries: DongBoundaries) {
-  const grid = new Map<string, { dong: number; rings: Position[][] }[]>();
-  const cell = (v: number) => Math.floor(v * 50);
-  boundaries.features.forEach((f, dong) => {
-    for (const rings of polygonsOf(f.geometry)) {
-      const [west, south, east, north] = ringBounds([rings[0]]);
-      const entry = { dong, rings };
-      for (let x = cell(west); x <= cell(east); x++)
-        for (let y = cell(south); y <= cell(north); y++) {
-          const key = `${x},${y}`;
-          const entries = grid.get(key);
-          if (entries) entries.push(entry);
-          else grid.set(key, [entry]);
-        }
-    }
-  });
-  return (x: number, y: number) => {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return -1;
-    // 자료가 동 코드 순으로 정렬돼 있어, 공유 경계의 주인이 항상 하나로 정해집니다.
-    for (const { dong, rings } of grid.get(`${cell(x)},${cell(y)}`) ?? []) {
-      if (ringState(x, y, rings[0]) && !rings.slice(1).some((r) => ringState(x, y, r) === 1))
-        return dong;
-    }
-    return -1;
-  };
+  // 자료가 동 코드 순으로 정렬돼 있어, 공유 경계의 주인이 항상 하나로 정해집니다.
+  return createPolygonLocator(boundaries.features.map((feature) => feature.geometry));
 }
 /**
  * 종류(개업, 폐업)별 모든 점의 동 인덱스. 어느 폴리곤에도 없으면 -1.

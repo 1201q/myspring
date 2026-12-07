@@ -372,6 +372,8 @@ export default function App() {
               showDongs={layers.dong}
               showPopulation={layers.population}
               populationDock={dockOpen && activeDockTab === "population" ? dockBody : null}
+              showSchools={layers.schools}
+              schoolsDock={dockOpen && activeDockTab === "schools" ? dockBody : null}
               showRanks={layers.rank}
               dongDock={dockOpen && activeDockTab === "dong" ? dockBody : null}
               theme={theme}
@@ -379,7 +381,7 @@ export default function App() {
               map={mapInstance}
               onRegionChange={onPlaybackRegionChange}
               onMonthChange={setPlaybackMonth}
-              showLocationCounts={zoom >= 15}
+              zoom={zoom}
               category={category}
               categories={categories}
               categoryError={categoryError}

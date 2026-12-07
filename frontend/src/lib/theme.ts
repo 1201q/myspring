@@ -8,6 +8,7 @@ export type MapPalette = {
   close: RGB;
   accent: RGB;
   accentHex: string;
+  universityHex: string;
   mapLand: RGB;
   mapLandHex: string;
   inkHex: string;
@@ -29,6 +30,7 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     close: [244, 166, 107],
     accent: [138, 180, 255],
     accentHex: "#8ab4ff",
+    universityHex: "#f4cb59",
     mapLand: [15, 20, 23],
     mapLandHex: "#0f1417",
     inkHex: "#eef3f1",
@@ -65,6 +67,7 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     close: [224, 122, 53],
     accent: [47, 107, 219],
     accentHex: "#2f6bdb",
+    universityHex: "#8c5b00",
     mapLand: [236, 238, 234],
     mapLandHex: "#eceeea",
     inkHex: "#0f1a17",

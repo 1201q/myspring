@@ -11,3 +11,17 @@
 원본 light 단순화 경계를 유지하고, 지역 ID/표시명을 추가했으며 WGS84 좌표를 소수점 6자리로 반올림했습니다. source commit, 원본 URL, 변환 내용, 파일 SHA-256은 `regions-source.json`에 기록합니다.
 
 재생성: `frontend`에서 `npm run build:regions`. 특정 원본을 재현하려면 `REGION_BOUNDARY_COMMIT` 환경 변수에 `regions-source.json`의 commit을 지정합니다. 일반 빌드와 사용자 브라우저는 원본 저장소에 접속하지 않고 이 로컬 파일을 사용합니다.
+
+## 학교 위치
+
+`schools.geojson`은 2026-10-01 기준 전국 운영 초등학교 6,286곳, 중학교 3,316곳, 고등학교 2,402곳의 공개 좌표입니다. 원본 학교 ID, 이름, 학교급, 경도·위도를 사용하며 본교와 분교를 포함합니다. 개폐업 재생 시점과 별개인 스냅샷입니다. [한국교육시설안전원 전국초중등학교위치표준데이터](https://www.data.go.kr/data/15021148/standard.do)
+
+CSV를 내려받은 뒤 저장소 루트에서 `python scripts/build-school-locations.py <CSV 경로>`로 갱신합니다. 원본이 UTF-8이면 `--encoding utf-8-sig`를 지정합니다.
+
+## 대학교 위치
+
+`universities.json`은 2025-11-26 교육부 주소기반 좌표 파일에서 학교구분이 대학·전문대학이고 학교상태가 기존·신설인 항목을 사용합니다. 학교코드·이름·캠퍼스·학제·도로명 주소와 원본 위·경도를 보존하며, 같은 좌표의 항목은 한 점에 묶습니다. [교육부 대학교 주소기반 좌표정보](https://www.data.go.kr/data/15138981/fileData.do)
+
+2026년 10월 대학정보공시에서 확인한 광양보건대 폐교와 강원대·국립목포대·국립창원대·원광대 통합을 반영했습니다. 강원대와 별도 주소가 확인된 담양·거창·남해캠퍼스는 유지하고, 통합 전 중복 기관 항목을 제외했습니다. 이 파일은 해당 좌표 원본과 확인된 변동을 담은 스냅샷입니다. [교육부 2026년 10월 대학정보공시](https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=294&boardSeq=107515&lev=0&m=020402&s=moe)
+
+교육부 원본 XLSX를 내려받은 뒤 저장소 루트에서 `openpyxl`이 설치된 Python으로 `python scripts/build-university-locations.py <XLSX 경로>`를 실행합니다.

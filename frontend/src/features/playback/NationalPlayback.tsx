@@ -38,6 +38,7 @@ import { sumRange } from "../../lib/monthlyCounts";
 import { formatCount, formatDelta } from "../../lib/format";
 import { createPortal } from "react-dom";
 import { hasRidershipAt } from "../subway/ridershipLayers";
+import SchoolOverlay from "../schools/SchoolOverlay";
 
 import { usePopulation } from "../population/usePopulation";
 import PopulationPanel from "../population/PopulationPanel";
@@ -59,6 +60,8 @@ type Props = {
   showDongs: boolean;
   showPopulation: boolean;
   populationDock: HTMLElement | null;
+  showSchools: boolean;
+  schoolsDock: HTMLElement | null;
   /** 개업 순위 패널 켜짐(레이어 시트에서). */
   showRanks: boolean;
   /** 동별 증감 탭이 보일 때의 정보 독 본문. 범례와 상세를 여기에 그립니다. */
@@ -70,7 +73,7 @@ type Props = {
   onMonthChange: (month: number | null) => void;
   onHoverLocation: (group: LocationGroup | null, x: number, y: number) => void;
   map: LibreMap | null;
-  showLocationCounts: boolean;
+  zoom: number;
   category: string;
   categories: { id: string; name: string }[];
   categoryError: string;
@@ -147,6 +150,8 @@ export default function NationalPlayback({
   showDongs,
   showPopulation: populationEnabled,
   populationDock,
+  showSchools,
+  schoolsDock,
   showRanks,
   dongDock,
   theme,
@@ -154,7 +159,7 @@ export default function NationalPlayback({
   map,
   onRegionChange,
   onMonthChange,
-  showLocationCounts,
+  zoom,
   category,
   categories,
   categoryError,
@@ -208,7 +213,9 @@ export default function NationalPlayback({
     locationClick.current = onSelectLocation;
   }, [onSelectLocation]);
   const selectedRegion = regions.find((r) => r.id === regionId);
+  const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
   const name = selectedRegion?.name ?? "서울";
+  const showLocationCounts = zoom >= 15;
   const selectableBoundaries = useMemo(
     () =>
       boundaries && {
@@ -675,9 +682,8 @@ export default function NationalPlayback({
       }),
     [data, areaFlags],
   );
-  const gridGeometry = populationEnabled && populationTab === "grid"
-    ? areaFeature?.geometry ?? boundaries?.features.find((feature) => feature.properties.id === regionId)?.geometry
-    : undefined;
+  const selectedGeometry = areaFeature?.geometry ?? regionFeature?.geometry;
+  const gridGeometry = populationEnabled && populationTab === "grid" ? selectedGeometry : undefined;
   const cellInRegion = useMemo(
     () => gridGeometry ? gridBoundary(gridGeometry) : null,
     [gridGeometry],
@@ -713,10 +719,7 @@ export default function NationalPlayback({
           },
         })
       : null;
-    const regionFeature = !areaFeature
-      ? boundaries?.features.find((feature) => feature.properties.id === regionId)
-      : undefined;
-    const regionOutline = regionFeature
+    const regionOutline = !areaFeature && regionFeature
       ? new GeoJsonLayer<RegionProperties, PathStyleExtensionProps>({
           id: "region-outline",
           data: regionFeature,
@@ -958,7 +961,7 @@ export default function NationalPlayback({
     theme,
     showDongs,
     areaFeature,
-    boundaries,
+    regionFeature,
     showPopulation,
     populationFeatures,
     populationMetric,
@@ -1014,6 +1017,15 @@ export default function NationalPlayback({
   };
   return (
     <>
+      <SchoolOverlay
+        enabled={showSchools}
+        dock={schoolsDock}
+        map={map}
+        theme={theme}
+        zoom={zoom}
+        boundary={selectedGeometry}
+        areaName={areaName}
+      />
       {populationDock &&
         createPortal(
           <div className={statParts.stack}>

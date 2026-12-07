@@ -1,0 +1,23 @@
+.details {
+  display: grid;
+}
+
+.zoomHint {
+  margin-block: var(--space-2);
+}
+
+.schoolCount {
+  margin-block-start: var(--space-2);
+}
+
+.legend {
+  margin-block-end: var(--space-2);
+}
+
+.universities {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--divider);
+}

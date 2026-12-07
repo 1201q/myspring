@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { ListOrdered, Map as MapIcon, TrainFront, Users } from "lucide-react";
+import { ListOrdered, Map as MapIcon, School, TrainFront, Users } from "lucide-react";
 import type { LayerKey, LayerState } from "./layers";
 import styles from "./LayerSheet.module.css";
 import { useDismiss } from "../lib/useDismiss";
@@ -21,7 +21,10 @@ const SECTIONS: { title: string; rule: string; radio: boolean; tiles: Tile[] }[]
     title: "위에 겹치기",
     rule: "여러 개",
     radio: false,
-    tiles: [{ key: "subway", label: "지하철 노선", note: "현재 노선", Icon: TrainFront }],
+    tiles: [
+      { key: "subway", label: "지하철 노선", note: "현재 노선", Icon: TrainFront },
+      { key: "schools", label: "학교 위치", note: "초·중·고 · 대학", Icon: School },
+    ],
   },
   {
     title: "패널",
