@@ -46,10 +46,10 @@ import type { PopulationMetric } from "../population/population";
 import statParts from "../../ui/StatParts.module.css";
 import { StatHead, When } from "../../ui/StatParts";
 import SgisGridPanel from "../sgis/SgisGridPanel";
+import { gridBoundary } from "../sgis/gridBoundary";
 import {
   formatSgisValue,
   SGIS_GRID_SCALES,
-  SGIS_MASK_ID,
   sgisGridLayer,
   useSgisGrid,
 } from "../sgis/sgisGrid";
@@ -92,6 +92,27 @@ const DONG_BORDER = "playback-dong-border";
 
 function rgba([r, g, b, alpha]: [number, number, number, number]) {
   return `rgba(${r}, ${g}, ${b}, ${alpha / 255})`;
+}
+
+function installGridOverlay(map: LibreMap) {
+  // deck.gl 9.4 reads transform.height when MapLibre supplies clip planes.
+  // MapLibre 6 no longer exposes transform, so derive height from the map canvas.
+  const deckMap = map as LibreMap & { transform?: { readonly height: number } };
+  const addedTransform = deckMap.transform === undefined;
+  if (addedTransform) {
+    deckMap.transform = {
+      get height() { return map.getCanvas().clientHeight; },
+    };
+  }
+  const control = new MapboxOverlay({ interleaved: true, layers: [] });
+  map.addControl(control);
+  return {
+    control,
+    remove: () => {
+      map.removeControl(control);
+      if (addedTransform) delete deckMap.transform;
+    },
+  };
 }
 
 const tooltipStyle = {
@@ -176,6 +197,7 @@ export default function NationalPlayback({
   const [sigunguAttempt, setSigunguAttempt] = useState(0);
   const areaFit = useRef<string | null>(null);
   const overlay = useRef<MapboxOverlay | null>(null);
+  const gridOverlay = useRef<MapboxOverlay | null>(null);
   const click = useRef(onSelectId);
   const locationClick = useRef(onSelectLocation);
   const hover = useRef(onHoverLocation);
@@ -545,7 +567,11 @@ export default function NationalPlayback({
       { id: DONG_BORDER, source: DONG_BACKGROUND, type: "line", paint: { "line-width": 0.7 } },
       before,
     );
+    const grid = installGridOverlay(map);
+    gridOverlay.current = grid.control;
     return () => {
+      gridOverlay.current = null;
+      grid.remove();
       for (const id of [DONG_BORDER, DONG_BACKGROUND, AREA_HIGHLIGHTS]) {
         if (map.getLayer(id)) map.removeLayer(id);
       }
@@ -649,6 +675,25 @@ export default function NationalPlayback({
       }),
     [data, areaFlags],
   );
+  const gridGeometry = populationEnabled && populationTab === "grid"
+    ? areaFeature?.geometry ?? boundaries?.features.find((feature) => feature.properties.id === regionId)?.geometry
+    : undefined;
+  const cellInRegion = useMemo(
+    () => gridGeometry ? gridBoundary(gridGeometry) : null,
+    [gridGeometry],
+  );
+  const visibleSgisGrid = useMemo(
+    () => sgisGrid && cellInRegion ? {
+      ...sgisGrid,
+      features: sgisGrid.features.filter(({ geometry }) => cellInRegion(geometry.coordinates[0])),
+    } : null,
+    [sgisGrid, cellInRegion],
+  );
+  useEffect(() => {
+    gridOverlay.current?.setProps({
+      layers: visibleSgisGrid ? [sgisGridLayer(visibleSgisGrid, sgisMeters, palette, DONG_BACKGROUND)] : [],
+    });
+  }, [map, visibleSgisGrid, sgisMeters, palette]);
   useEffect(() => {
     if (!overlay.current) return;
     const regionLayer = selectableBoundaries
@@ -671,21 +716,6 @@ export default function NationalPlayback({
     const regionFeature = !areaFeature
       ? boundaries?.features.find((feature) => feature.properties.id === regionId)
       : undefined;
-    const sgisBoundary = areaFeature ?? regionFeature;
-    const sgisLayer =
-      sgisGrid && sgisBoundary
-        ? sgisGridLayer(sgisGrid, sgisMeters, palette)
-        : null;
-    const sgisMask =
-      sgisLayer && sgisBoundary
-        ? new GeoJsonLayer<RegionProperties | SigunguProperties>({
-            id: SGIS_MASK_ID,
-            data: sgisBoundary,
-            operation: "mask",
-            filled: true,
-            stroked: false,
-          })
-        : null;
     const regionOutline = regionFeature
       ? new GeoJsonLayer<RegionProperties, PathStyleExtensionProps>({
           id: "region-outline",
@@ -777,14 +807,19 @@ export default function NationalPlayback({
       },
       getTooltip: (info) => {
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
-        if (info.layer?.id === "sgis-grid" && info.object) {
-          if (overStation()) return null;
-          const { value } = info.object.properties;
-          const label = SGIS_GRID_SCALES[sgisMeters].label;
-          return {
-            text: `${sgisYear}년 · SGIS ${label} 격자\n거주인구 ${formatSgisValue(value)}`,
-            style: { ...tooltipStyle, padding: "10px 12px" },
-          };
+        if (!info.picked && sgisGrid && !overStation()) {
+          const cell = gridOverlay.current?.pickObject({
+            x: info.x,
+            y: info.y,
+            layerIds: ["sgis-grid"],
+          })?.object;
+          if (cell) {
+            const label = SGIS_GRID_SCALES[sgisMeters].label;
+            return {
+              text: `${sgisYear}년 · SGIS ${label} 격자\n거주인구 ${formatSgisValue(cell.properties.value)}`,
+              style: { ...tooltipStyle, padding: "10px 12px" },
+            };
+          }
         }
 
         if (info.layer?.id === "resident-population" && info.object) {
@@ -826,8 +861,6 @@ export default function NationalPlayback({
       },
       layers: [
         regionLayer,
-        sgisMask,
-        sgisLayer,
         populationLayer,
         dongLayer,
         regionOutline,

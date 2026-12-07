@@ -47,7 +47,9 @@ export default function SgisGridPanel({
   currentZoom,
 }: Props) {
   const { bins } = SGIS_GRID_SCALES[meters];
-  const colors = sgisColors(bins, palette).map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`);
+  const colors = sgisColors(bins, palette).map(([r, g, b, a = 255]) =>
+    `rgba(${r}, ${g}, ${b}, ${a / 255})`,
+  );
   const unit = "명/칸";
   const breaks = [...bins.map((value) => short(value)), `${short(bins.at(-1) ?? 0)}+`];
   return (

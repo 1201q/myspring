@@ -1,23 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { GeoJsonLayer } from "@deck.gl/layers";
-import { MaskExtension } from "@deck.gl/extensions";
-import type { MaskExtensionProps } from "@deck.gl/extensions";
 import type { Color } from "@deck.gl/core";
 import type { FeatureCollection, Polygon, Position } from "geojson";
 import type { Map as LibreMap } from "maplibre-gl";
 import { formatCount } from "../../lib/format";
 import type { MapPalette } from "../../lib/theme";
-import { STAT_ALPHA, statClasses } from "../../lib/theme.ts";
+import { statClasses } from "../../lib/theme.ts";
 
 type SgisProperties = { value: number };
 type Census = FeatureCollection<Polygon, SgisProperties>;
 type CensusIndex = { years: number[]; boundaryDate: string };
 const censusBase = `${import.meta.env.BASE_URL}data/sgis-census/`;
 export const SGIS_GRID_SCALES = {
-  100: { label: "100m", minZoom: 0, bins: [0, 1, 10, 50, 150, 500] },
-  500: { label: "500m", minZoom: 9, bins: [0, 1, 50, 200, 1000, 2500] },
-  1000: { label: "1km", minZoom: 0, bins: [0, 1, 100, 500, 2000, 5000] },
+  100: { label: "100m", minZoom: 0, bins: [0, 1, 80, 250, 500, 800] },
+  500: { label: "500m", minZoom: 9, bins: [0, 1, 250, 1500, 4500, 9000] },
+  1000: { label: "1km", minZoom: 0, bins: [0, 1, 500, 5000, 15000, 30000] },
 };
+const GRID_FILL_ALPHA = 128;
 export type SgisGridScale = keyof typeof SGIS_GRID_SCALES;
 type Bounds = [west: number, south: number, east: number, north: number];
 type District = { code: string; bounds: Bounds };
@@ -27,9 +26,8 @@ const TILE_CACHE_LIMIT = 64;
 export const formatSgisValue = (value: number) => `${formatCount(value)}명`;
 /** One stat-ramp colour per class (bins are class minimums), as drawn on the map and in the legend. */
 export function sgisColors(bins: number[], palette: MapPalette): Color[] {
-  return statClasses(bins.length, palette).map((color) => [...color, STAT_ALPHA]);
+  return statClasses(bins.length, palette).map((color) => [...color, GRID_FILL_ALPHA]);
 }
-export const SGIS_MASK_ID = "sgis-region-mask";
 
 async function loadJson(url: string, signal: AbortSignal) {
   const response = await fetch(url, { signal });
@@ -274,17 +272,19 @@ export function sgisGridLayer(
   grid: Census,
   meters: SgisGridScale,
   palette: MapPalette,
+  beforeId: string,
 ) {
   const { bins } = SGIS_GRID_SCALES[meters];
   const colors = sgisColors(bins, palette);
-  return new GeoJsonLayer<SgisProperties, MaskExtensionProps>({
+  return new GeoJsonLayer<SgisProperties, { beforeId: string }>({
     id: "sgis-grid",
+    beforeId,
     data: grid,
     pickable: true,
-    extensions: [new MaskExtension()],
-    maskId: SGIS_MASK_ID,
-    maskByInstance: false,
-    stroked: false,
+    stroked: true,
+    getLineColor: [...palette.dongStroke, 36],
+    getLineWidth: 0.6,
+    lineWidthUnits: "pixels",
     getFillColor: ({ properties }) =>
       colors[bins.findLastIndex((minimum) => properties.value >= minimum)],
     updateTriggers: { getFillColor: [meters, palette] },
