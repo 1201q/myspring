@@ -17,13 +17,14 @@ import type { MapPalette } from "../lib/theme";
 import { ArrowUpRight, ChevronLeft, X } from "lucide-react";
 import PlaybackBoundary from "./PlaybackBoundary";
 import SubwayOverlay from "../features/subway/SubwayOverlay";
+import ElevationOverlay, { ELEVATION_SOURCE } from "../features/elevation/ElevationOverlay";
 import MapRail from "../ui/MapRail";
 import LayerSheet from "../ui/LayerSheet";
 import InfoDock from "../ui/InfoDock";
 import { stackMapPanel } from "../ui/mapPanelStack";
 import { DEFAULT_LAYERS, DOCK_KEYS, toggleLayerState } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
-import { MAP_PALETTE } from "../lib/theme";
+import { elevationBasemapPaint, MAP_PALETTE } from "../lib/theme";
 import type { Theme } from "../lib/theme";
 
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
@@ -59,6 +60,7 @@ export default function App() {
   // 레이어, 레이어 시트, 정보 독. 독은 켜진 독 레이어마다 탭을 하나씩 보여 주고,
   // 닫으면 레이어를 다시 켤 때까지 숨깁니다.
   const [layers, setLayers] = useState<LayerState>(DEFAULT_LAYERS);
+  const showElevation = layers.elevation;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dockTab, setDockTab] = useState<DockKey | null>(null);
   const [dockHidden, setDockHidden] = useState(false);
@@ -171,7 +173,8 @@ export default function App() {
       instance.on("zoom", () => {
         if (!disposed) setZoom(instance.getZoom());
       });
-      instance.on("error", () => {
+      instance.on("error", (event) => {
+        if ("sourceId" in event && event.sourceId === ELEVATION_SOURCE) return;
         if (!disposed) setMapError("지도 일부를 불러오지 못했습니다. 페이지를 새로고침해주세요.");
       });
     } catch {
@@ -248,7 +251,15 @@ export default function App() {
         if (controller.signal.aborted) return;
         for (const layer of style.layers) {
           if (!mapInstance!.getLayer(layer.id)) continue;
-          for (const [property, value] of Object.entries(layer.paint || {}))
+          const paint: Record<string, Parameters<maplibregl.Map["setPaintProperty"]>[2]> = {
+            ...layer.paint,
+          };
+          for (const [property, value] of Object.entries(
+            elevationBasemapPaint(layer, theme) ?? {},
+          )) {
+            paint[property] = showElevation ? value : paint[property];
+          }
+          for (const [property, value] of Object.entries(paint))
             mapInstance!.setPaintProperty(
               layer.id,
               property as Parameters<maplibregl.Map["setPaintProperty"]>[1],
@@ -263,7 +274,7 @@ export default function App() {
     }
     void applyTheme();
     return () => controller.abort();
-  }, [theme, mapInstance]);
+  }, [theme, showElevation, mapInstance]);
 
   const selectId = useCallback(async (id: number) => {
     detailRequest.current?.abort();
@@ -351,6 +362,13 @@ export default function App() {
             bodyRef={setDockBody}
           />
         )}
+        {showElevation && (
+          <ElevationOverlay
+            map={mapInstance}
+            dock={dockOpen && activeDockTab === "elevation" ? dockBody : null}
+            theme={theme}
+          />
+        )}
         <SubwayOverlay
           enabled={layers.subway}
           dock={dockOpen && activeDockTab === "subway" ? dockBody : null}
@@ -370,6 +388,7 @@ export default function App() {
           >
             <NationalPlayback
               showDongs={layers.dong}
+              showElevation={showElevation}
               showPopulation={layers.population}
               populationDock={dockOpen && activeDockTab === "population" ? dockBody : null}
               showSchools={layers.schools}

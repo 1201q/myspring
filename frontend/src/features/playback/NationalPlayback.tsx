@@ -58,6 +58,7 @@ import {
 type Props = {
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
   showDongs: boolean;
+  showElevation: boolean;
   showPopulation: boolean;
   populationDock: HTMLElement | null;
   showSchools: boolean;
@@ -148,6 +149,7 @@ function progressLabel(value: LoadProgress, name: string): { text: string; perce
 }
 export default function NationalPlayback({
   showDongs,
+  showElevation,
   showPopulation: populationEnabled,
   populationDock,
   showSchools,
@@ -702,6 +704,9 @@ export default function NationalPlayback({
   }, [map, visibleSgisGrid, sgisMeters, palette]);
   useEffect(() => {
     if (!overlay.current) return;
+    const openColor: Color = showElevation ? [...MAP_PALETTE.dark.open, 255] : [...palette.open, 190];
+    const closeColor: Color = showElevation ? [255, 192, 131, 255] : [...palette.close, 220];
+    const openOutline: Color = [...MAP_PALETTE.dark.mapLand, 240];
     const regionLayer = selectableBoundaries
       ? new GeoJsonLayer<RegionProperties>({
           id: "playback-region-selection",
@@ -878,17 +883,18 @@ export default function NationalPlayback({
                   filterCategories: [codes, [1]],
                   pickable: true,
                   filled: true,
-                  stroked: kind === 1,
+                  stroked: kind === 1 || showElevation,
                   getRadius: 16,
-                  radiusMinPixels: 1.5,
+                  radiusMinPixels: showElevation ? 2.6 : 1.5,
                   radiusMaxPixels: 6,
-                  getFillColor: (kind === 0 ? [...palette.open, 190] : [0, 0, 0, 0]) as Color,
-                  getLineColor: [...palette.close, 220] as Color,
-                  updateTriggers: { getFillColor: [palette], getLineColor: [palette] },
+                  getFillColor: kind === 0 ? openColor : [0, 0, 0, 0],
+                  getLineColor: kind === 0 && showElevation ? openOutline : closeColor,
+                  updateTriggers: {
+                    getFillColor: [palette, showElevation],
+                    getLineColor: [palette, showElevation],
+                  },
                   lineWidthUnits: "pixels",
-                  getLineWidth: 1.3,
-                  lineWidthMinPixels: 1.3,
-                  lineWidthMaxPixels: 1.3,
+                  getLineWidth: showElevation ? (kind === 0 ? 0.8 : 1.6) : 1.3,
                   onClick: (info) => {
                     if (info.index >= 0) {
                       setPlaying(false);
@@ -960,6 +966,7 @@ export default function NationalPlayback({
     palette,
     theme,
     showDongs,
+    showElevation,
     areaFeature,
     regionFeature,
     showPopulation,

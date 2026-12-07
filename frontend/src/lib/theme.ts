@@ -1,5 +1,7 @@
 // Map-layer colors per theme, mirrored from src/styles/tokens.css (the design system's tokens.json).
 // deck.gl and MapLibre paint properties cannot read CSS variables, so the values live here as well.
+import type { LayerSpecification } from "maplibre-gl";
+
 export type Theme = "light" | "dark";
 type RGB = [number, number, number];
 
@@ -103,6 +105,26 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
 
 /** Fill opacity (0–255) for statistics fills, as for dong fills; dots are drawn above. */
 export const STAT_ALPHA = 184;
+
+export function elevationBasemapPaint(layer: LayerSpecification, theme: Theme) {
+  if (
+    layer.type === "line" &&
+    ["transportation", "aeroway"].includes(layer["source-layer"] ?? "")
+  ) {
+    const casing = layer.id.endsWith("_casing");
+    const local = layer.id === "highway_minor" || layer.id === "highway_path";
+    return {
+      "line-color": theme === "light" ? "#5d6c61" : "#313f39",
+      "line-opacity": casing ? 0.12 : local ? 0.25 : 0.37,
+    };
+  }
+  if (layer.id === "boundary_province_halo") return { "line-opacity": 0.24 };
+  if (layer.id === "highway-name-major") return { "text-opacity": 0.62 };
+  if (layer.type === "fill" && (layer.id === "building" || layer.id === "road_area_pier")) {
+    return { "fill-opacity": 0.32 };
+  }
+  return undefined;
+}
 
 /**
  * Colours for a number of ordered classes, spread evenly over the five stat stops (linear RGB

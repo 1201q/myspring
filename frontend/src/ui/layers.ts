@@ -1,5 +1,5 @@
 /** Map layers the user can switch on from the layer sheet. */
-export type LayerKey = "dong" | "population" | "subway" | "schools" | "rank";
+export type LayerKey = "dong" | "population" | "elevation" | "subway" | "schools" | "rank";
 /** Layers that bring a tab into the info dock when on. */
 export type DockKey = Exclude<LayerKey, "rank">;
 export type LayerState = Record<LayerKey, boolean>;
@@ -7,12 +7,13 @@ export type LayerState = Record<LayerKey, boolean>;
 export const DEFAULT_LAYERS: LayerState = {
   dong: false,
   population: false,
+  elevation: false,
   subway: false,
   schools: false,
   rank: true,
 };
 /** Layers that paint areas with colour. Only one is on at a time (layer sheet radio group). */
-export const FILL_KEYS: LayerKey[] = ["dong", "population"];
+export const FILL_KEYS: LayerKey[] = ["dong", "population", "elevation"];
 /** Turns a layer on or off; turning a fill layer on turns the other fill layers off. */
 export function toggleLayerState(layers: LayerState, key: LayerKey): LayerState {
   const on = !layers[key];
@@ -22,10 +23,11 @@ export function toggleLayerState(layers: LayerState, key: LayerKey): LayerState 
   return next;
 }
 /** Dock tab order: fill layers, then overlays (design system: InfoDock). */
-export const DOCK_KEYS: DockKey[] = ["dong", "population", "subway", "schools"];
+export const DOCK_KEYS: DockKey[] = ["dong", "population", "elevation", "subway", "schools"];
 export const DOCK_LABEL: Record<DockKey, string> = {
   dong: "동별 증감",
   population: "인구",
+  elevation: "고도",
   subway: "지하철 노선",
   schools: "학교 위치",
 };
