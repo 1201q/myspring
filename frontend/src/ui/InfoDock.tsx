@@ -1,4 +1,4 @@
-import { Map as MapIcon, Mountain, ScanLine, School, TrainFront, Users, X } from "lucide-react";
+import { CircleDollarSign, Map as MapIcon, Mountain, ScanLine, School, TrainFront, Users, X } from "lucide-react";
 import type { DockKey } from "./layers";
 import { DOCK_LABEL } from "./layers";
 import styles from "./InfoDock.module.css";
@@ -19,6 +19,7 @@ const ICONS: Record<DockKey, typeof MapIcon> = {
   population: Users,
   elevation: Mountain,
   landZones: ScanLine,
+  landPrice: CircleDollarSign,
   subway: TrainFront,
   schools: School,
 };

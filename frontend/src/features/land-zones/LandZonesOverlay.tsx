@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
 import type { ExpressionSpecification, Map as LibreMap } from "maplibre-gl";
+import { fetchJson } from "../../lib/fetchJson";
 import { isFeatureCollection } from "../../lib/geo";
 import { areaFillAnchor } from "../../lib/theme";
 import Toast from "../../ui/Toast";
@@ -38,20 +39,6 @@ type Props = {
 };
 type LoadState = { request: string; status: "shown" | "empty" | "failed" };
 
-async function loadZones(file: string, signal: AbortSignal): Promise<Zones> {
-  const response = await fetch(`/data/land-zones/korea-20261111/${file}?v=2`, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-  });
-  if (!response.ok) throw new Error("용도지역을 불러오지 못했습니다.");
-  const buffer = await response.arrayBuffer();
-  const signature = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 2));
-  // Some hosts may already serve these files with Content-Encoding: gzip.
-  const data = signature[0] === 0x1f && signature[1] === 0x8b
-    ? new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"))
-    : buffer;
-  return new Response(data).json();
-}
-
 export default function LandZonesOverlay({ map, regionId, areaCode, dock }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<LoadState | null>(null);
@@ -64,7 +51,9 @@ export default function LandZonesOverlay({ map, regionId, areaCode, dock }: Prop
     const controller = new AbortController();
     async function showZones(map: LibreMap) {
       try {
-        const zones = await loadZones(file, controller.signal);
+        const zones = await fetchJson<Zones>(`/data/land-zones/korea-20261111/${file}?v=2`, {
+          signal: controller.signal, timeout: 15000, gzip: true, error: "용도지역을 불러오지 못했습니다.",
+        });
         if (controller.signal.aborted) return;
         if (!isFeatureCollection(zones, ["Polygon", "MultiPolygon"], (p) =>
           KINDS.some(({ key }) => key === p?.kind),

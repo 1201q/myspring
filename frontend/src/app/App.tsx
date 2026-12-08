@@ -19,6 +19,7 @@ import PlaybackBoundary from "./PlaybackBoundary";
 import SubwayOverlay from "../features/subway/SubwayOverlay";
 import ElevationOverlay, { ELEVATION_SOURCE } from "../features/elevation/ElevationOverlay";
 import LandZonesOverlay from "../features/land-zones/LandZonesOverlay";
+import LandPriceOverlay from "../features/land-price/LandPriceOverlay";
 import MapRail from "../ui/MapRail";
 import LayerSheet from "../ui/LayerSheet";
 import InfoDock from "../ui/InfoDock";
@@ -382,6 +383,15 @@ export default function App() {
             regionId={playbackRegionId}
             areaCode={areaCode}
             dock={dockOpen && activeDockTab === "landZones" ? dockBody : null}
+          />
+        )}
+        {layers.landPrice && (
+          <LandPriceOverlay
+            key={`${playbackRegionId}/${areaCode ?? "overview"}`}
+            map={mapInstance}
+            regionId={playbackRegionId}
+            areaCode={areaCode}
+            dock={dockOpen && activeDockTab === "landPrice" ? dockBody : null}
           />
         )}
         <SubwayOverlay

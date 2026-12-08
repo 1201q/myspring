@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { FeatureCollection, Polygon } from "geojson";
+import type { ExpressionSpecification, GeoJSONSource, Map as LibreMap } from "maplibre-gl";
+import { fetchJson } from "../../lib/fetchJson";
+import { isFeatureCollection } from "../../lib/geo";
+import { areaFillAnchor } from "../../lib/theme";
+import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
+import parts from "../../ui/StatParts.module.css";
+import Toast from "../../ui/Toast";
+
+const SOURCE = "land-price-grid";
+const LAYER = "land-price-grid-fill";
+const SOURCE_URL = "https://www.data.go.kr/data/15048121/fileData.do";
+const BASE = `${import.meta.env.BASE_URL}data/land-price/202601`;
+const DETAIL_ZOOM = 12;
+const CACHE_LIMIT = 64;
+const BANDS = [
+  { min: 0, color: "#b2b1c2" },
+  { min: 1, color: "#afa7ce" },
+  { min: 5, color: "#a89ad9" },
+  { min: 20, color: "#9f88d8" },
+  { min: 70, color: "#9971cb" },
+  { min: 200, color: "#8d53be" },
+  { min: 400, color: "#7e37ac" },
+  { min: 800, color: "#662194" },
+];
+const [LOWEST, ...HIGHER] = BANDS;
+const FILL: ExpressionSpecification = [
+  "step", ["number", ["get", "price"]], LOWEST.color,
+  ...HIGHER.flatMap(({ min, color }) => [min * 10000, color]),
+];
+const COLORS = BANDS.map(({ color }) => color);
+const BREAKS = [...BANDS.map(({ min }) => String(min)), "↑"];
+
+type PriceGrid = FeatureCollection<Polygon, { price: number }>;
+type Bounds = [west: number, south: number, east: number, north: number];
+type Tile = [id: string, ...bounds: Bounds];
+type Meters = 100 | 500 | 1000;
+type TileIndex = Partial<Record<Meters, Tile[]>>;
+type Coverage = { areas: string[]; covered?: number; total: number };
+type Catalog = { reference: string; regions: Record<string, Coverage> };
+type Scope = { reference: string; tiles: TileIndex | null; coverage?: Coverage };
+type Props = {
+  map: LibreMap | null;
+  dock: HTMLDivElement | null;
+  regionId: string;
+  areaCode: string | null;
+};
+const EMPTY_GRID: PriceGrid = { type: "FeatureCollection", features: [] };
+const LOAD_ERROR = "공시지가를 불러오지 못했습니다.";
+
+export default function LandPriceOverlay({ map, dock, regionId, areaCode }: Props) {
+  const [attempt, setAttempt] = useState(0);
+  const [scope, setScope] = useState<Scope | null>(null);
+  const [indexFailed, setIndexFailed] = useState(false);
+  const [viewport, setViewport] = useState<{ bounds: Bounds; zoom: number } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; meters: Meters; grid: PriceGrid } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const cache = useRef(new Map<string, PriceGrid>());
+  const directory = `${BASE}/${encodeURIComponent(regionId)}/${encodeURIComponent(areaCode ?? "overview")}`;
+  const meters = areaCode ? (viewport && viewport.zoom >= DETAIL_ZOOM ? 100 : 500) : 1000;
+  const bounds = viewport?.bounds;
+  const visible = bounds && scope?.tiles?.[meters]?.filter(([, left, bottom, right, top]) => (
+    left <= bounds[2] && right >= bounds[0] && bottom <= bounds[3] && top >= bounds[1]
+  )).map(([id]) => id).join(",");
+  const key = `${meters}/${visible ?? ""}`;
+  const grid = loaded?.meters === meters ? loaded.grid : EMPTY_GRID;
+  const hasTiles = scope?.tiles != null;
+  const missing = scope !== null && scope.tiles === null;
+  const loading = !missing && !indexFailed && failed !== key && loaded?.key !== key;
+  const coverage = scope?.coverage;
+  const covered = coverage?.covered ?? coverage?.areas.length ?? 0;
+
+  useEffect(() => {
+    if (scope) return;
+    const controller = new AbortController();
+    const options = { signal: controller.signal, timeout: 15000, error: LOAD_ERROR };
+    async function loadIndex() {
+      try {
+        const catalog = await fetchJson<Catalog>(`${BASE}/index.json`, options);
+        const coverage = catalog.regions[regionId];
+        const available = coverage && (areaCode === null || coverage.areas.includes(areaCode));
+        const tiles = available ? await fetchJson<TileIndex>(`${directory}/index.json`, options) : null;
+        if (!controller.signal.aborted) setScope({ reference: catalog.reference, tiles, coverage });
+      } catch {
+        if (!controller.signal.aborted) setIndexFailed(true);
+      }
+    }
+    void loadIndex();
+    return () => controller.abort();
+  }, [scope, attempt, regionId, areaCode, directory]);
+
+  useEffect(() => {
+    if (!map) return;
+    const update = () => {
+      const bounds = map.getBounds();
+      setViewport({
+        zoom: map.getZoom(),
+        bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
+      });
+    };
+    update();
+    map.on("moveend", update);
+    map.on("resize", update);
+    return () => {
+      map.off("moveend", update);
+      map.off("resize", update);
+    };
+  }, [map]);
+
+  useEffect(() => {
+    if (visible === undefined || loaded?.key === key) return;
+    const controller = new AbortController();
+    const entries = cache.current;
+
+    async function loadTiles() {
+      try {
+        const ids = visible ? visible.split(",") : [];
+        const tiles = await Promise.all(ids.map(async (id) => {
+          const tile = entries.get(id) ?? await fetchJson<PriceGrid>(`${directory}/${id}.geojson.gz`, {
+            signal: controller.signal, timeout: 15000, gzip: true, error: LOAD_ERROR,
+          });
+          if (!isFeatureCollection(tile, ["Polygon"], (p) => !!p && Number.isFinite(p.price) && p.price > 0)) {
+            throw new Error("공시지가 격자 형식이 올바르지 않습니다.");
+          }
+          return tile;
+        }));
+        if (controller.signal.aborted) return;
+        ids.forEach((id, index) => {
+          entries.delete(id);
+          entries.set(id, tiles[index]);
+        });
+        for (const id of entries.keys()) {
+          if (entries.size <= CACHE_LIMIT) break;
+          entries.delete(id);
+        }
+        setFailed(null);
+        setLoaded({ key, meters, grid: { type: "FeatureCollection", features: tiles.flatMap((tile) => tile.features) } });
+      } catch {
+        if (!controller.signal.aborted) setFailed(key);
+      }
+    }
+    void loadTiles();
+    return () => controller.abort();
+  }, [attempt, directory, key, loaded?.key, meters, visible]);
+
+  useEffect(() => {
+    if (!map || !hasTiles) return;
+    map.addSource(SOURCE, {
+      type: "geojson",
+      data: EMPTY_GRID,
+      attribution: `공시지가 <a href="${SOURCE_URL}" target="_blank" rel="noreferrer">국토교통부</a>`,
+    });
+    map.addLayer({
+      id: LAYER,
+      type: "fill",
+      source: SOURCE,
+      paint: { "fill-color": FILL, "fill-opacity": 0.68 },
+    }, areaFillAnchor(map.getStyle().layers));
+    return () => {
+      if (map.getLayer(LAYER)) map.removeLayer(LAYER);
+      if (map.getSource(SOURCE)) map.removeSource(SOURCE);
+    };
+  }, [map, hasTiles]);
+
+  useEffect(() => {
+    if (hasTiles) (map?.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(grid);
+  }, [map, grid, hasTiles]);
+
+  if (!dock) return null;
+  return createPortal(
+    <div className={parts.stack}>
+      <StatHead title="개별공시지가" when={scope && <When label="자료 기준" value={scope.reference} />} />
+      {loading && <p role="status">공시지가를 불러오는 중…</p>}
+      {missing && <Note>선택한 지역의 공시지가 격자 자료가 아직 없습니다.</Note>}
+      {(indexFailed || failed === key) && (
+        <Toast onRetry={() => {
+          setIndexFailed(false);
+          setFailed(null);
+          setAttempt((value) => value + 1);
+        }}>공시지가를 불러오지 못했어요.</Toast>
+      )}
+      {!missing && scope?.tiles && (
+        <>
+          <ClassLegend label="격자별 개별공시지가" colors={COLORS} breaks={BREAKS} unit="만원/㎡" />
+          <Note>{meters === 1000 ? "1km" : `${meters}m`} 격자별 ㎡당 공시지가 중앙값입니다. 시간 재생 중에도 지도 색은 고정됩니다.</Note>
+          {loaded?.key === key && grid.features.length === 0 && <Note>현재 지도 범위에 표시할 격자가 없습니다.</Note>}
+          {!areaCode && coverage && covered < coverage.total && (
+            <Note>선택한 시·도의 {coverage.total}개 시·군·구 중 {covered}개 자료를 표시합니다.</Note>
+          )}
+        </>
+      )}
+      <Source label="국토교통부 · 토지특성정보" href={SOURCE_URL} />
+    </div>,
+    dock,
+  );
+}
