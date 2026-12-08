@@ -1,0 +1,3622 @@
+{
+  "publisher": "Ministry of Land, Infrastructure and Transport",
+  "source": "https://www.eum.go.kr/web/op/sv/svItemDet.jsp?dataCd=004&dataTypeCd=SHP",
+  "fileDate": "2026-11-11",
+  "sourceCrs": "EPSG:5174",
+  "sourceArchiveSha256": "28f20e6513d9a3c973d0759ee9ebb3c87c4d417d39b08e803965a3702dc02902",
+  "regions": {
+    "chungbuk": {
+      "sourceRecords": {
+        "residential": 1003,
+        "green": 1282,
+        "commercial": 191,
+        "industrial": 309,
+        "other": 39,
+        "management": 32175,
+        "agriculture": 7394,
+        "conservation": 214
+      },
+      "excludedUrbanCodes": {},
+      "areas": {
+        "43110": {
+          "bytes": 497502,
+          "uncompressedBytes": 1913527,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "43111": {
+          "bytes": 223866,
+          "uncompressedBytes": 879940,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "43112": {
+          "bytes": 54493,
+          "uncompressedBytes": 216689,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "43113": {
+          "bytes": 100519,
+          "uncompressedBytes": 390394,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "43114": {
+          "bytes": 114199,
+          "uncompressedBytes": 442554,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "43130": {
+          "bytes": 649596,
+          "uncompressedBytes": 2493506,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "43150": {
+          "bytes": 648480,
+          "uncompressedBytes": 2527256,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "43720": {
+          "bytes": 544186,
+          "uncompressedBytes": 2152141,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "43730": {
+          "bytes": 498756,
+          "uncompressedBytes": 1996045,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "43740": {
+          "bytes": 847171,
+          "uncompressedBytes": 3377576,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "43745": {
+          "bytes": 61097,
+          "uncompressedBytes": 242001,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "43750": {
+          "bytes": 359379,
+          "uncompressedBytes": 1410551,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "43760": {
+          "bytes": 648636,
+          "uncompressedBytes": 2534288,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "43770": {
+          "bytes": 410470,
+          "uncompressedBytes": 1580518,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "43800": {
+          "bytes": 562574,
+          "uncompressedBytes": 2204199,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "overview": {
+          "bytes": 1747806,
+          "uncompressedBytes": 6425447,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "busan": {
+      "areas": {
+        "overview": {
+          "bytes": 88679,
+          "uncompressedBytes": 363965,
+          "kinds": [
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26110": {
+          "bytes": 1843,
+          "uncompressedBytes": 8263,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26140": {
+          "bytes": 5604,
+          "uncompressedBytes": 25064,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26170": {
+          "bytes": 2518,
+          "uncompressedBytes": 11159,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26200": {
+          "bytes": 5386,
+          "uncompressedBytes": 23399,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "26230": {
+          "bytes": 6160,
+          "uncompressedBytes": 28018,
+          "kinds": [
+            "commercial",
+            "green",
+            "residential"
+          ]
+        },
+        "26260": {
+          "bytes": 5549,
+          "uncompressedBytes": 24626,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26290": {
+          "bytes": 8013,
+          "uncompressedBytes": 36957,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26320": {
+          "bytes": 5598,
+          "uncompressedBytes": 24977,
+          "kinds": [
+            "commercial",
+            "green",
+            "residential"
+          ]
+        },
+        "26350": {
+          "bytes": 13858,
+          "uncompressedBytes": 58505,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26380": {
+          "bytes": 12246,
+          "uncompressedBytes": 53723,
+          "kinds": [
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26410": {
+          "bytes": 9191,
+          "uncompressedBytes": 40658,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "26440": {
+          "bytes": 61724,
+          "uncompressedBytes": 238257,
+          "kinds": [
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26470": {
+          "bytes": 3303,
+          "uncompressedBytes": 14585,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26500": {
+          "bytes": 4110,
+          "uncompressedBytes": 20174,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26530": {
+          "bytes": 5487,
+          "uncompressedBytes": 23947,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "26710": {
+          "bytes": 49602,
+          "uncompressedBytes": 188780,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "chungnam": {
+      "areas": {
+        "overview": {
+          "bytes": 1981629,
+          "uncompressedBytes": 7264693,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "44130": {
+          "bytes": 447347,
+          "uncompressedBytes": 1730295,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44131": {
+          "bytes": 351253,
+          "uncompressedBytes": 1365861,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44133": {
+          "bytes": 97050,
+          "uncompressedBytes": 373259,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44150": {
+          "bytes": 647291,
+          "uncompressedBytes": 2515625,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44180": {
+          "bytes": 433030,
+          "uncompressedBytes": 1675190,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "44200": {
+          "bytes": 366281,
+          "uncompressedBytes": 1419156,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "44210": {
+          "bytes": 373913,
+          "uncompressedBytes": 1434210,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44230": {
+          "bytes": 368280,
+          "uncompressedBytes": 1414128,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44250": {
+          "bytes": 12560,
+          "uncompressedBytes": 55133,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44270": {
+          "bytes": 353353,
+          "uncompressedBytes": 1345085,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "44710": {
+          "bytes": 491610,
+          "uncompressedBytes": 1927290,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44760": {
+          "bytes": 491236,
+          "uncompressedBytes": 1905633,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44770": {
+          "bytes": 328073,
+          "uncompressedBytes": 1297128,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "44790": {
+          "bytes": 455361,
+          "uncompressedBytes": 1773420,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44800": {
+          "bytes": 300154,
+          "uncompressedBytes": 1151306,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44810": {
+          "bytes": 400390,
+          "uncompressedBytes": 1552712,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "44825": {
+          "bytes": 501736,
+          "uncompressedBytes": 1965563,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        }
+      }
+    },
+    "daegu": {
+      "areas": {
+        "overview": {
+          "bytes": 265964,
+          "uncompressedBytes": 1007862,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "27110": {
+          "bytes": 4484,
+          "uncompressedBytes": 21171,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "27140": {
+          "bytes": 48411,
+          "uncompressedBytes": 183802,
+          "kinds": [
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "27170": {
+          "bytes": 6120,
+          "uncompressedBytes": 29608,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "27200": {
+          "bytes": 5075,
+          "uncompressedBytes": 24357,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "27230": {
+          "bytes": 23860,
+          "uncompressedBytes": 93328,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "27260": {
+          "bytes": 19439,
+          "uncompressedBytes": 79586,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "27290": {
+          "bytes": 16017,
+          "uncompressedBytes": 69714,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "27710": {
+          "bytes": 68103,
+          "uncompressedBytes": 253762,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "27720": {
+          "bytes": 607707,
+          "uncompressedBytes": 2400356,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "management",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "daejeon": {
+      "areas": {
+        "overview": {
+          "bytes": 46376,
+          "uncompressedBytes": 197789,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "30110": {
+          "bytes": 26092,
+          "uncompressedBytes": 114183,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "30140": {
+          "bytes": 12390,
+          "uncompressedBytes": 50921,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "30170": {
+          "bytes": 34969,
+          "uncompressedBytes": 143672,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "30200": {
+          "bytes": 36681,
+          "uncompressedBytes": 143209,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "30230": {
+          "bytes": 11985,
+          "uncompressedBytes": 54542,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "gangwon": {
+      "areas": {
+        "overview": {
+          "bytes": 3067160,
+          "uncompressedBytes": 11239986,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "51110": {
+          "bytes": 483460,
+          "uncompressedBytes": 1866098,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51130": {
+          "bytes": 590325,
+          "uncompressedBytes": 2289393,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51150": {
+          "bytes": 656240,
+          "uncompressedBytes": 2555124,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "51170": {
+          "bytes": 42529,
+          "uncompressedBytes": 168610,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "51190": {
+          "bytes": 122125,
+          "uncompressedBytes": 468460,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51210": {
+          "bytes": 20229,
+          "uncompressedBytes": 84706,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "51230": {
+          "bytes": 578524,
+          "uncompressedBytes": 2233544,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "51720": {
+          "bytes": 810358,
+          "uncompressedBytes": 3138800,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51730": {
+          "bytes": 868640,
+          "uncompressedBytes": 3409058,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51750": {
+          "bytes": 801771,
+          "uncompressedBytes": 3138770,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51760": {
+          "bytes": 837037,
+          "uncompressedBytes": 3245071,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "management",
+            "residential"
+          ]
+        },
+        "51770": {
+          "bytes": 808534,
+          "uncompressedBytes": 3172246,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51780": {
+          "bytes": 354882,
+          "uncompressedBytes": 1371475,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51790": {
+          "bytes": 558012,
+          "uncompressedBytes": 2162515,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51800": {
+          "bytes": 470842,
+          "uncompressedBytes": 1837607,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51810": {
+          "bytes": 719418,
+          "uncompressedBytes": 2753472,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "51820": {
+          "bytes": 181594,
+          "uncompressedBytes": 709257,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "51830": {
+          "bytes": 473959,
+          "uncompressedBytes": 1860004,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "gyeongbuk": {
+      "areas": {
+        "overview": {
+          "bytes": 4542194,
+          "uncompressedBytes": 16611838,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "47110": {
+          "bytes": 696116,
+          "uncompressedBytes": 2685658,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47111": {
+          "bytes": 238682,
+          "uncompressedBytes": 929111,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47113": {
+          "bytes": 454969,
+          "uncompressedBytes": 1759938,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47130": {
+          "bytes": 752566,
+          "uncompressedBytes": 2905341,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "47150": {
+          "bytes": 771960,
+          "uncompressedBytes": 2991593,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47170": {
+          "bytes": 1229855,
+          "uncompressedBytes": 4818172,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47190": {
+          "bytes": 360793,
+          "uncompressedBytes": 1392806,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47210": {
+          "bytes": 583895,
+          "uncompressedBytes": 2291637,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47230": {
+          "bytes": 695706,
+          "uncompressedBytes": 2691083,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47250": {
+          "bytes": 1021043,
+          "uncompressedBytes": 3950586,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47280": {
+          "bytes": 580991,
+          "uncompressedBytes": 2248127,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47290": {
+          "bytes": 262675,
+          "uncompressedBytes": 1017889,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47730": {
+          "bytes": 1033929,
+          "uncompressedBytes": 4025533,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47750": {
+          "bytes": 623878,
+          "uncompressedBytes": 2425293,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47760": {
+          "bytes": 618554,
+          "uncompressedBytes": 2394923,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47770": {
+          "bytes": 704484,
+          "uncompressedBytes": 2762293,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "47820": {
+          "bytes": 377083,
+          "uncompressedBytes": 1444164,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47830": {
+          "bytes": 255375,
+          "uncompressedBytes": 984956,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47840": {
+          "bytes": 461694,
+          "uncompressedBytes": 1782108,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47850": {
+          "bytes": 195194,
+          "uncompressedBytes": 733026,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "47900": {
+          "bytes": 672919,
+          "uncompressedBytes": 2636553,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47920": {
+          "bytes": 1149455,
+          "uncompressedBytes": 4526764,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "47930": {
+          "bytes": 816205,
+          "uncompressedBytes": 3206891,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "47940": {
+          "bytes": 82225,
+          "uncompressedBytes": 332264,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        }
+      }
+    },
+    "gyeonggi": {
+      "areas": {
+        "overview": {
+          "bytes": 2242191,
+          "uncompressedBytes": 8378237,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41110": {
+          "bytes": 40565,
+          "uncompressedBytes": 154020,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41111": {
+          "bytes": 5545,
+          "uncompressedBytes": 24474,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41113": {
+          "bytes": 14512,
+          "uncompressedBytes": 61304,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41115": {
+          "bytes": 4513,
+          "uncompressedBytes": 20468,
+          "kinds": [
+            "commercial",
+            "green",
+            "residential"
+          ]
+        },
+        "41117": {
+          "bytes": 12861,
+          "uncompressedBytes": 56952,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41130": {
+          "bytes": 44529,
+          "uncompressedBytes": 170840,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41131": {
+          "bytes": 14583,
+          "uncompressedBytes": 60855,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41133": {
+          "bytes": 6469,
+          "uncompressedBytes": 29952,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41135": {
+          "bytes": 19868,
+          "uncompressedBytes": 83985,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "management",
+            "residential"
+          ]
+        },
+        "41150": {
+          "bytes": 22846,
+          "uncompressedBytes": 89378,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41170": {
+          "bytes": 18212,
+          "uncompressedBytes": 74198,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "41171": {
+          "bytes": 9690,
+          "uncompressedBytes": 42474,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "41173": {
+          "bytes": 7473,
+          "uncompressedBytes": 32958,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "41190": {
+          "bytes": 21202,
+          "uncompressedBytes": 84744,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41192": {
+          "bytes": 5293,
+          "uncompressedBytes": 23579,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41194": {
+          "bytes": 6639,
+          "uncompressedBytes": 30182,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41196": {
+          "bytes": 7541,
+          "uncompressedBytes": 33996,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41210": {
+          "bytes": 18067,
+          "uncompressedBytes": 73689,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41220": {
+          "bytes": 218722,
+          "uncompressedBytes": 818721,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41250": {
+          "bytes": 59873,
+          "uncompressedBytes": 238627,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41270": {
+          "bytes": 55422,
+          "uncompressedBytes": 208507,
+          "kinds": [
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "41271": {
+          "bytes": 24979,
+          "uncompressedBytes": 97441,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "41273": {
+          "bytes": 29614,
+          "uncompressedBytes": 113030,
+          "kinds": [
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41280": {
+          "bytes": 128258,
+          "uncompressedBytes": 495782,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41281": {
+          "bytes": 73857,
+          "uncompressedBytes": 292696,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41285": {
+          "bytes": 38288,
+          "uncompressedBytes": 148998,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "management",
+            "residential"
+          ]
+        },
+        "41287": {
+          "bytes": 14619,
+          "uncompressedBytes": 61258,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41290": {
+          "bytes": 13573,
+          "uncompressedBytes": 62285,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "41310": {
+          "bytes": 11705,
+          "uncompressedBytes": 50355,
+          "kinds": [
+            "commercial",
+            "green",
+            "residential"
+          ]
+        },
+        "41360": {
+          "bytes": 273174,
+          "uncompressedBytes": 1063186,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41370": {
+          "bytes": 19222,
+          "uncompressedBytes": 83658,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41390": {
+          "bytes": 46056,
+          "uncompressedBytes": 173110,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41410": {
+          "bytes": 17547,
+          "uncompressedBytes": 77377,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "41430": {
+          "bytes": 23108,
+          "uncompressedBytes": 91221,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "41450": {
+          "bytes": 40834,
+          "uncompressedBytes": 159370,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "41460": {
+          "bytes": 262303,
+          "uncompressedBytes": 1009806,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41461": {
+          "bytes": 207051,
+          "uncompressedBytes": 798091,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41463": {
+          "bytes": 38985,
+          "uncompressedBytes": 151247,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41465": {
+          "bytes": 15448,
+          "uncompressedBytes": 66486,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "41480": {
+          "bytes": 410051,
+          "uncompressedBytes": 1592715,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41500": {
+          "bytes": 311969,
+          "uncompressedBytes": 1202086,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41550": {
+          "bytes": 435207,
+          "uncompressedBytes": 1695975,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41570": {
+          "bytes": 139861,
+          "uncompressedBytes": 532610,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41590": {
+          "bytes": 380232,
+          "uncompressedBytes": 1452055,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41591": {
+          "bytes": 247418,
+          "uncompressedBytes": 944034,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41593": {
+          "bytes": 68462,
+          "uncompressedBytes": 265232,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41595": {
+          "bytes": 16220,
+          "uncompressedBytes": 71409,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41597": {
+          "bytes": 46061,
+          "uncompressedBytes": 190063,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41610": {
+          "bytes": 255980,
+          "uncompressedBytes": 989807,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41630": {
+          "bytes": 233386,
+          "uncompressedBytes": 901554,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "41650": {
+          "bytes": 802352,
+          "uncompressedBytes": 3138561,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41670": {
+          "bytes": 410093,
+          "uncompressedBytes": 1590223,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41800": {
+          "bytes": 565549,
+          "uncompressedBytes": 2217243,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41820": {
+          "bytes": 537137,
+          "uncompressedBytes": 2094170,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "41830": {
+          "bytes": 741924,
+          "uncompressedBytes": 2899680,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        }
+      }
+    },
+    "gyeongnam": {
+      "areas": {
+        "overview": {
+          "bytes": 2389509,
+          "uncompressedBytes": 8842351,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48120": {
+          "bytes": 418881,
+          "uncompressedBytes": 1648797,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48121": {
+          "bytes": 98037,
+          "uncompressedBytes": 379390,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48123": {
+          "bytes": 13639,
+          "uncompressedBytes": 57842,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "48125": {
+          "bytes": 237383,
+          "uncompressedBytes": 967832,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48127": {
+          "bytes": 37172,
+          "uncompressedBytes": 152333,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48129": {
+          "bytes": 26181,
+          "uncompressedBytes": 101281,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "48170": {
+          "bytes": 610403,
+          "uncompressedBytes": 2428818,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48220": {
+          "bytes": 291426,
+          "uncompressedBytes": 1168262,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48240": {
+          "bytes": 242949,
+          "uncompressedBytes": 945587,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48250": {
+          "bytes": 199255,
+          "uncompressedBytes": 768770,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48270": {
+          "bytes": 654430,
+          "uncompressedBytes": 2599917,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48310": {
+          "bytes": 361269,
+          "uncompressedBytes": 1438199,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48330": {
+          "bytes": 113403,
+          "uncompressedBytes": 427384,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48720": {
+          "bytes": 520997,
+          "uncompressedBytes": 2071428,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48730": {
+          "bytes": 352046,
+          "uncompressedBytes": 1378177,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48740": {
+          "bytes": 461309,
+          "uncompressedBytes": 1823212,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48820": {
+          "bytes": 546784,
+          "uncompressedBytes": 2144240,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48840": {
+          "bytes": 251191,
+          "uncompressedBytes": 979457,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "management",
+            "residential"
+          ]
+        },
+        "48850": {
+          "bytes": 701897,
+          "uncompressedBytes": 2798371,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48860": {
+          "bytes": 502945,
+          "uncompressedBytes": 1959852,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48870": {
+          "bytes": 507193,
+          "uncompressedBytes": 1990620,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "48880": {
+          "bytes": 570339,
+          "uncompressedBytes": 2261404,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "48890": {
+          "bytes": 659370,
+          "uncompressedBytes": 2599466,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "management",
+            "residential"
+          ]
+        }
+      }
+    },
+    "incheon": {
+      "areas": {
+        "overview": {
+          "bytes": 178252,
+          "uncompressedBytes": 688390,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "28125": {
+          "bytes": 6334,
+          "uncompressedBytes": 28067,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "28155": {
+          "bytes": 18452,
+          "uncompressedBytes": 72459,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "28177": {
+          "bytes": 6404,
+          "uncompressedBytes": 29442,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "28185": {
+          "bytes": 16384,
+          "uncompressedBytes": 68686,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "28200": {
+          "bytes": 19312,
+          "uncompressedBytes": 77607,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "28237": {
+          "bytes": 8003,
+          "uncompressedBytes": 35336,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "28245": {
+          "bytes": 12572,
+          "uncompressedBytes": 56146,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "28275": {
+          "bytes": 12522,
+          "uncompressedBytes": 55649,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "28290": {
+          "bytes": 26914,
+          "uncompressedBytes": 104051,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "28710": {
+          "bytes": 289138,
+          "uncompressedBytes": 1114755,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "28720": {
+          "bytes": 54332,
+          "uncompressedBytes": 196120,
+          "kinds": [
+            "agriculture",
+            "conservation",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "jeju": {
+      "areas": {
+        "overview": {
+          "bytes": 74194,
+          "uncompressedBytes": 268189,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "50110": {
+          "bytes": 121279,
+          "uncompressedBytes": 441419,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "50130": {
+          "bytes": 78930,
+          "uncompressedBytes": 287199,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "jeonbuk": {
+      "areas": {
+        "overview": {
+          "bytes": 1650630,
+          "uncompressedBytes": 6059643,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "52110": {
+          "bytes": 27831,
+          "uncompressedBytes": 108993,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "52111": {
+          "bytes": 12850,
+          "uncompressedBytes": 52616,
+          "kinds": [
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "52113": {
+          "bytes": 15003,
+          "uncompressedBytes": 59887,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "52130": {
+          "bytes": 189641,
+          "uncompressedBytes": 737848,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "52140": {
+          "bytes": 255977,
+          "uncompressedBytes": 972932,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "52180": {
+          "bytes": 421359,
+          "uncompressedBytes": 1632989,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "52190": {
+          "bytes": 395142,
+          "uncompressedBytes": 1511993,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "52210": {
+          "bytes": 224224,
+          "uncompressedBytes": 848508,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "52710": {
+          "bytes": 429160,
+          "uncompressedBytes": 1641012,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "52720": {
+          "bytes": 602006,
+          "uncompressedBytes": 2366779,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "52730": {
+          "bytes": 500211,
+          "uncompressedBytes": 1970749,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "52740": {
+          "bytes": 372328,
+          "uncompressedBytes": 1461181,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "52750": {
+          "bytes": 803642,
+          "uncompressedBytes": 3246457,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "52770": {
+          "bytes": 341800,
+          "uncompressedBytes": 1343520,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "management",
+            "residential"
+          ]
+        },
+        "52790": {
+          "bytes": 412422,
+          "uncompressedBytes": 1586739,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "52800": {
+          "bytes": 227382,
+          "uncompressedBytes": 882280,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "jeonnamgwangju": {
+      "areas": {
+        "overview": {
+          "bytes": 3051691,
+          "uncompressedBytes": 11224922,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12110": {
+          "bytes": 21690,
+          "uncompressedBytes": 89905,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12130": {
+          "bytes": 319152,
+          "uncompressedBytes": 1255248,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12150": {
+          "bytes": 756936,
+          "uncompressedBytes": 2977469,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12170": {
+          "bytes": 427244,
+          "uncompressedBytes": 1639109,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12190": {
+          "bytes": 273867,
+          "uncompressedBytes": 1065423,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12200": {
+          "bytes": 162709,
+          "uncompressedBytes": 624112,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12210": {
+          "bytes": 9824,
+          "uncompressedBytes": 43519,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "12240": {
+          "bytes": 16591,
+          "uncompressedBytes": 72405,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "12270": {
+          "bytes": 29815,
+          "uncompressedBytes": 113188,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12300": {
+          "bytes": 32371,
+          "uncompressedBytes": 121342,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "12330": {
+          "bytes": 75696,
+          "uncompressedBytes": 288509,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12710": {
+          "bytes": 286313,
+          "uncompressedBytes": 1101919,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12720": {
+          "bytes": 412265,
+          "uncompressedBytes": 1607835,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12730": {
+          "bytes": 285392,
+          "uncompressedBytes": 1123775,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12740": {
+          "bytes": 743459,
+          "uncompressedBytes": 2928378,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12750": {
+          "bytes": 617216,
+          "uncompressedBytes": 2416434,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12760": {
+          "bytes": 619928,
+          "uncompressedBytes": 2414592,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12770": {
+          "bytes": 530648,
+          "uncompressedBytes": 2078162,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12780": {
+          "bytes": 359592,
+          "uncompressedBytes": 1393000,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12790": {
+          "bytes": 700336,
+          "uncompressedBytes": 2731806,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12800": {
+          "bytes": 40393,
+          "uncompressedBytes": 156957,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12810": {
+          "bytes": 328684,
+          "uncompressedBytes": 1262631,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12820": {
+          "bytes": 379085,
+          "uncompressedBytes": 1489025,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12830": {
+          "bytes": 421599,
+          "uncompressedBytes": 1654556,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12840": {
+          "bytes": 429561,
+          "uncompressedBytes": 1685953,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12850": {
+          "bytes": 481718,
+          "uncompressedBytes": 1923559,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "12860": {
+          "bytes": 472468,
+          "uncompressedBytes": 1863305,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        },
+        "12870": {
+          "bytes": 526325,
+          "uncompressedBytes": 2011074,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "residential"
+          ]
+        }
+      }
+    },
+    "sejong": {
+      "areas": {
+        "overview": {
+          "bytes": 114978,
+          "uncompressedBytes": 422697,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "36110": {
+          "bytes": 335634,
+          "uncompressedBytes": 1295742,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "seoul": {
+      "areas": {
+        "overview": {
+          "bytes": 93727,
+          "uncompressedBytes": 411974,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11110": {
+          "bytes": 11078,
+          "uncompressedBytes": 51806,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11140": {
+          "bytes": 4877,
+          "uncompressedBytes": 21942,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11170": {
+          "bytes": 7412,
+          "uncompressedBytes": 33076,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11200": {
+          "bytes": 6365,
+          "uncompressedBytes": 30959,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11215": {
+          "bytes": 4846,
+          "uncompressedBytes": 23282,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11230": {
+          "bytes": 8998,
+          "uncompressedBytes": 44728,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11260": {
+          "bytes": 8527,
+          "uncompressedBytes": 40598,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11290": {
+          "bytes": 9987,
+          "uncompressedBytes": 46161,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11305": {
+          "bytes": 6789,
+          "uncompressedBytes": 32074,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11320": {
+          "bytes": 9223,
+          "uncompressedBytes": 45201,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11350": {
+          "bytes": 11620,
+          "uncompressedBytes": 52779,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11380": {
+          "bytes": 13793,
+          "uncompressedBytes": 59397,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11410": {
+          "bytes": 12095,
+          "uncompressedBytes": 56278,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11440": {
+          "bytes": 8848,
+          "uncompressedBytes": 39910,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11470": {
+          "bytes": 9841,
+          "uncompressedBytes": 48034,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11500": {
+          "bytes": 12840,
+          "uncompressedBytes": 57805,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11530": {
+          "bytes": 9716,
+          "uncompressedBytes": 43378,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11545": {
+          "bytes": 5670,
+          "uncompressedBytes": 27327,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11560": {
+          "bytes": 9179,
+          "uncompressedBytes": 42279,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11590": {
+          "bytes": 9139,
+          "uncompressedBytes": 44469,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11620": {
+          "bytes": 12810,
+          "uncompressedBytes": 62399,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "11650": {
+          "bytes": 14926,
+          "uncompressedBytes": 68902,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11680": {
+          "bytes": 18775,
+          "uncompressedBytes": 81144,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11710": {
+          "bytes": 9976,
+          "uncompressedBytes": 47321,
+          "kinds": [
+            "commercial",
+            "green",
+            "other",
+            "residential"
+          ]
+        },
+        "11740": {
+          "bytes": 7917,
+          "uncompressedBytes": 36581,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    },
+    "ulsan": {
+      "areas": {
+        "overview": {
+          "bytes": 115162,
+          "uncompressedBytes": 434397,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "31110": {
+          "bytes": 11114,
+          "uncompressedBytes": 47780,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "residential"
+          ]
+        },
+        "31140": {
+          "bytes": 12126,
+          "uncompressedBytes": 51957,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "31170": {
+          "bytes": 8106,
+          "uncompressedBytes": 35038,
+          "kinds": [
+            "commercial",
+            "green",
+            "industrial",
+            "other",
+            "residential"
+          ]
+        },
+        "31200": {
+          "bytes": 50305,
+          "uncompressedBytes": 197286,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        },
+        "31710": {
+          "bytes": 240582,
+          "uncompressedBytes": 908353,
+          "kinds": [
+            "agriculture",
+            "commercial",
+            "conservation",
+            "green",
+            "industrial",
+            "management",
+            "other",
+            "residential"
+          ]
+        }
+      }
+    }
+  },
+  "license": "KOGL attribution",
+  "otherUrbanPolicy": "outside classified zones only"
+}

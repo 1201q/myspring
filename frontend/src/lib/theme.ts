@@ -106,7 +106,12 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
 /** Fill opacity (0–255) for statistics fills, as for dong fills; dots are drawn above. */
 export const STAT_ALPHA = 184;
 
-export function elevationBasemapPaint(layer: LayerSpecification, theme: Theme) {
+/** Insert area colors below subway overlays and map labels. */
+export function areaFillAnchor(layers: readonly LayerSpecification[]) {
+  return layers.find((layer) => layer.id.startsWith("subway-") || layer.type === "symbol")?.id;
+}
+
+export function mutedBasemapPaint(layer: LayerSpecification, theme: Theme) {
   if (
     layer.type === "line" &&
     ["transportation", "aeroway"].includes(layer["source-layer"] ?? "")

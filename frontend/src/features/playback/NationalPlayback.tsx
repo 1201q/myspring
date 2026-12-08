@@ -16,7 +16,7 @@ import type { LocationGroup } from "../business/locationGroups";
 import { useDongStatistics } from "../dong/useDongStatistics";
 import { dongColor } from "../dong/dongStatistics";
 import type { DongProperties } from "../dong/dongStatistics";
-import { MAP_PALETTE } from "../../lib/theme";
+import { areaFillAnchor, MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import RankPanel from "../../ui/RankPanel";
 import styles from "./NationalPlayback.module.css";
@@ -71,6 +71,7 @@ type Props = {
   onRegionBoundsChange: (bbox: [number, number, number, number]) => void;
   theme: Theme;
   onRegionChange: (id: string) => void;
+  onAreaCodeChange: (code: string | null) => void;
   onMonthChange: (month: number | null) => void;
   onHoverLocation: (group: LocationGroup | null, x: number, y: number) => void;
   map: LibreMap | null;
@@ -160,6 +161,7 @@ export default function NationalPlayback({
   onRegionBoundsChange,
   map,
   onRegionChange,
+  onAreaCodeChange,
   onMonthChange,
   zoom,
   category,
@@ -407,6 +409,7 @@ export default function NationalPlayback({
   );
   const { grid: sgisGrid, year: sgisYear, meters: sgisMeters } = sgis;
   const areaCode = areaFeature?.properties.code ?? null;
+  useEffect(() => onAreaCodeChange(areaCode), [areaCode, onAreaCodeChange]);
   const areaChoices = useMemo(() => (sigunguData ? areaOptions(sigunguData) : []), [sigunguData]);
   // 동별 Worker가 시군구 필터용 점 배정도 하므로, 둘 중 하나만 필요해도 돌립니다.
   const dong = useDongStatistics(showDongs || !!areaCode, data, from, currentMonth, codes);
@@ -561,10 +564,7 @@ export default function NationalPlayback({
       : null;
   useEffect(() => {
     if (!map) return;
-    // Keep choropleths below subway layers, labels, and the separate business canvas.
-    const before = map
-      .getStyle()
-      .layers.find((layer) => layer.id.startsWith("subway-") || layer.type === "symbol")?.id;
+    const before = areaFillAnchor(map.getStyle().layers);
     for (const id of [AREA_HIGHLIGHTS, DONG_BACKGROUND]) {
       map.addSource(id, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer(

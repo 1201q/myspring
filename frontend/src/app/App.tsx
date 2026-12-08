@@ -18,13 +18,14 @@ import { ArrowUpRight, ChevronLeft, X } from "lucide-react";
 import PlaybackBoundary from "./PlaybackBoundary";
 import SubwayOverlay from "../features/subway/SubwayOverlay";
 import ElevationOverlay, { ELEVATION_SOURCE } from "../features/elevation/ElevationOverlay";
+import LandZonesOverlay from "../features/land-zones/LandZonesOverlay";
 import MapRail from "../ui/MapRail";
 import LayerSheet from "../ui/LayerSheet";
 import InfoDock from "../ui/InfoDock";
 import { stackMapPanel } from "../ui/mapPanelStack";
 import { DEFAULT_LAYERS, DOCK_KEYS, toggleLayerState } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
-import { elevationBasemapPaint, MAP_PALETTE } from "../lib/theme";
+import { MAP_PALETTE, mutedBasemapPaint } from "../lib/theme";
 import type { Theme } from "../lib/theme";
 
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
@@ -55,6 +56,7 @@ export default function App() {
   const [zoom, setZoom] = useState(10);
   const [playbackRegionVersion, setPlaybackRegionVersion] = useState(0);
   const [playbackRegionId, setPlaybackRegionId] = useState("seoul");
+  const [areaCode, setAreaCode] = useState<string | null>(null);
   const [playbackMonth, setPlaybackMonth] = useState<number | null>(null);
   const [regionBounds, setRegionBounds] = useState<[number, number, number, number] | null>(null);
   // 레이어, 레이어 시트, 정보 독. 독은 켜진 독 레이어마다 탭을 하나씩 보여 주고,
@@ -66,7 +68,7 @@ export default function App() {
   const [dockHidden, setDockHidden] = useState(false);
   const [dockBody, setDockBody] = useState<HTMLDivElement | null>(null);
   const dockTabs = DOCK_KEYS.filter((key) => layers[key]);
-  const activeDockTab = dockTab && layers[dockTab] ? dockTab : (dockTabs.at(-1) ?? null);
+  const activeDockTab = dockTab && dockTabs.includes(dockTab) ? dockTab : (dockTabs.at(-1) ?? null);
   const dockOpen = activeDockTab !== null && !dockHidden;
   const toggleLayer = (key: LayerKey) => {
     const on = !layers[key];
@@ -77,6 +79,7 @@ export default function App() {
     }
   };
   const onPlaybackRegionChange = useCallback((id: string) => {
+    setAreaCode(null);
     setPlaybackRegionId(id);
     setPlaybackRegionVersion((v) => v + 1);
   }, []);
@@ -255,7 +258,7 @@ export default function App() {
             ...layer.paint,
           };
           for (const [property, value] of Object.entries(
-            elevationBasemapPaint(layer, theme) ?? {},
+            mutedBasemapPaint(layer, theme) ?? {},
           )) {
             paint[property] = showElevation ? value : paint[property];
           }
@@ -351,7 +354,11 @@ export default function App() {
           }}
         />
         {sheetOpen && (
-          <LayerSheet layers={layers} onToggle={toggleLayer} onClose={() => setSheetOpen(false)} />
+          <LayerSheet
+            layers={layers}
+            onToggle={toggleLayer}
+            onClose={() => setSheetOpen(false)}
+          />
         )}
         {dockOpen && (
           <InfoDock
@@ -367,6 +374,14 @@ export default function App() {
             map={mapInstance}
             dock={dockOpen && activeDockTab === "elevation" ? dockBody : null}
             theme={theme}
+          />
+        )}
+        {layers.landZones && (
+          <LandZonesOverlay
+            map={mapInstance}
+            regionId={playbackRegionId}
+            areaCode={areaCode}
+            dock={dockOpen && activeDockTab === "landZones" ? dockBody : null}
           />
         )}
         <SubwayOverlay
@@ -399,6 +414,7 @@ export default function App() {
               onRegionBoundsChange={setRegionBounds}
               map={mapInstance}
               onRegionChange={onPlaybackRegionChange}
+              onAreaCodeChange={setAreaCode}
               onMonthChange={setPlaybackMonth}
               zoom={zoom}
               category={category}

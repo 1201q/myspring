@@ -1,4 +1,4 @@
-import { Map as MapIcon, Mountain, School, TrainFront, Users, X } from "lucide-react";
+import { Map as MapIcon, Mountain, ScanLine, School, TrainFront, Users, X } from "lucide-react";
 import type { DockKey } from "./layers";
 import { DOCK_LABEL } from "./layers";
 import styles from "./InfoDock.module.css";
@@ -18,13 +18,14 @@ const ICONS: Record<DockKey, typeof MapIcon> = {
   dong: MapIcon,
   population: Users,
   elevation: Mountain,
+  landZones: ScanLine,
   subway: TrainFront,
   schools: School,
 };
 
 /**
  * Bottom-right card that exists only while a dock layer is on. One icon tab per such layer; the
- * selected tab also shows its name, so up to five tabs fit the dock width.
+ * selected tab also shows its name.
  */
 export default function InfoDock({ tabs, active, onTab, onClose, bodyRef }: Props) {
   return (
