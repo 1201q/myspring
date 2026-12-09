@@ -130,6 +130,18 @@ tasks.register('publishStagedNationalCurrent', JavaExec) {
         args project.property('database').toString(), project.property('run').toString()
 }
 
+tasks.register('refreshNationalPermits', JavaExec) {
+    group = 'application'
+    description = 'Reconcile the published national permits against a newer verified snapshot.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.permitmap.ingestion.national.NationalCurrentRefresh'
+    maxHeapSize = '2g'
+    ['database', 'previousDir', 'snapshotDir', 'snapshot', 'category'].each { key ->
+        if (project.hasProperty(key)) args project.property(key).toString()
+    }
+    if (project.hasProperty('checkOnly')) args '--check'
+}
+
 tasks.register('backfillNationalLocations', JavaExec) {
     group = 'application'
     classpath = sourceSets.main.runtimeClasspath

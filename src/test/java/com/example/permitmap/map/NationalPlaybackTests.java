@@ -76,6 +76,9 @@ class NationalPlaybackTests {
   void partitions_one_cursor_into_matching_histograms_and_persists_exclusion_audit()
       throws Exception {
     var jdbc = mock(JdbcTemplate.class);
+    var sourceAsOf = LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).minusMonths(2).withDayOfMonth(5);
+    when(jdbc.queryForObject(anyString(), eq(LocalDate.class), any(Object[].class)))
+        .thenReturn(sourceAsOf);
     var rs = mock(ResultSet.class);
     when(rs.next()).thenReturn(true, true, true, true, true, true, true, true, false);
     when(rs.getLong("id")).thenReturn(1L, 2L, 3L, 4L, 5L);
@@ -115,6 +118,8 @@ class NationalPlaybackTests {
     var summary = manifests.getFirst().exportSummary();
     assertEquals(new NationalPlaybackService.ExportSummary(16, 2, 2, 2, 10), summary);
     for (var manifest : manifests) {
+      assertEquals(sourceAsOf.toString(), manifest.sourceAsOf());
+      assertEquals(manifest.maxMonth() - 3, manifest.completeThroughMonth());
       assertEquals(summary, manifest.exportSummary());
       assertEquals(manifest.count(), Arrays.stream(manifest.monthlyCounts()).sum());
       if (Set.of("seoul", "busan", "gangwon").contains(manifest.regionId())) {

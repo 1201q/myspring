@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { loadRegionDataset } from "./nationalPlaybackData.ts";
+import { lastAvailableMonth, loadRegionDataset } from "./nationalPlaybackData.ts";
 
 const originalFetch = globalThis.fetch;
 const originalWindow = globalThis.window;
@@ -55,6 +55,12 @@ function serve(manifest, bytes) {
           }),
         );
 }
+test("playback ends at the published complete month and supports older manifests", () => {
+  const { manifest } = fixture();
+  assert.equal(lastAvailableMonth(manifest), 120);
+  assert.equal(lastAvailableMonth({ ...manifest, completeThroughMonth: 118 }), 118);
+  assert.equal(lastAvailableMonth({ ...manifest, completeThroughMonth: 122 }), 121);
+});
 test("streamed regional data preserves split event attributes and uint32 IDs", async () => {
   const { manifest, bytes } = fixture();
   serve(manifest, bytes);

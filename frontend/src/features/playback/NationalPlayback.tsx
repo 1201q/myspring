@@ -7,7 +7,7 @@ import type { Feature, FeatureCollection, MultiPolygon, Polygon } from "geojson"
 import { DataFilterExtension, PathStyleExtension } from "@deck.gl/extensions";
 import type { PathStyleExtensionProps } from "@deck.gl/extensions";
 import type { GeoJSONSource, Map as LibreMap } from "maplibre-gl";
-import { loadRegionDataset, loadRegions } from "../../data/nationalPlaybackData";
+import { lastAvailableMonth, loadRegionDataset, loadRegions } from "../../data/nationalPlaybackData";
 import type { Dataset, LoadProgress, Region } from "../../data/nationalPlaybackData";
 import { loadRegionBoundaries } from "../../data/regionBoundaries";
 import type { RegionBoundaries, RegionProperties } from "../../data/regionBoundaries";
@@ -32,7 +32,7 @@ import {
 } from "../../data/sigungu";
 import type { SigunguBoundaries, SigunguProperties } from "../../data/sigungu";
 import PlaybackBar, { PlaybackBarLoading } from "./PlaybackBar";
-import { activitySeries, formatMonth, monthIndex, monthYear } from "./playbackSeries";
+import { activitySeries, formatMonth, monthYear } from "./playbackSeries";
 import Toast from "../../ui/Toast";
 import { sumRange } from "../../lib/monthlyCounts";
 import { formatCount, formatDelta } from "../../lib/format";
@@ -90,7 +90,6 @@ type Props = {
   onClearSelection: () => void;
 };
 // deck 툴팁은 지도 안의 DOM 노드라 CSS 토큰을 바로 쓸 수 있습니다.
-const LAST_AVAILABLE_MONTH = monthIndex(2026, 10);
 const AREA_HIGHLIGHTS = "playback-area-highlights";
 const DONG_BACKGROUND = "playback-dong-background";
 const DONG_BORDER = "playback-dong-border";
@@ -364,14 +363,11 @@ export default function NationalPlayback({
       .then((result) => {
         if (controller.signal.aborted) return;
         setLoaded(result);
+        const last = lastAvailableMonth(result.manifest);
         setMonth((value) =>
           Math.max(
             result.manifest.minMonth,
-            Math.min(
-              LAST_AVAILABLE_MONTH,
-              result.manifest.maxMonth,
-              value ?? result.manifest.maxMonth - 1,
-            ),
+            Math.min(last, value ?? last),
           ),
         );
       })
@@ -381,7 +377,7 @@ export default function NationalPlayback({
       });
     return () => controller.abort();
   }, [selectedRegion, regionId, attempt, data]);
-  const max = Math.min(data?.manifest.maxMonth ?? 0, LAST_AVAILABLE_MONTH),
+  const max = data ? lastAvailableMonth(data.manifest) : 0,
     min = data?.manifest.minMonth ?? 0;
   const currentMonth = Math.max(min, Math.min(max, month ?? min));
   const displayedMonth = data ? currentMonth : null;

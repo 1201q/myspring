@@ -5,6 +5,8 @@ export type Manifest = {
   count: number;
   minMonth: number;
   maxMonth: number;
+  sourceAsOf?: string | null;
+  completeThroughMonth?: number | null;
   recordBytes: number;
   monthBase: number;
   regionId: string;
@@ -14,6 +16,11 @@ export type Manifest = {
   opens: number;
   closes: number;
 };
+
+export function lastAvailableMonth(manifest: Manifest): number {
+  const lastComplete = manifest.completeThroughMonth ?? manifest.maxMonth - 1;
+  return Math.max(manifest.minMonth, Math.min(manifest.maxMonth, lastComplete));
+}
 export type Points = {
   length: number;
   pos: Float64Array;

@@ -231,6 +231,22 @@ public class NationalPlaybackService {
         start = LocalDate.of(1990, 1, 1),
         end = now.withDayOfMonth(1).plusMonths(1);
     int maxMonth = (now.getYear() - 1990) * 12 + now.getMonthValue() - 1;
+    var coverageArgs = new ArrayList<Object>(codes.keySet());
+    String placeholders = String.join(",", java.util.Collections.nCopies(codes.size(), "?"));
+    coverageArgs.addFirst(codes.size());
+    LocalDate sourceAsOf =
+        jdbc.queryForObject(
+            "SELECT CASE WHEN count(*)=? THEN min(source_as_of) END FROM ("
+                + "SELECT max(source_as_of) AS source_as_of FROM permit_import_run"
+                + " WHERE status='COMPLETED' AND category_id IN (" + placeholders + ")"
+                + " GROUP BY category_id) latest",
+            LocalDate.class,
+            coverageArgs.toArray());
+    int completeThroughMonth = maxMonth - 1;
+    if (sourceAsOf != null) {
+      completeThroughMonth = Math.min(completeThroughMonth,
+          (sourceAsOf.getYear() - 1990) * 12 + sourceAsOf.getMonthValue() - 2);
+    }
     var partitions = new LinkedHashMap<String, Partition>();
     long[] audit = new long[5];
     try {
@@ -342,7 +358,9 @@ public class NationalPlaybackService {
                 "현재 도로명주소 우선, 비어 있으면 지번주소의 시도명 기준; 광주·전남 및 전남광주통합특별시는 현재 통합 범위로 합산; 좌표 범위 검사; 과거 주소 복원 아님",
                 sha,
                 id,
-                summary);
+                summary,
+                sourceAsOf == null ? null : sourceAsOf.toString(),
+                Math.max(0, completeThroughMonth));
         Path pending = Files.createTempFile(regionDirectory(id), "manifest-", ".tmp");
         try {
           mapper.writeValue(pending.toFile(), manifest);
@@ -400,7 +418,9 @@ public class NationalPlaybackService {
       String regionBasis,
       String sha256,
       String regionId,
-      ExportSummary exportSummary) {}
+      ExportSummary exportSummary,
+      String sourceAsOf,
+      Integer completeThroughMonth) {}
 
   public static class ExportAlreadyRunningException extends IllegalStateException {
     ExportAlreadyRunningException() {
