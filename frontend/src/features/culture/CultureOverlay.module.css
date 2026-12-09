@@ -1,0 +1,21 @@
+.popup :global(.maplibregl-popup-content) {
+  background: var(--glass-strong);
+  color: var(--ink);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  padding-inline-end: var(--space-6);
+}
+
+.popup :global(.maplibregl-popup-close-button) {
+  color: var(--ink);
+}
+
+.popup p {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-muted);
+  white-space: pre-line;
+}
+
+.popup p:last-child {
+  margin-bottom: 0;
+}

@@ -418,6 +418,8 @@ export default function App() {
               populationDock={dockOpen && activeDockTab === "population" ? dockBody : null}
               showSchools={layers.schools}
               schoolsDock={dockOpen && activeDockTab === "schools" ? dockBody : null}
+              showCulture={layers.culture}
+              cultureDock={dockOpen && activeDockTab === "culture" ? dockBody : null}
               showRanks={layers.rank}
               dongDock={dockOpen && activeDockTab === "dong" ? dockBody : null}
               theme={theme}

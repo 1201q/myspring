@@ -25,3 +25,7 @@ CSV를 내려받은 뒤 저장소 루트에서 `python scripts/build-school-loca
 2026년 10월 대학정보공시에서 확인한 광양보건대 폐교와 강원대·국립목포대·국립창원대·원광대 통합을 반영했습니다. 강원대와 별도 주소가 확인된 담양·거창·남해캠퍼스는 유지하고, 통합 전 중복 기관 항목을 제외했습니다. 이 파일은 해당 좌표 원본과 확인된 변동을 담은 스냅샷입니다. [교육부 2026년 10월 대학정보공시](https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=294&boardSeq=107515&lev=0&m=020402&s=moe)
 
 교육부 원본 XLSX를 내려받은 뒤 저장소 루트에서 `openpyxl`이 설치된 Python으로 `python scripts/build-university-locations.py <XLSX 경로>`를 실행합니다.
+
+## 문화시설
+
+[한국문화정보원 문화역세권](https://www.bigdata-culture.kr/bigdata/user/data_market/detail.do?id=f41966cf-a563-40da-875c-5c317faee505) CSV를 받은 뒤 저장소 루트에서 `python scripts/build-culture-facilities.py <CSV 경로>`를 실행합니다. 생성된 `data/culture-facilities.local.geojson`은 로컬 개발 서버에서 읽습니다. 레이어의 기준일은 CSV의 `BASE_DE`를 따릅니다.

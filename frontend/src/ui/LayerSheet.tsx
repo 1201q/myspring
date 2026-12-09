@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { CircleDollarSign, ListOrdered, Map as MapIcon, Mountain, ScanLine, School, TrainFront, Users } from "lucide-react";
+import { CircleDollarSign, Landmark, ListOrdered, Map as MapIcon, Mountain, ScanLine, School, TrainFront, Users } from "lucide-react";
 import type { LayerKey, LayerState } from "./layers";
 import styles from "./LayerSheet.module.css";
 import { useDismiss } from "../lib/useDismiss";
@@ -27,6 +27,9 @@ const SECTIONS: { title: string; rule: string; radio: boolean; tiles: Tile[] }[]
     tiles: [
       { key: "subway", label: "지하철 노선", note: "현재 노선", Icon: TrainFront },
       { key: "schools", label: "학교 위치", note: "초·중·고 · 대학", Icon: School },
+      ...(import.meta.env.DEV
+        ? [{ key: "culture" as const, label: "문화시설", note: "도서관 · 박물관 · 미술관 등", Icon: Landmark }]
+        : []),
     ],
   },
   {

@@ -39,6 +39,8 @@ import { formatCount, formatDelta } from "../../lib/format";
 import { createPortal } from "react-dom";
 import { hasRidershipAt } from "../subway/ridershipLayers";
 import SchoolOverlay from "../schools/SchoolOverlay";
+import CultureOverlay from "../culture/CultureOverlay";
+import { hasCultureFacilityAt } from "../culture/cultureLayers";
 
 import { usePopulation } from "../population/usePopulation";
 import PopulationPanel from "../population/PopulationPanel";
@@ -63,6 +65,8 @@ type Props = {
   populationDock: HTMLElement | null;
   showSchools: boolean;
   schoolsDock: HTMLElement | null;
+  showCulture: boolean;
+  cultureDock: HTMLElement | null;
   /** 개업 순위 패널 켜짐(레이어 시트에서). */
   showRanks: boolean;
   /** 동별 증감 탭이 보일 때의 정보 독 본문. 범례와 상세를 여기에 그립니다. */
@@ -154,6 +158,8 @@ export default function NationalPlayback({
   populationDock,
   showSchools,
   schoolsDock,
+  showCulture,
+  cultureDock,
   showRanks,
   dongDock,
   theme,
@@ -712,7 +718,7 @@ export default function NationalPlayback({
           stroked: false,
           getFillColor: [0, 0, 0, 0],
           onClick: (info) => {
-            if (info.object) {
+            if (info.object && !hasCultureFacilityAt(map, info.x, info.y)) {
               changeRegion(info.object.properties.id);
               return true;
             }
@@ -759,7 +765,7 @@ export default function NationalPlayback({
             stroked: false,
             getFillColor: [0, 0, 0, 0],
             onClick: (info) => {
-              if (!info.object) return false;
+              if (!info.object || hasCultureFacilityAt(map, info.x, info.y)) return false;
               setPlaying(false);
               setSelectedDong({ code: info.object.properties.code, regionId });
               return true;
@@ -776,7 +782,8 @@ export default function NationalPlayback({
             stroked: false,
             getFillColor: [0, 0, 0, 0],
             onClick: (info) => {
-              if (!info.object || (map && hasRidershipAt(map, info.x, info.y))) return false;
+              if (!info.object || hasCultureFacilityAt(map, info.x, info.y) ||
+                (map && hasRidershipAt(map, info.x, info.y))) return false;
               setPlaying(false);
               setSelectedDong({ code: info.object.properties.code, regionId });
               return true;
@@ -785,6 +792,7 @@ export default function NationalPlayback({
         : null;
     overlay.current.setProps({
       onHover: (info) => {
+        const overCulture = hasCultureFacilityAt(map, info.x, info.y);
         let group: LocationGroup | undefined;
         if (info.picked && info.layer?.id === "same-location-counts") {
           group = info.object as LocationGroup;
@@ -802,14 +810,15 @@ export default function NationalPlayback({
             );
           }
         }
-        if (group && map && hasRidershipAt(map, info.x, info.y)) group = undefined;
+        if (group && (overCulture || (map && hasRidershipAt(map, info.x, info.y)))) group = undefined;
         if (group) setPlaying(false);
         hover.current(group ?? null, info.x, info.y);
         const id = info.object?.properties?.id;
         setHoveredRegionId(typeof id === "string" && id !== regionId ? id : null);
-        if (map) map.getCanvas().style.cursor = info.picked ? "pointer" : "";
+        if (map) map.getCanvas().style.cursor = info.picked || overCulture ? "pointer" : "";
       },
       getTooltip: (info) => {
+        if (hasCultureFacilityAt(map, info.x, info.y)) return null;
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
         if (!info.picked && sgisGrid && !overStation()) {
           const cell = gridOverlay.current?.pickObject({
@@ -892,7 +901,7 @@ export default function NationalPlayback({
                   lineWidthUnits: "pixels",
                   getLineWidth: showElevation ? (kind === 0 ? 0.8 : 1.6) : 1.3,
                   onClick: (info) => {
-                    if (info.index >= 0) {
+                    if (info.index >= 0 && !hasCultureFacilityAt(map, info.x, info.y)) {
                       setPlaying(false);
                       const group = locations.get(
                         locationKey(points.pos[info.index * 2], points.pos[info.index * 2 + 1]),
@@ -932,7 +941,7 @@ export default function NationalPlayback({
           fontFamily: "Pretendard Variable, Pretendard, sans-serif",
           fontWeight: "bold",
           onClick: (info) => {
-            if (!info.object) return false;
+            if (!info.object || hasCultureFacilityAt(map, info.x, info.y)) return false;
             setPlaying(false);
             locationClick.current(info.object.ids, info.object.position, {
               x: info.x,
@@ -1029,6 +1038,16 @@ export default function NationalPlayback({
         boundary={selectedGeometry}
         areaName={areaName}
       />
+      {showCulture && (
+        <CultureOverlay
+          dock={cultureDock}
+          map={map}
+          theme={theme}
+          zoom={zoom}
+          boundary={selectedGeometry}
+          areaName={areaName}
+        />
+      )}
       {populationDock &&
         createPortal(
           <div className={statParts.stack}>

@@ -1,6 +1,6 @@
 /** Map layers the user can switch on from the layer sheet. */
 export type LayerKey =
-  | "dong" | "population" | "elevation" | "landZones" | "landPrice" | "subway" | "schools" | "rank";
+  | "dong" | "population" | "elevation" | "landZones" | "landPrice" | "subway" | "schools" | "culture" | "rank";
 /** Layers that bring a tab into the info dock when on. */
 export type DockKey = Exclude<LayerKey, "rank">;
 export type LayerState = Record<LayerKey, boolean>;
@@ -13,6 +13,7 @@ export const DEFAULT_LAYERS: LayerState = {
   landPrice: false,
   subway: false,
   schools: false,
+  culture: false,
   rank: true,
 };
 /** Layers that paint areas with colour. Only one is on at a time (layer sheet radio group). */
@@ -27,7 +28,7 @@ export function toggleLayerState(layers: LayerState, key: LayerKey): LayerState 
 }
 /** Dock tab order: fill layers, then overlays (design system: InfoDock). */
 export const DOCK_KEYS: DockKey[] = [
-  "dong", "population", "elevation", "landZones", "landPrice", "subway", "schools",
+  "dong", "population", "elevation", "landZones", "landPrice", "subway", "schools", "culture",
 ];
 export const DOCK_LABEL: Record<DockKey, string> = {
   dong: "동별 증감",
@@ -37,4 +38,5 @@ export const DOCK_LABEL: Record<DockKey, string> = {
   landPrice: "공시지가",
   subway: "지하철 노선",
   schools: "학교 위치",
+  culture: "문화시설",
 };
