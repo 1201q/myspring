@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { CircleDollarSign, Landmark, ListOrdered, Map as MapIcon, Mountain, ScanLine, School, TrainFront, Users } from "lucide-react";
+import { CircleDollarSign, Landmark, ListOrdered, Map as MapIcon, Mountain, ScanLine, School, Store, TrainFront, Users } from "lucide-react";
 import type { LayerKey, LayerState } from "./layers";
 import styles from "./LayerSheet.module.css";
 import { useDismiss } from "../lib/useDismiss";
@@ -18,6 +18,7 @@ const SECTIONS: { title: string; rule: string; radio: boolean; tiles: Tile[] }[]
       { key: "elevation", label: "고도", note: "표면고도 · 지형 음영", Icon: Mountain },
       { key: "landZones", label: "용도지역", note: "도시계획 지정 · 전국", Icon: ScanLine },
       { key: "landPrice", label: "공시지가", note: "격자별 중앙값", Icon: CircleDollarSign },
+      { key: "commercialRent", label: "상가 임대료·공실률", note: "전국 조사 상권 · 분기별", Icon: Store },
     ],
   },
   {

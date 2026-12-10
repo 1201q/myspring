@@ -20,6 +20,7 @@ import SubwayOverlay from "../features/subway/SubwayOverlay";
 import ElevationOverlay, { ELEVATION_SOURCE } from "../features/elevation/ElevationOverlay";
 import LandZonesOverlay from "../features/land-zones/LandZonesOverlay";
 import LandPriceOverlay from "../features/land-price/LandPriceOverlay";
+import CommercialRentOverlay from "../features/commercial-rent/CommercialRentOverlay";
 import MapRail from "../ui/MapRail";
 import LayerSheet from "../ui/LayerSheet";
 import InfoDock from "../ui/InfoDock";
@@ -71,6 +72,10 @@ export default function App() {
   const dockTabs = DOCK_KEYS.filter((key) => layers[key]);
   const activeDockTab = dockTab && dockTabs.includes(dockTab) ? dockTab : (dockTabs.at(-1) ?? null);
   const dockOpen = activeDockTab !== null && !dockHidden;
+  const openCommercialRentDock = useCallback(() => {
+    setDockTab("commercialRent");
+    setDockHidden(false);
+  }, []);
   const toggleLayer = (key: LayerKey) => {
     const on = !layers[key];
     setLayers((current) => toggleLayerState(current, key));
@@ -392,6 +397,14 @@ export default function App() {
             regionId={playbackRegionId}
             areaCode={areaCode}
             dock={dockOpen && activeDockTab === "landPrice" ? dockBody : null}
+          />
+        )}
+        {layers.commercialRent && (
+          <CommercialRentOverlay
+            map={mapInstance}
+            dock={dockOpen && activeDockTab === "commercialRent" ? dockBody : null}
+            theme={theme}
+            onMarketSelect={openCommercialRentDock}
           />
         )}
         <SubwayOverlay

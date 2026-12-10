@@ -40,6 +40,7 @@ import { createPortal } from "react-dom";
 import { hasRidershipAt } from "../subway/ridershipLayers";
 import SchoolOverlay from "../schools/SchoolOverlay";
 import CultureOverlay from "../culture/CultureOverlay";
+import { COMMERCIAL_RENT_FILL } from "../commercial-rent/CommercialRentOverlay";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 
 import { usePopulation } from "../population/usePopulation";
@@ -718,6 +719,10 @@ export default function NationalPlayback({
           stroked: false,
           getFillColor: [0, 0, 0, 0],
           onClick: (info) => {
+            if (
+              map?.getLayer(COMMERCIAL_RENT_FILL) &&
+              map.queryRenderedFeatures([info.x, info.y], { layers: [COMMERCIAL_RENT_FILL] }).length
+            ) return false;
             if (info.object && !hasCultureFacilityAt(map, info.x, info.y)) {
               changeRegion(info.object.properties.id);
               return true;

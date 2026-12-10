@@ -12,6 +12,20 @@
 
 재생성: `frontend`에서 `npm run build:regions`. 특정 원본을 재현하려면 `REGION_BOUNDARY_COMMIT` 환경 변수에 `regions-source.json`의 commit을 지정합니다. 일반 빌드와 사용자 브라우저는 원본 저장소에 접속하지 않고 이 로컬 파일을 사용합니다.
 
+## 전국 상권별 임대료
+
+첨부 구획도를 WGS84로 변환하고 한국부동산원 R-ONE의 세부 상권 임대료를 상권명으로 연결했습니다. 속성 키에는 상가 유형과 분기를 함께 기록합니다. 원표의 천원/㎡를 월 원/㎡로 환산했으며 미공표 값은 `null`입니다.
+
+- **2019년**은 중복 도형을 제거하고 원표의 세부 상권 235곳을 2019년 구획도에 연결했습니다. [집합상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00268.do) · [소규모상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00267.do) · [중대형상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00266.do)
+- **2020년**은 중대형·소규모 상가 212곳을 2020년 구획도에 연결했습니다. 집합상가 178곳의 시도·상권 목록은 2019년 원표와 일치해 2019년 구획을 적용했습니다. 2020년 표본 확대는 일반상가에 적용됐습니다. [국토교통부 토지업무편람](https://www.codil.or.kr/filebank/original/MA/OTKCMA210751/OTKCMA210751.pdf#page=40) · [집합상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00272.do) · [소규모상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00271.do) · [중대형상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00270.do)
+- **2021년**은 업로드용 구획도의 시도와 상권명을 함께 대조했습니다. 명칭이 다른 32곳을 대응시키고 중복 도형을 제거해 312곳을 연결했습니다. [집합상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00276.do) · [소규모상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00275.do) · [중대형상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00274.do)
+- `national-commercial-rents-2022q1-2024q2.geojson`은 2022년 구획도에 전국 328개 상권을 연결합니다. [집합상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00280.do) · [소규모상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00279.do) · [중대형상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00278.do)
+- `national-commercial-rents-2024q3-2026q2.geojson`은 개편된 2024년 구획도에 전국 368개 상권을 연결합니다. 2024년 3분기에는 개편 전 분기와 증감액을 계산하지 않습니다. [집합상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/T244913134948657.do) · [소규모상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/T248223134698125.do) · [중대형상가](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/T244363134858603.do)
+
+2019~2021년 자료는 저장소 루트에서 `python scripts/build-historical-commercial-rents.py <첨부 폴더> <R-ONE TXT 다운로드 폴더>`로 재생성합니다. 2020년·2021년·2022년 1분기와 2024년 3분기의 전 분기 대비는 조사 개편을 건너므로 표시하지 않습니다.
+
+공실률은 같은 구획에 R-ONE 지역별 공실률 원표를 시도·상권명으로 연결했습니다. 중대형·소규모 상가는 2019년 1분기부터, 집합상가는 2022년 4분기부터 수록합니다. `vacancy_` 속성은 0.1% 단위 정수이며, 미공표 값은 `null`입니다. 지도에서는 공실률을 %, 전 분기와의 차이를 %p로 표시합니다. 2019~2021년 구획도나 임대료를 재생성한 뒤에는 `python scripts/add-commercial-vacancy.py <R-ONE 공실률 TXT 다운로드 폴더>`를 실행합니다. [집합상가 공실률 시작 원표](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/A_2024_00256.do) · [2024년 3분기 이후 중대형 상가 공실률 원표](https://www.reb.or.kr/r-one/portal/stat/easyStatPage/T249633134845544.do)
+
 ## 학교 위치
 
 `schools.geojson`은 2026-10-01 기준 전국 운영 초등학교 6,286곳, 중학교 3,316곳, 고등학교 2,402곳의 공개 좌표입니다. 원본 학교 ID, 이름, 학교급, 경도·위도를 사용하며 본교와 분교를 포함합니다. 개폐업 재생 시점과 별개인 스냅샷입니다. [한국교육시설안전원 전국초중등학교위치표준데이터](https://www.data.go.kr/data/15021148/standard.do)
