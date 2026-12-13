@@ -1,6 +1,6 @@
-import { CircleDollarSign, Landmark, Map as MapIcon, Mountain, ScanLine, School, Store, TrainFront, Users, X } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import type { DockKey } from "./layers";
-import { DOCK_LABEL } from "./layers";
+import { DOCK_LABEL, LAYER_ICON } from "./layers";
 import styles from "./InfoDock.module.css";
 import { stackMapPanel } from "./mapPanelStack";
 
@@ -8,39 +8,97 @@ type Props = {
   tabs: DockKey[];
   active: DockKey;
   onTab: (key: DockKey) => void;
-  onClose: () => void;
-  /** Receives the body element; each layer's owner portals its content into it. */
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
+  /** Receives the body element; each layer's owner portals its legend into it. */
   bodyRef: (el: HTMLDivElement | null) => void;
 };
 
-/** Same icons as the layer sheet tiles. */
-const ICONS: Record<DockKey, typeof MapIcon> = {
-  dong: MapIcon,
-  population: Users,
-  elevation: Mountain,
-  landZones: ScanLine,
-  landPrice: CircleDollarSign,
-  commercialRent: Store,
-  subway: TrainFront,
-  schools: School,
-  culture: Landmark,
+const ramp = (name: string, steps: (string | number)[]) => steps.map((s) => `var(--${name}${s})`);
+/** Tiny legend for the collapsed pill. Overlays (지하철, 학교, 문화시설) have none. */
+const MINI: Partial<Record<DockKey, string[]>> = {
+  dong: ramp("dong-", ["neg-3", "neg-2", "neg-1", "even", "pos-1", "pos-2", "pos-3"]),
+  population: ramp("stat-", [1, 2, 3, 4, 5]),
+  landPrice: ramp("stat-", [1, 2, 3, 4, 5]),
+  commercialRent: ramp("stat-", [1, 2, 3, 4, 5]),
+  elevation: ramp("terrain-", [0, 1, 2, 3, 4, 5]),
+  landZones: ramp("zone-", [
+    "residential",
+    "commercial",
+    "industrial",
+    "green",
+    "management",
+    "agriculture",
+  ]),
 };
 
 /**
- * Bottom-right card that exists only while a dock layer is on. One icon tab per such layer; the
- * selected tab also shows its name.
+ * Bottom-right legend dock (design system: InfoDock). One icon tab per layer that is on; the body
+ * holds only that layer's legend. It folds into a pill — by hand, or by itself while the layer
+ * sheet is open, so the two never overlap.
  */
-export default function InfoDock({ tabs, active, onTab, onClose, bodyRef }: Props) {
-  return (
-    <section
-      ref={stackMapPanel}
-      className={`${styles["dock"]} dn-glass-strong`}
-      aria-label="레이어 정보"
-    >
-      <div className={styles["dock-head"]}>
-        <div className={styles["dock-tabs"]} role="tablist" aria-label="켜진 레이어">
+export default function InfoDock({
+  tabs,
+  active,
+  onTab,
+  collapsed,
+  onCollapsedChange,
+  bodyRef,
+}: Props) {
+  if (collapsed) {
+    const mini = MINI[active];
+    return (
+      <div
+        ref={stackMapPanel}
+        className={`${styles.pill} dn-glass`}
+        role="group"
+        aria-label="범례 (접힘)"
+      >
+        <span className={styles.icons}>
           {tabs.map((key) => {
-            const Icon = ICONS[key];
+            const Icon = LAYER_ICON[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                className={key === active ? styles.on : undefined}
+                aria-label={`${DOCK_LABEL[key]} 범례 펼치기`}
+                title={DOCK_LABEL[key]}
+                onClick={() => {
+                  onTab(key);
+                  onCollapsedChange(false);
+                }}
+              >
+                <Icon aria-hidden="true" />
+              </button>
+            );
+          })}
+        </span>
+        {mini && (
+          <span className={styles.mini} aria-hidden="true">
+            {mini.map((color) => (
+              <i key={color} style={{ background: color }} />
+            ))}
+          </span>
+        )}
+        <button
+          type="button"
+          className="dn-iconbtn"
+          aria-label="범례 펼치기"
+          aria-expanded="false"
+          onClick={() => onCollapsedChange(false)}
+        >
+          <ChevronUp aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <section ref={stackMapPanel} className={`${styles.dock} dn-glass-strong`} aria-label="범례">
+      <div className={styles.head}>
+        <div className="dn-seg is-icons" role="tablist" aria-label="켜진 레이어">
+          {tabs.map((key) => {
+            const Icon = LAYER_ICON[key];
             return (
               <button
                 type="button"
@@ -61,16 +119,17 @@ export default function InfoDock({ tabs, active, onTab, onClose, bodyRef }: Prop
         </div>
         <button
           type="button"
-          className={styles["dock-close"]}
-          aria-label="정보 닫기 (레이어는 켜진 채로 둡니다)"
-          onClick={onClose}
+          className="dn-iconbtn"
+          aria-label="범례 접기 (레이어는 켜진 채로 둡니다)"
+          aria-expanded="true"
+          onClick={() => onCollapsedChange(true)}
         >
-          <X aria-hidden="true" />
+          <ChevronDown aria-hidden="true" />
         </button>
       </div>
       <div
         id="dock-body"
-        className={`${styles["dock-body"]} dn-scroll${active === "subway" ? ` ${styles["is-split"]}` : ""}`}
+        className={`${styles.body} dn-scroll`}
         role="tabpanel"
         aria-labelledby={`dock-tab-${active}`}
         ref={bodyRef}

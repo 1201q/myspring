@@ -1,14 +1,14 @@
-/* Layer sheet beside the rail. See the design system's LayerSheet component. */
+/* Layer sheet beside the rail: one 32px row per layer. See the design system's LayerSheet. */
 .ls {
   position: absolute;
   z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
   top: var(--space-4);
   right: calc(var(--space-4) + var(--control-lg) + 2px + var(--space-3));
-  width: 316px;
+  width: var(--sheet-w);
   max-width: calc(100% - 100px);
   max-height: calc(100dvh - 2 * var(--space-4));
   overflow-y: auto;
-  padding: var(--space-3);
+  padding: var(--space-2);
   border-radius: var(--radius-lg);
   animation: ls-in 0.12s ease-out;
 }
@@ -23,130 +23,124 @@
     animation: none;
   }
 }
-.ls-head {
-  display: grid;
-  gap: 2px;
-  padding: 2px 4px var(--space-3);
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 4px 8px;
 }
-.ls-head h2 {
+.head h2 {
   margin: 0;
-  font-size: 15px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 650;
-  letter-spacing: -0.01em;
 }
-.ls-head small {
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--ink-muted);
+.sechead {
+  padding: 8px 8px 4px;
 }
-.ls-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-2);
-}
-.ls-tile {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: var(--space-3) var(--space-1) 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--fill-hover);
-  color: var(--ink-muted);
-  font: inherit;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  text-align: center;
-}
-.ls-tile svg {
-  width: 22px;
-  height: 22px;
-  stroke-width: 1.75;
-}
-.ls-tile small {
-  display: block;
-  font-size: 10px;
-  line-height: 12px;
-  font-weight: 600;
-  color: var(--ink-subtle);
-}
-.ls-tile:hover {
-  background: var(--fill-pressed);
-  color: var(--ink);
-}
-.ls-tile[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.ls-tile[aria-pressed="true"] small {
-  color: var(--accent);
-}
-/* Sections: fill (one at a time), overlay, panel. */
-.ls-sec + .ls-sec {
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
+.sec + .sec {
+  margin-top: 4px;
+  padding-top: 4px;
   border-top: 1px solid var(--divider);
 }
-.ls-sec-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+.row {
+  width: 100%;
+  height: 32px;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px;
-  margin: 0 4px var(--space-2);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: left;
 }
-.ls-sec-head h3 {
-  margin: 0;
-  font-size: 11px;
-  line-height: 15px;
-  font-weight: 600;
+.row:hover {
+  background: var(--fill-hover);
+}
+.row > svg {
+  width: 16px;
+  height: 16px;
   color: var(--ink-muted);
+  stroke-width: 1.75;
 }
-.ls-sec-head small {
-  font-size: 10px;
-  line-height: 12px;
-  font-weight: 600;
-  color: var(--ink-subtle);
+.nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* Radio tiles carry a small dot, filled with accent on the one that paints the map. */
-.ls-tile[role="radio"] {
-  position: relative;
+.row[aria-checked="true"] > svg,
+.row[aria-pressed="true"] > svg {
+  color: var(--accent);
 }
-.ls-tile[role="radio"]::after {
-  content: "";
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 8px;
-  height: 8px;
+.row[aria-checked="true"] .nm,
+.row[aria-pressed="true"] .nm {
+  font-weight: 650;
+}
+.radio {
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   border: 1.5px solid var(--ink-subtle);
 }
-.ls-tile[aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.ls-tile[aria-checked="true"] small {
-  color: var(--accent);
-}
-.ls-tile[role="radio"][aria-checked="true"]::after {
+.row[aria-checked="true"] .radio {
   border-color: var(--accent);
   background: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--glass-strong);
+  box-shadow: inset 0 0 0 2.5px var(--glass-strong);
 }
-.ls-foot {
-  margin: var(--space-3) 4px 2px;
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--ink-muted);
+.switch {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-pressed);
+  transition: background 0.15s;
 }
-@media (max-width: 760px) {
-  .ls {
-    top: calc(var(--space-3) + var(--control-lg) + var(--space-2));
-    right: calc(var(--space-3) + var(--control-lg) + 2px + var(--space-2));
-    max-width: calc(100% - 24px - var(--control-lg) - 10px);
-  }
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  transition:
+    transform 0.18s,
+    background 0.18s;
+}
+.row[aria-pressed="true"] .switch {
+  background: var(--accent);
+}
+.row[aria-pressed="true"] .switch::after {
+  transform: translateX(12px);
+  background: var(--on-accent);
+}
+/* Phone bottom sheet: the same rows at finger height. */
+.touch .row {
+  height: var(--control-lg);
+  font-size: 14px;
+}
+.touch .row > svg {
+  width: 18px;
+  height: 18px;
+}
+.touch .switch {
+  width: 34px;
+  height: 20px;
+}
+.touch .switch::after {
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+}
+.touch .row[aria-pressed="true"] .switch::after {
+  transform: translateX(14px);
 }

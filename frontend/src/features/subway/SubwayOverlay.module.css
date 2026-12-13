@@ -1,37 +1,4 @@
 /* 지하철 노선 content inside the info dock. */
-.subway-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--fill-hover);
-  color: var(--ink-subtle);
-}
-.subway-search:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.subway-search svg {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  stroke-width: 1.75;
-}
-.subway-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-}
-.subway-search input::placeholder {
-  color: var(--ink-subtle);
-}
 .subway-lines {
   list-style: none;
   /* margin-block, not margin: the shorthand would cancel the scroller's side bleed (.dn-scroll). */
@@ -72,21 +39,14 @@
   flex: none;
   border-radius: 2px;
 }
-.subway-empty {
-  grid-column: 1 / -1;
-  padding: 8px;
-  color: var(--ink-muted);
-}
+
 .subway-source {
   margin: 6px 0 0;
   font-size: 10px;
   line-height: 14px;
   color: var(--ink-subtle);
 }
-.subway-note button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
+
 /* Tab head: name + reference-time badge, then the view switch. */
 .head {
   margin-bottom: var(--space-3);
@@ -116,33 +76,6 @@
 }
 .when-linked {
   border-style: dashed;
-}
-.seg {
-  display: flex;
-  gap: 2px;
-  margin-bottom: var(--space-3);
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--fill-hover);
-}
-.seg button {
-  flex: 1;
-  height: var(--control-sm);
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--ink-muted);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-}
-.seg button:hover {
-  color: var(--ink);
-}
-.seg button[aria-selected="true"] {
-  background: var(--selected);
-  color: var(--on-selected);
 }
 
 /* 역별 승하차 view */
@@ -284,11 +217,7 @@
   color: var(--ink-subtle);
   text-align: right;
 }
-.station-name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+
 .value {
   font-weight: 600;
 }

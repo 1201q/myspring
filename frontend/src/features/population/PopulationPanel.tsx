@@ -1,11 +1,12 @@
-import { POPULATION_METRICS, populationBreaks, populationValue } from "./population";
-import type { PopulationMetric, PopulationRow } from "./population";
+import { POPULATION_METRICS, populationBreaks } from "./population";
+import type { PopulationMetric } from "./population";
 import { formatCount } from "../../lib/format";
 import { rgb } from "../../lib/theme";
 import type { MapPalette } from "../../lib/theme";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
-import { AgeDistribution, Chips, ClassLegend, Note, Source } from "../../ui/StatParts";
+import { ClassLegend, Note, Source } from "../../ui/StatParts";
+import { Select } from "../../ui/parts";
 
 type Props = {
   metric: PopulationMetric;
@@ -17,8 +18,6 @@ type Props = {
   matched: number;
   total: number;
   scale: number;
-  selection: { name: string; row: PopulationRow | null; previous: PopulationRow | null } | null;
-  onClear: () => void;
   palette: MapPalette;
 };
 
@@ -33,10 +32,6 @@ const percent = (metric: PopulationMetric) => metric === "young" || metric === "
 /** Signed count with a real minus sign ("−42", "+959"). */
 const signed = (value: number) =>
   (value > 0 ? "+" : value < 0 ? "−" : "") + formatCount(Math.abs(value));
-const formatValue = (value: number, metric: PopulationMetric) =>
-  (metric === "change" ? signed(value) : percent(metric) ? value.toFixed(1) : formatCount(value)) +
-  POPULATION_METRICS[metric].unit;
-
 export default function PopulationPanel({
   metric,
   onMetric,
@@ -47,12 +42,8 @@ export default function PopulationPanel({
   matched,
   total,
   scale,
-  selection,
-  onClear,
   palette,
 }: Props) {
-  const row = selection?.row ?? null;
-  const change = populationValue(row, selection?.previous ?? null, "change");
   const unit = POPULATION_METRICS[metric].unit;
   const level = (value: number) =>
     percent(metric)
@@ -80,19 +71,18 @@ export default function PopulationPanel({
         };
   return (
     <div className={parts.stack}>
-      <Chips<PopulationMetric>
-        label="표시 지표"
-        groups={[
-          {
-            options: (Object.keys(POPULATION_METRICS) as PopulationMetric[]).map((value) => ({
-              value,
-              label: CHIP[value],
-            })),
-          },
-        ]}
-        value={metric}
-        onChange={onMetric}
-      />
+      <div className={parts.ctl}>
+        <Select<PopulationMetric>
+          label="표시 지표"
+          prefix="지표"
+          options={(Object.keys(POPULATION_METRICS) as PopulationMetric[]).map((value) => ({
+            value,
+            label: CHIP[value],
+          }))}
+          value={metric}
+          onChange={onMetric}
+        />
+      </div>
       {error ? (
         <p className={dockStyles["dock-error"]} role="alert">
           {error}
@@ -119,89 +109,9 @@ export default function PopulationPanel({
               조회합니다.
             </p>
           )}
-          {selection ? (
-            <section className={parts.card} aria-label="고른 읍·면·동 인구">
-              <div className={parts.cardHead}>
-                <span>{selection.name}</span>
-                <button type="button" onClick={onClear} aria-label="인구 상세 선택 해제">
-                  해제
-                </button>
-              </div>
-              {row ? (
-                <>
-                  <dl className={`${parts.kv} dn-num`}>
-                    {(() => {
-                      const value = populationValue(row, selection.previous, metric);
-                      return (
-                        <>
-                          <dt>
-                            <span className={parts.shown}>{POPULATION_METRICS[metric].label}</span>
-                          </dt>
-                          <dd>
-                            {value !== null
-                              ? formatValue(value, metric)
-                              : metric === "change"
-                                ? "비교 자료 없음"
-                                : percent(metric) && row.ageConflict
-                                  ? "자료 불일치"
-                                  : "자료 없음"}
-                          </dd>
-                        </>
-                      );
-                    })()}
-                    {metric !== "population" && (
-                      <>
-                        <dt>주민등록 인구</dt>
-                        <dd>{formatCount(row.population)}명</dd>
-                      </>
-                    )}
-                    {metric !== "households" && (
-                      <>
-                        <dt>세대 수</dt>
-                        <dd>
-                          {row.households === null
-                            ? "자료 없음"
-                            : `${formatCount(row.households)}세대`}
-                        </dd>
-                      </>
-                    )}
-                    <dt>세대당 인구</dt>
-                    <dd>
-                      {row.households
-                        ? `${(row.population / row.households).toFixed(2)}명`
-                        : "자료 없음"}
-                    </dd>
-                    {metric !== "change" && (
-                      <>
-                        <dt>전월 대비</dt>
-                        <dd>{change === null ? "비교 자료 없음" : `${signed(change)}명`}</dd>
-                      </>
-                    )}
-                  </dl>
-                  {row.aggregated && (
-                    <p className={parts.note}>
-                      현재 지도 경계에 맞춰 여러 행정동의 자료를 합산했습니다.
-                    </p>
-                  )}
-                  {row.ages ? (
-                    <AgeDistribution ages={row.ages} population={row.population} />
-                  ) : (
-                    <p className={parts.note}>
-                      {row.ageConflict ? "연령별 인구 자료 불일치" : "연령별 인구 자료 없음"}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className={parts.note}>이 월의 자료가 없거나 현재 경계와 대응하지 않습니다.</p>
-              )}
-            </section>
-          ) : (
-            <p className={parts["empty-hint"]}>
-              지도에서 읍·면·동을 누르면 인구·세대와 연령 분포를 볼 수 있습니다.
-            </p>
-          )}
           <Note>
-            회색은 자료 없음 · 표시 가능 {matched}/{total}개 읍·면·동 · 업종 필터와 무관
+            가리키면 수치, 누르면 연령까지 · 표시 가능 {matched}/{total}개 읍·면·동 · 업종 필터와
+            무관
           </Note>
         </>
       )}

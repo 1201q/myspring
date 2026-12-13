@@ -240,13 +240,22 @@
   pointer-events: none;
 }
 
+/* Phones: no hover; a pinned popup sits in the slot above the playback bar (ScreenMobile). */
 @media (max-width: 760px) {
-  .detail {
-    top: auto;
-    right: 8px;
-    left: 8px;
-    bottom: 260px;
-    width: auto;
-    max-height: calc(100dvh - 340px);
+  .selection-popup.is-hover {
+    display: none;
+  }
+  .detail,
+  .selection-popup.is-positioned {
+    top: auto !important;
+    right: var(--space-3);
+    left: var(--space-3) !important;
+    bottom: calc(var(--space-3) + 118px + var(--space-2));
+    width: auto !important;
+    max-height: calc(100dvh - 72px - 118px - 24px) !important;
+    transform: none !important;
+  }
+  .selection-popup.is-positioned .detail {
+    position: static;
   }
 }

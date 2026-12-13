@@ -3,6 +3,7 @@ import type { Map as LibreMap } from "maplibre-gl";
 import { Layers, LocateFixed, Minus, Moon, Plus, Sun } from "lucide-react";
 import type { Theme } from "../lib/theme";
 import styles from "./MapRail.module.css";
+import { useIsMobile } from "./useIsMobile";
 
 type Props = {
   map: LibreMap | null;
@@ -39,8 +40,31 @@ export default function MapRail({
       map.off("zoom", update);
     };
   }, [map]);
+  const mobile = useIsMobile();
   const zoomText = `줌 ${zoom.toFixed(1)}`;
   const nextTheme = theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환";
+  const locate = (
+    <button
+      type="button"
+      className={styles["rail-btn"]}
+      aria-label="재생 지역 전체 보기"
+      data-tip="재생 지역 전체 보기"
+      disabled={!map || !regionBounds}
+      onClick={() => {
+        if (!map || !regionBounds) return;
+        const [west, south, east, north] = regionBounds;
+        map.fitBounds(
+          [
+            [west, south],
+            [east, north],
+          ],
+          { padding: 45, duration: 600, maxZoom: 11 },
+        );
+      }}
+    >
+      <LocateFixed aria-hidden="true" />
+    </button>
+  );
   return (
     <div className={styles["rail-stack"]}>
       <div
@@ -71,56 +95,46 @@ export default function MapRail({
         >
           {theme === "dark" ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
         </button>
+        {/* Phones: one group. Zoom is a pinch, so only the fit button stays. */}
+        {mobile && (
+          <>
+            <span className={styles["rail-sep"]} aria-hidden="true" />
+            {locate}
+          </>
+        )}
       </div>
-      <div
-        className={`${styles["rail"]} dn-glass`}
-        role="toolbar"
-        aria-orientation="vertical"
-        aria-label="확대·축소"
-      >
-        <button
-          type="button"
-          className={styles["rail-btn"]}
-          aria-label={`확대 (현재 ${zoomText})`}
-          data-tip={`확대 · ${zoomText}`}
-          disabled={!map || zoom >= limits.max}
-          onClick={() => map?.zoomIn()}
+      {!mobile && (
+        <div
+          className={`${styles["rail"]} dn-glass`}
+          role="toolbar"
+          aria-orientation="vertical"
+          aria-label="확대·축소"
         >
-          <Plus aria-hidden="true" />
-        </button>
-        <span className={styles["rail-sep"]} aria-hidden="true" />
-        <button
-          type="button"
-          className={styles["rail-btn"]}
-          aria-label={`축소 (현재 ${zoomText})`}
-          data-tip={`축소 · ${zoomText}`}
-          disabled={!map || zoom <= limits.min}
-          onClick={() => map?.zoomOut()}
-        >
-          <Minus aria-hidden="true" />
-        </button>
-        <span className={styles["rail-sep"]} aria-hidden="true" />
-        <button
-          type="button"
-          className={styles["rail-btn"]}
-          aria-label="재생 지역 전체 보기"
-          data-tip="재생 지역 전체 보기"
-          disabled={!map || !regionBounds}
-          onClick={() => {
-            if (!map || !regionBounds) return;
-            const [west, south, east, north] = regionBounds;
-            map.fitBounds(
-              [
-                [west, south],
-                [east, north],
-              ],
-              { padding: 45, duration: 600, maxZoom: 11 },
-            );
-          }}
-        >
-          <LocateFixed aria-hidden="true" />
-        </button>
-      </div>
+          <button
+            type="button"
+            className={styles["rail-btn"]}
+            aria-label={`확대 (현재 ${zoomText})`}
+            data-tip={`확대 · ${zoomText}`}
+            disabled={!map || zoom >= limits.max}
+            onClick={() => map?.zoomIn()}
+          >
+            <Plus aria-hidden="true" />
+          </button>
+          <span className={styles["rail-sep"]} aria-hidden="true" />
+          <button
+            type="button"
+            className={styles["rail-btn"]}
+            aria-label={`축소 (현재 ${zoomText})`}
+            data-tip={`축소 · ${zoomText}`}
+            disabled={!map || zoom <= limits.min}
+            onClick={() => map?.zoomOut()}
+          >
+            <Minus aria-hidden="true" />
+          </button>
+          <span className={styles["rail-sep"]} aria-hidden="true" />
+          {locate}
+        </div>
+      )}
     </div>
   );
 }

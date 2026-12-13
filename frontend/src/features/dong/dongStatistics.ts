@@ -12,6 +12,13 @@ export type DongProperties = {
 export type DongBoundaries = FeatureCollection<Polygon | MultiPolygon, DongProperties>;
 export type DongCount = { open: number; close: number };
 export type DongResult = { counts: DongCount[]; unassigned: DongCount };
+/** One dong for the map card: the last 12 months and its categories in the period. */
+export type DongDetail = {
+  /** Months `to - 11 … to`, oldest first, each [개업, 폐업]. */
+  months: [number, number][];
+  /** Categories with any record in the period, most openings first. */
+  categories: { code: number; open: number; close: number }[];
+};
 
 export function createDongLocator(boundaries: DongBoundaries) {
   // 자료가 동 코드 순으로 정렬돼 있어, 공유 경계의 주인이 항상 하나로 정해집니다.
@@ -60,7 +67,7 @@ export function buildDongIndex(
   });
   for (let base = 0; base < histogram.length; base += months)
     for (let m = 1; m < months; m++) histogram[base + m] += histogram[base + m - 1];
-  return (from: number, to: number, codes: number[]): DongResult => {
+  const run = (from: number, to: number, codes: number[]): DongResult => {
     const start = Math.max(0, from - min),
       end = Math.min(months - 1, to - min + 1);
     const counts = Array.from({ length: dongs + 1 }, (_, dong) => {
@@ -76,6 +83,50 @@ export function buildDongIndex(
     });
     return { counts: counts.slice(0, dongs), unassigned: counts[dongs] };
   };
+  const range = (dong: number, cat: number, kind: number, from: number, to: number) => {
+    const start = Math.max(0, from - min),
+      end = Math.min(months - 1, to - min + 1);
+    if (end <= start) return 0;
+    const base = ((dong * categories + cat) * 2 + kind) * months;
+    return histogram[base + end] - histogram[base + start];
+  };
+  const detail = (dong: number, from: number, to: number, codes: number[]): DongDetail => {
+    const valid = codes.filter((cat) => Number.isInteger(cat) && cat >= 0 && cat < categories);
+    const series: [number, number][] = [];
+    for (let month = to - 11; month <= to; month++) {
+      let open = 0,
+        close = 0;
+      for (const cat of valid) {
+        open += range(dong, cat, 0, month, month);
+        close += range(dong, cat, 1, month, month);
+      }
+      series.push([open, close]);
+    }
+    const list = valid
+      .map((code) => ({
+        code,
+        open: range(dong, code, 0, from, to),
+        close: range(dong, code, 1, from, to),
+      }))
+      .filter((c) => c.open + c.close > 0)
+      .sort((a, b) => b.open - a.open || b.close - a.close);
+    return { months: series, categories: list };
+  };
+  return Object.assign(run, { detail });
+}
+
+/** Legend class 0–6 (neg-3 … even … pos-3) of a dong, or -1 when it has no records. */
+export function dongClass(count: DongCount, scale: number): number {
+  if (count.open + count.close === 0) return -1;
+  const delta = count.open - count.close;
+  const ratio = Math.min(1, Math.abs(delta) / Math.max(1, scale));
+  const step = delta === 0 ? 0 : ratio < 1 / 3 ? 1 : ratio < 2 / 3 ? 2 : 3;
+  return 3 + Math.sign(delta) * step;
+}
+/** "서울특별시 마포구 서교동" → "마포구"; "경기도 수원시 장안구 파장동" → "수원시 장안구". */
+export function dongDistrict(fullName: string): string {
+  const parts = fullName.split(" ");
+  return parts.slice(1, -1).join(" ");
 }
 
 /** 7단계 발산 색 띠(palette.dong: neg-3 … even … pos-3), 불투명도 0.72. */
@@ -84,9 +135,7 @@ export function dongColor(
   scale: number,
   palette: MapPalette,
 ): [number, number, number, number] {
-  if (count.open + count.close === 0) return palette.dongEmpty;
-  const delta = count.open - count.close;
-  const ratio = Math.min(1, Math.abs(delta) / Math.max(1, scale));
-  const step = delta === 0 ? 0 : ratio < 1 / 3 ? 1 : ratio < 2 / 3 ? 2 : 3;
-  return [...palette.dong[3 + Math.sign(delta) * step], 184];
+  const index = dongClass(count, scale);
+  if (index < 0) return palette.dongEmpty;
+  return [...palette.dong[index], 184];
 }

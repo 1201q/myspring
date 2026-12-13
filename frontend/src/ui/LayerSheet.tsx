@@ -1,44 +1,28 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { CircleDollarSign, Landmark, ListOrdered, Map as MapIcon, Mountain, ScanLine, School, Store, TrainFront, Users } from "lucide-react";
+import { X } from "lucide-react";
 import type { LayerKey, LayerState } from "./layers";
+import { LAYER_ICON, LAYER_LABEL } from "./layers";
 import styles from "./LayerSheet.module.css";
 import { useDismiss } from "../lib/useDismiss";
 import { stackMapPanel } from "./mapPanelStack";
+import BottomSheet from "./BottomSheet";
+import { useIsMobile } from "./useIsMobile";
 
-type Tile = { key: LayerKey; label: string; note: string; Icon: typeof MapIcon };
 /** Grouped by how a layer draws: fill (one at a time), overlay (stack), panel (no map drawing). */
-const SECTIONS: { title: string; rule: string; radio: boolean; tiles: Tile[] }[] = [
+const SECTIONS: { title?: string; rule?: string; radio: boolean; keys: LayerKey[] }[] = [
   {
     title: "지도 칠하기",
     rule: "하나만",
     radio: true,
-    tiles: [
-      { key: "dong", label: "동별 증감", note: "개업 − 폐업", Icon: MapIcon },
-      { key: "population", label: "인구", note: "행정동 · 격자", Icon: Users },
-      { key: "elevation", label: "고도", note: "표면고도 · 지형 음영", Icon: Mountain },
-      { key: "landZones", label: "용도지역", note: "도시계획 지정 · 전국", Icon: ScanLine },
-      { key: "landPrice", label: "공시지가", note: "격자별 중앙값", Icon: CircleDollarSign },
-      { key: "commercialRent", label: "상가 임대료·공실률", note: "전국 조사 상권 · 분기별", Icon: Store },
-    ],
+    keys: ["dong", "population", "elevation", "landZones", "landPrice", "commercialRent"],
   },
   {
     title: "위에 겹치기",
     rule: "여러 개",
     radio: false,
-    tiles: [
-      { key: "subway", label: "지하철 노선", note: "현재 노선", Icon: TrainFront },
-      { key: "schools", label: "학교 위치", note: "초·중·고 · 대학", Icon: School },
-      ...(import.meta.env.DEV
-        ? [{ key: "culture" as const, label: "문화시설", note: "도서관 · 박물관 · 미술관 등", Icon: Landmark }]
-        : []),
-    ],
+    keys: ["subway", "schools", ...(import.meta.env.DEV ? (["culture"] as const) : [])],
   },
-  {
-    title: "패널",
-    rule: "",
-    radio: false,
-    tiles: [{ key: "rank", label: "개업 순위", note: "왼쪽 패널", Icon: ListOrdered }],
-  },
+  { radio: false, keys: ["rank"] },
 ];
 
 type Props = {
@@ -47,63 +31,79 @@ type Props = {
   onClose: () => void;
 };
 
-/** 레일의 레이어 버튼 옆 시트: 지도 레이어마다 타일 하나. */
-export default function LayerSheet({
-  layers, onToggle, onClose,
-}: Props) {
+function Rows({ layers, onToggle }: Pick<Props, "layers" | "onToggle">) {
+  return SECTIONS.map((section, index) => (
+    <section key={index} className={styles.sec}>
+      {section.title && (
+        <p className={`dn-sechead ${styles.sechead}`}>
+          {section.title}
+          <small>{section.rule}</small>
+        </p>
+      )}
+      <div
+        role={section.radio ? "radiogroup" : undefined}
+        aria-label={section.radio ? section.title : undefined}
+      >
+        {section.keys.map((key) => {
+          const Icon = LAYER_ICON[key];
+          return (
+            <button
+              type="button"
+              key={key}
+              className={styles.row}
+              // Fill layers behave as radios that can also be switched off by pressing again.
+              role={section.radio ? "radio" : undefined}
+              aria-checked={section.radio ? layers[key] : undefined}
+              aria-pressed={section.radio ? undefined : layers[key]}
+              onClick={() => onToggle(key)}
+            >
+              <Icon aria-hidden="true" />
+              <span className={styles.nm}>{LAYER_LABEL[key]}</span>
+              <span className={section.radio ? styles.radio : styles.switch} aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  ));
+}
+
+/** 레일의 레이어 버튼 옆 시트: 레이어마다 32px 행 하나. 휴대폰에서는 아래 시트. */
+export default function LayerSheet(props: Props) {
+  const mobile = useIsMobile();
+  if (mobile)
+    return (
+      <BottomSheet id="layer-sheet" title="지도 레이어" onClose={props.onClose}>
+        <div className={styles.touch}>
+          <Rows layers={props.layers} onToggle={props.onToggle} />
+        </div>
+      </BottomSheet>
+    );
+  return <DesktopSheet {...props} />;
+}
+
+function DesktopSheet({ layers, onToggle, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => stackMapPanel(root.current), []);
   useDismiss(root, onClose, { ignore: "[data-layer-trigger]" });
   useEffect(() => {
-    root.current?.querySelector<HTMLElement>(`.${styles["ls-tile"]}`)?.focus();
+    root.current?.querySelector<HTMLElement>(`.${styles.row}`)?.focus();
   }, []);
   return (
     <div
       id="layer-sheet"
-      className={`${styles["ls"]} dn-glass-strong`}
+      className={`${styles.ls} dn-glass-strong`}
       role="dialog"
       aria-label="지도 레이어"
       ref={root}
     >
-      <div className={styles["ls-head"]}>
+      <div className={styles.head}>
         <h2>지도 레이어</h2>
-        <small>켜면 정보가 함께 나옵니다</small>
+        <button type="button" className="dn-iconbtn" aria-label="닫기" onClick={onClose}>
+          <X aria-hidden="true" />
+        </button>
       </div>
-      {SECTIONS.map((section) => (
-        <section key={section.title} className={styles["ls-sec"]}>
-          <div className={styles["ls-sec-head"]}>
-            <h3>{section.title}</h3>
-            {section.rule && <small>{section.rule}</small>}
-          </div>
-          <div
-            className={styles["ls-tiles"]}
-            role={section.radio ? "radiogroup" : undefined}
-            aria-label={section.radio ? section.title : undefined}
-          >
-            {section.tiles.map(({ key, label, note, Icon }) => (
-              <button
-                type="button"
-                key={key}
-                className={styles["ls-tile"]}
-                // Fill layers behave as radios that can also be switched off by pressing again.
-                role={section.radio ? "radio" : undefined}
-                aria-checked={section.radio ? layers[key] : undefined}
-                aria-pressed={section.radio ? undefined : layers[key]}
-                onClick={() => onToggle(key)}
-              >
-                <Icon aria-hidden="true" />
-                <span>
-                  {label}
-                  <small>{note}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
-      <p className={styles["ls-foot"]}>
-        점은 개업, 고리는 폐업입니다. 지도 칠하기에서 다른 것을 고르면 앞의 것은 꺼집니다.
-      </p>
+      <Rows layers={layers} onToggle={onToggle} />
     </div>
   );
 }

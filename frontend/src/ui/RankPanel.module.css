@@ -1,6 +1,6 @@
-/* "개업 많은 순" panel. See the design system's RankPanel component. */
+/* Left list panel. See the design system's RankPanel component. */
 .rank,
-.rank-pill {
+.pill {
   position: absolute;
   z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
   top: calc(var(--space-4) + var(--control-lg) + var(--space-3));
@@ -12,66 +12,73 @@
   max-height: calc(100dvh - 72px - 92px - var(--space-4));
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  --scroll-pad: var(--space-3);
+  padding: var(--space-3);
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-.rank-head {
+.head {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: var(--space-3) var(--space-3) 0 var(--space-4);
 }
-.rank-head h2 {
-  margin: 0;
+.head > :global(.dn-seg) {
+  flex: 1;
+}
+.head h2 {
+  margin: 0 0 0 4px;
   font-size: 15px;
   line-height: 20px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
-.rank-collapse {
-  width: 28px;
-  height: 28px;
+.head > :global(.dn-iconbtn) {
   margin-left: auto;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--ink-muted);
 }
-.rank-collapse:hover {
-  background: var(--fill-hover);
-  color: var(--ink);
+.body {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.rank-collapse svg,
-.rank-pill svg {
-  width: 16px;
-  height: 16px;
-  stroke-width: 1.75;
+.body > * {
+  flex: none;
 }
-.rank-scope {
-  margin: 2px var(--space-4) 0;
+.scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
   font-size: 11px;
   line-height: 15px;
   color: var(--ink-muted);
 }
-.rank-stats {
+.scope b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.search {
+  flex: none;
+}
+.stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 1px;
-  margin: var(--space-3) var(--space-3) 0;
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--divider);
-  flex: none;
 }
-.rank-stats div {
+.stats div {
   display: grid;
   gap: 2px;
   padding: 10px 12px;
   background: var(--glass-strong);
 }
-.rank-stats small {
+.stats small {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -79,171 +86,109 @@
   line-height: 15px;
   color: var(--ink-muted);
 }
-.rank-stats b {
+.stats b {
   font-size: 17px;
   line-height: 22px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
-.rank-pos {
+.pos {
   color: var(--open-ink);
 }
-.rank-neg {
+.neg {
   color: var(--close-ink);
 }
-.rank-mark-open,
-.rank-mark-close {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
+.body > .list {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-block: 0;
 }
-.rank-mark-open {
-  background: var(--open);
+.list {
+  overflow-y: auto;
 }
-.rank-mark-close {
-  border: 1.5px solid var(--close);
-}
-.rank-list {
-  list-style: none;
-  margin: calc(var(--space-2) - var(--scroll-edge)) 0 0;
-  /* The scroller already touches the panel edge; the 8px gutter on the right balances the 8px on the left. */
-  padding: var(--scroll-edge) 0 var(--space-2) var(--space-2);
-}
-.rank-list button {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 18px 1fr auto;
-  align-items: center;
-  column-gap: 8px;
-  row-gap: 5px;
-  padding: 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-}
-.rank-list button:hover {
-  background: var(--fill-hover);
-}
-.rank-list button[aria-current="true"] {
-  background: var(--fill-pressed);
-}
-.rank-list button[aria-current="true"] .rank-name {
-  font-weight: 650;
-}
-.rank-no {
-  font-size: 10px;
-  line-height: 12px;
-  font-weight: 600;
-  color: var(--ink-subtle);
-  text-align: right;
-}
-.rank-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  line-height: 19px;
-  font-weight: 500;
-}
-.rank-v {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.rank-open {
-  color: var(--open-ink);
-}
-.rank-v em {
-  font-style: normal;
-  font-weight: 500;
-  color: var(--ink-subtle);
-}
-.rank-bars {
-  grid-column: 2 / 4;
-  display: grid;
-  gap: 2px;
-}
-.rank-bars i {
-  display: block;
-  height: 4px;
-  min-width: 1px;
-  border-radius: var(--radius-xs);
-}
-.rank-bars .o {
-  background: var(--open);
-}
-.rank-bars .c {
-  height: 2px;
-  background: var(--close);
-  opacity: 0.9;
-}
-.rank-foot {
+.foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  margin: 0;
-  padding: 10px var(--space-4) var(--space-3);
+  padding-top: 8px;
   border-top: 1px solid var(--divider);
   font-size: 11px;
   line-height: 15px;
-  color: var(--ink-muted);
-  flex: none;
+  color: var(--ink-subtle);
 }
-.rank-foot > span {
+.foot > span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
-.rank-foot .rank-foot-note {
+.foot .note {
   display: block;
   flex-basis: 100%;
-  color: var(--ink-subtle);
+}
+.foot .end {
+  margin-left: auto;
+}
+.hint {
+  margin: 0;
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--fill-hover);
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-muted);
 }
 
-/* Collapsed */
-.rank-pill {
+/* Collapsed: one pill with the tab and its first place. */
+.pill {
+  height: var(--control-md);
+  max-width: calc(100% - 32px);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  max-width: calc(100% - 32px - var(--control-lg) - var(--space-2));
-  height: var(--control-lg);
-  padding: 0 12px 0 14px;
+  padding: 0 10px 0 12px;
+  border: 0;
   border-radius: var(--radius-pill);
-  font: inherit;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
-.rank-pill:hover {
-  background: var(--glass-strong);
+.pill svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-muted);
+  stroke-width: 1.75;
 }
-.rank-pill-top {
+.pill-top {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--ink-muted);
   font-weight: 500;
 }
-.rank-pill-n {
+.pill-n {
   color: var(--open-ink);
-}
-.rank-pill .rank-chev {
-  color: var(--ink-subtle);
+  font-weight: 650;
 }
 
-@media (max-width: 1100px) {
-  .rank {
-    max-height: 36vh;
-  }
+/* Phone sheet: tabs over the list; rows at finger height. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
+.sheet :global(.dn-seg) {
+  flex: none;
+}
+.sheet :global(.dn-item) {
+  min-height: var(--control-lg);
+}
+.sheet .list {
+  overflow: visible;
+}
+
 @media (max-width: 900px) and (min-width: 761px) {
   .rank {
     /* The playback bar wraps to two rows (about 118px) below 900px. */
@@ -251,13 +196,9 @@
   }
 }
 @media (max-width: 760px) {
-  .rank,
-  .rank-pill {
+  .pill {
     top: calc(var(--space-3) + var(--control-lg) + var(--space-2));
     left: var(--space-3);
-  }
-  .rank {
-    width: min(var(--panel-w), calc(100% - 24px - var(--control-lg) - var(--space-2)));
-    max-height: 40vh;
+    max-width: calc(100% - 24px - var(--control-lg) - var(--space-2));
   }
 }
