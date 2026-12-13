@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dataset } from "../../data/nationalPlaybackData";
-import type { DongBoundaries, DongResult } from "./dongStatistics";
+import type { DongBoundaries, DongDetail, DongResult } from "./dongStatistics";
 import { fetchJson } from "../../lib/fetchJson";
 import { isFeatureCollection } from "../../lib/geo";
 
@@ -11,6 +11,8 @@ export function useDongStatistics(
   from: number,
   to: number,
   codes: number[],
+  /** Code of the dong whose 12 months and categories the map card shows, or null. */
+  detailCode: string | null = null,
 ) {
   const worker = useRef<Worker | null>(null),
     request = useRef(0);
@@ -35,6 +37,12 @@ export function useDongStatistics(
     message: string;
   } | null>(null);
   const key = JSON.stringify([from, to, codes]);
+  const detailRequest = useRef(0);
+  const [detail, setDetail] = useState<{
+    datasetKey: string;
+    key: string;
+    value: DongDetail;
+  } | null>(null);
   useEffect(() => {
     if (!enabled || !data) return;
     const controller = new AbortController();
@@ -78,6 +86,8 @@ export function useDongStatistics(
           });
           setError(null);
         } else if (event.data.type === "error") fail(event.data.message);
+        else if (event.data.type === "detail" && event.data.request === detailRequest.current)
+          setDetail({ datasetKey, key: event.data.key, value: event.data.detail });
         else if (event.data.type === "result" && event.data.request === request.current)
           setResult({
             datasetKey,
@@ -127,6 +137,32 @@ export function useDongStatistics(
       codes,
     });
   }, [enabled, state, datasetKey, from, to, codes, key, attempt]);
+  const detailDong = useMemo(() => {
+    if (!detailCode || !state) return null;
+    const index = state.boundaries.features.findIndex((f) => f.properties.code === detailCode);
+    return index < 0 ? null : index;
+  }, [detailCode, state]);
+  const detailKey = `${detailDong}|${key}`;
+  useEffect(() => {
+    if (
+      detailDong === null ||
+      !enabled ||
+      !state?.ready ||
+      state.datasetKey !== datasetKey ||
+      state.attempt !== attempt ||
+      !worker.current
+    )
+      return;
+    worker.current.postMessage({
+      type: "detail",
+      request: ++detailRequest.current,
+      key: detailKey,
+      dong: detailDong,
+      from,
+      to,
+      codes,
+    });
+  }, [detailDong, detailKey, enabled, state, datasetKey, attempt, from, to, codes]);
   const current =
     enabled &&
     state?.datasetKey === datasetKey &&
@@ -139,6 +175,11 @@ export function useDongStatistics(
   return {
     boundaries: live ? state.boundaries : null,
     result: current,
+    /** 12 months and categories of `detailDong` for the current period and filter. */
+    detail:
+      detailDong !== null && detail?.datasetKey === datasetKey && detail.key === detailKey
+        ? detail.value
+        : null,
     /** Worker가 모든 점을 배정한 뒤의 점별 동 인덱스(개업, 폐업). 시군구 필터에 씁니다. */
     assignments: live ? state.assignments : null,
     error:

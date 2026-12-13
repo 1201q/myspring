@@ -2,8 +2,7 @@
 // Order inside a tab: head (name + reference time) → unit/metric controls → legend → selection →
 // caveats → source.
 import type { ReactNode } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Info, Link2 } from "lucide-react";
-import { formatCount } from "../lib/format";
+import { CalendarDays, Info, Link2 } from "lucide-react";
 import styles from "./StatParts.module.css";
 
 /** Tab head: what is painted, and when the data is from. */
@@ -70,88 +69,6 @@ export function Segmented<T extends string | number>({
           </button>
         ))}
       </div>
-    </div>
-  );
-}
-
-/** Chip choice, optionally in titled groups. */
-export function Chips<T extends string>({
-  label,
-  groups,
-  value,
-  onChange,
-}: {
-  label: string;
-  groups: { title?: string; options: (Option<T> & { count?: number })[] }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className={styles.chipset} role="group" aria-label={label}>
-      {groups.map((group, index) => (
-        <div key={group.title ?? index} className={styles.chipgroup}>
-          {group.title && <small>{group.title}</small>}
-          <div>
-            {group.options.map((option) => (
-              <button
-                type="button"
-                key={option.value}
-                className={styles.chip}
-                aria-pressed={option.value === value}
-                onClick={() => onChange(option.value)}
-              >
-                {option.label}
-                {option.count !== undefined && (
-                  <span className="dn-num">{option.count.toLocaleString("ko-KR")}</span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Year stepper with one dot per available year. */
-export function YearStepper({
-  years,
-  value,
-  onChange,
-}: {
-  years: number[];
-  value: number;
-  onChange: (year: number) => void;
-}) {
-  const index = years.indexOf(value);
-  return (
-    <div className={styles.years}>
-      <span className={styles.stepper} role="group" aria-label="기준연도">
-        <button
-          type="button"
-          aria-label="이전 연도"
-          disabled={index <= 0}
-          onClick={() => onChange(years[index - 1])}
-        >
-          <ChevronLeft aria-hidden="true" />
-        </button>
-        <b className="dn-num" aria-live="polite">
-          {value}년
-        </b>
-        <button
-          type="button"
-          aria-label="다음 연도"
-          disabled={index < 0 || index >= years.length - 1}
-          onClick={() => onChange(years[index + 1])}
-        >
-          <ChevronRight aria-hidden="true" />
-        </button>
-      </span>
-      <span className={styles.dots} aria-hidden="true">
-        {years.map((year) => (
-          <i key={year} className={year === value ? styles.on : undefined} />
-        ))}
-      </span>
     </div>
   );
 }
@@ -242,31 +159,4 @@ export function Source({ label, href }: { label: string; href: string }) {
 /** Small caveat text. */
 export function Note({ children }: { children: ReactNode }) {
   return <p className={styles.note}>{children}</p>;
-}
-
-export function AgeDistribution({
-  ages,
-  population,
-}: {
-  ages: (number | null)[];
-  population: number | null;
-}) {
-  return (
-    <div className={`${styles.bars} dn-num`} role="group" aria-label="10세 단위 연령 분포">
-      {ages.map((count, i) => {
-        const name = i === 10 ? "100세+" : `${i * 10}–${i * 10 + 9}세`;
-        const share = count !== null && population ? (count / population) * 100 : 0;
-        const display = count === null ? "자료 없음" : `${formatCount(count)}명`;
-        return (
-          <div key={i} title={`${name} ${display}`}>
-            <span>{name}</span>
-            <i aria-hidden="true">
-              <b style={{ width: `${Math.min(100, share * 3)}%` }} />
-            </i>
-            <span>{count === null ? display : `${share.toFixed(0)}%`}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
 }

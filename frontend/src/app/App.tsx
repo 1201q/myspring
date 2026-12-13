@@ -25,8 +25,10 @@ import MapRail from "../ui/MapRail";
 import LayerSheet from "../ui/LayerSheet";
 import InfoDock from "../ui/InfoDock";
 import { stackMapPanel } from "../ui/mapPanelStack";
+import { holdMobileSlot } from "../ui/mobileSlot";
 import { DEFAULT_LAYERS, DOCK_KEYS, toggleLayerState } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
+import type { RankTab } from "../ui/RankPanel";
 import { MAP_PALETTE, mutedBasemapPaint } from "../lib/theme";
 import type { Theme } from "../lib/theme";
 
@@ -67,21 +69,34 @@ export default function App() {
   const showElevation = layers.elevation;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dockTab, setDockTab] = useState<DockKey | null>(null);
-  const [dockHidden, setDockHidden] = useState(false);
+  // 범례 독을 손으로 접었는지. 휴대폰에서는 알약으로 시작합니다.
+  const [dockFolded, setDockFolded] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches,
+  );
   const [dockBody, setDockBody] = useState<HTMLDivElement | null>(null);
   const dockTabs = DOCK_KEYS.filter((key) => layers[key]);
   const activeDockTab = dockTab && dockTabs.includes(dockTab) ? dockTab : (dockTabs.at(-1) ?? null);
-  const dockOpen = activeDockTab !== null && !dockHidden;
-  const openCommercialRentDock = useCallback(() => {
-    setDockTab("commercialRent");
-    setDockHidden(false);
-  }, []);
+  // 오른쪽 열은 한 번에 하나만 펼칩니다: 레이어 시트가 열려 있으면 독은 알약으로 접힙니다.
+  const dockCollapsed = dockFolded || sheetOpen;
+  const dockOpen = activeDockTab !== null && !dockCollapsed;
+  // 순위 패널: 업종은 늘, 동·역·상권은 그 레이어가 켜졌을 때.
+  const [rankTab, setRankTab] = useState<RankTab>("biz");
+  const [rankBody, setRankBody] = useState<HTMLDivElement | null>(null);
+  const [stationRank, setStationRank] = useState(false);
+  const rankTabs: RankTab[] = [
+    "biz",
+    ...(layers.dong ? (["dong"] as const) : []),
+    ...(layers.subway && stationRank ? (["station"] as const) : []),
+    ...(layers.commercialRent ? (["market"] as const) : []),
+  ];
+  const activeRankTab = rankTabs.includes(rankTab) ? rankTab : "biz";
+  const rankPortal = (tab: RankTab) => (layers.rank && activeRankTab === tab ? rankBody : null);
   const toggleLayer = (key: LayerKey) => {
     const on = !layers[key];
     setLayers((current) => toggleLayerState(current, key));
     if (on && key !== "rank") {
       setDockTab(key);
-      setDockHidden(false);
+      if (!window.matchMedia("(max-width: 760px)").matches) setDockFolded(false);
     }
   };
   const onPlaybackRegionChange = useCallback((id: string) => {
@@ -99,6 +114,9 @@ export default function App() {
   const [selectedPosition, setSelectedPosition] = useState<[number, number] | null>(null);
   const [locationIds, setLocationIds] = useState<number[]>([]);
   const businessPopupOpen = !!selected || locationIds.length > 1;
+  // Phones: a pinned business popup takes the slot above the playback bar from the legend.
+  const holdsSlot = isPinned && businessPopupOpen;
+  useEffect(() => (holdsSlot ? holdMobileSlot() : undefined), [holdsSlot]);
   useLayoutEffect(() => {
     if (businessPopupOpen) return stackMapPanel(selectionPopup.current);
   }, [businessPopupOpen]);
@@ -263,9 +281,7 @@ export default function App() {
           const paint: Record<string, Parameters<maplibregl.Map["setPaintProperty"]>[2]> = {
             ...layer.paint,
           };
-          for (const [property, value] of Object.entries(
-            mutedBasemapPaint(layer, theme) ?? {},
-          )) {
+          for (const [property, value] of Object.entries(mutedBasemapPaint(layer, theme) ?? {})) {
             paint[property] = showElevation ? value : paint[property];
           }
           for (const [property, value] of Object.entries(paint))
@@ -354,24 +370,21 @@ export default function App() {
           regionBounds={regionBounds}
           layersActive={dockTabs.length > 0}
           sheetOpen={sheetOpen}
-          onToggleSheet={() => {
-            setSheetOpen((open) => !open);
-            setDockHidden(false);
-          }}
+          onToggleSheet={() => setSheetOpen((open) => !open)}
         />
         {sheetOpen && (
-          <LayerSheet
-            layers={layers}
-            onToggle={toggleLayer}
-            onClose={() => setSheetOpen(false)}
-          />
+          <LayerSheet layers={layers} onToggle={toggleLayer} onClose={() => setSheetOpen(false)} />
         )}
-        {dockOpen && (
+        {activeDockTab !== null && (
           <InfoDock
             tabs={dockTabs}
             active={activeDockTab}
             onTab={setDockTab}
-            onClose={() => setDockHidden(true)}
+            collapsed={dockCollapsed}
+            onCollapsedChange={(collapsed) => {
+              setDockFolded(collapsed);
+              if (!collapsed) setSheetOpen(false);
+            }}
             bodyRef={setDockBody}
           />
         )}
@@ -404,7 +417,7 @@ export default function App() {
             map={mapInstance}
             dock={dockOpen && activeDockTab === "commercialRent" ? dockBody : null}
             theme={theme}
-            onMarketSelect={openCommercialRentDock}
+            rankBody={rankPortal("market")}
           />
         )}
         <SubwayOverlay
@@ -415,6 +428,8 @@ export default function App() {
           playbackRegionId={playbackRegionId}
           playbackRegionVersion={playbackRegionVersion}
           playbackMonth={playbackMonth}
+          rankBody={rankPortal("station")}
+          onStationRankChange={setStationRank}
         />
         <PlaybackBoundary>
           <Suspense
@@ -434,6 +449,10 @@ export default function App() {
               showCulture={layers.culture}
               cultureDock={dockOpen && activeDockTab === "culture" ? dockBody : null}
               showRanks={layers.rank}
+              rankTabs={rankTabs}
+              rankTab={activeRankTab}
+              onRankTab={setRankTab}
+              rankBodyRef={setRankBody}
               dongDock={dockOpen && activeDockTab === "dong" ? dockBody : null}
               theme={theme}
               onRegionBoundsChange={setRegionBounds}

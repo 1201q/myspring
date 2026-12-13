@@ -9,13 +9,14 @@ import type {
   MapLayerMouseEvent,
 } from "maplibre-gl";
 import { createPortal } from "react-dom";
-import { ExternalLink, Info, Search, X } from "lucide-react";
+import { ExternalLink, Info, X } from "lucide-react";
 import { fetchJson } from "../../lib/fetchJson";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import { formatMonth } from "../playback/playbackSeries";
 import dockStyles from "../../ui/DockContent.module.css";
 import styles from "./SubwayOverlay.module.css";
+import { RankFoot, RankHint, RankRows, RankScope, RankSearch } from "../../ui/RankList";
 import { localFiles, publicFiles } from "./ridershipFeeds";
 import {
   RIDERSHIP_MIN_ZOOM as MIN_ZOOM,
@@ -49,8 +50,12 @@ type Props = {
   region: string;
   month: number | null;
   route: string;
-  /** 정보 독 본문. '역별 승하차' 보기일 때만 넘깁니다. */
+  /** 범례 독 본문(원 크기 범례). */
   dock: HTMLElement | null;
+  /** 순위 패널 '역' 탭 본문. 하차 많은 역 목록을 여기에 그립니다. */
+  rankBody: HTMLElement | null;
+  /** 이 지역에 승하차 자료가 있어 '역' 탭을 붙일지. */
+  onRankAvailable: (available: boolean) => void;
   theme: Theme;
   lines: ReadonlyArray<{ id: string; name: string; color: string }>;
 };
@@ -76,6 +81,8 @@ export default function SubwayRidership({
   month,
   route,
   dock,
+  rankBody,
+  onRankAvailable,
   theme,
   lines,
 }: Props) {
@@ -349,6 +356,11 @@ export default function SubwayRidership({
     };
   }, [map, active, station, popupHost, isPreview]);
 
+  useEffect(() => {
+    onRankAvailable(active);
+    return () => onRankAvailable(false);
+  }, [active, onRankAvailable]);
+
   const pick = (item: Station) => {
     map?.easeTo({ center: item.coordinates, zoom: Math.max(map.getZoom(), 12), duration: 600 });
     setPicked(item.id);
@@ -419,6 +431,75 @@ export default function SubwayRidership({
 
   return (
     <>
+      {rankBody &&
+        createPortal(
+          <>
+            <RankScope
+              control={
+                routeLine && (
+                  <span className={styles["line-chip"]}>
+                    <i style={{ backgroundColor: routeLine.color }} />
+                    {routeLine.name}
+                  </span>
+                )
+              }
+            >
+              <b>하루 평균 하차</b> · {monthLabel || "—"}
+            </RankScope>
+            {error ? (
+              <RankHint role="alert">{error}</RankHint>
+            ) : !data ? (
+              <RankHint>승하차 자료를 불러오는 중…</RankHint>
+            ) : !ranked.length ? (
+              <RankHint>이 달은 승하차 자료가 없습니다{range && ` · ${range}`}</RankHint>
+            ) : (
+              <>
+                <RankSearch
+                  value={query}
+                  onChange={setQuery}
+                  placeholder={`${routeLine?.name ?? ""} 역 찾기`.trim()}
+                />
+                <RankRows label="하루 평균 하차 많은 역 · 누르면 그 역으로">
+                  {listed.map(({ item, value, rank }) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className="dn-item"
+                        data-rank-row
+                        aria-pressed={item.id === picked}
+                        aria-label={`${rank}위 ${item.label}, 하루 평균 하차 ${number.format(value)}명`}
+                        onClick={() => pick(item)}
+                      >
+                        <span className="no dn-num">{rank}</span>
+                        <span className="nm">{item.label}</span>
+                        <span className="v dn-num">{number.format(value)}</span>
+                        <span className="bar" aria-hidden="true">
+                          <i
+                            style={{
+                              width: `${(value / Math.max(1, ranked[0].value)) * 100}%`,
+                              background: lineColor(item),
+                              opacity: 0.75,
+                            }}
+                          />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                  {!listed.length && (
+                    <li>
+                      <RankHint>'{q}'에 맞는 역이 없습니다.</RankHint>
+                    </li>
+                  )}
+                </RankRows>
+              </>
+            )}
+            <RankFoot>
+              <span>막대 = 하루 평균 하차 · 막대 색 = 노선</span>
+              <span style={{ marginLeft: "auto" }}>누르면 그 역으로</span>
+            </RankFoot>
+          </>,
+          rankBody,
+        )}
       {dock &&
         createPortal(
           <section className={styles.ridership} aria-label="역별 승하차">
@@ -457,42 +538,7 @@ export default function SubwayRidership({
                     </button>
                   </div>
                 )}
-                {ranked.length ? (
-                  <>
-                    <label className={styles["subway-search"]}>
-                      <Search aria-hidden="true" />
-                      <input
-                        type="search"
-                        placeholder={`${routeLine?.name ?? ""} 역 찾기`.trim()}
-                        aria-label="역 찾기"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                      />
-                    </label>
-                    <ol
-                      className={`${styles.stations} dn-scroll`}
-                      aria-label="하루 평균 하차 많은 역"
-                    >
-                      {listed.map(({ item, value, rank }) => (
-                        <li key={item.id}>
-                          <button
-                            type="button"
-                            aria-pressed={item.id === picked}
-                            onClick={() => pick(item)}
-                          >
-                            <span className={`${styles.rank} dn-num`}>{rank}</span>
-                            <i style={{ backgroundColor: lineColor(item) }} aria-hidden="true" />
-                            <span className={styles["station-name"]}>{item.label}</span>
-                            <span className={`${styles.value} dn-num`}>{number.format(value)}</span>
-                          </button>
-                        </li>
-                      ))}
-                      {!listed.length && (
-                        <li className={styles["subway-empty"]}>'{q}'에 맞는 역이 없습니다.</li>
-                      )}
-                    </ol>
-                  </>
-                ) : (
+                {ranked.length ? null : (
                   <p className={dockStyles["dock-hint"]}>
                     이 달은 승하차 자료가 없습니다{range && ` · ${range}`}
                   </p>

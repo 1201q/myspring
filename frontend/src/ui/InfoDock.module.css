@@ -1,16 +1,20 @@
-/* Bottom-right info dock. See the design system's InfoDock component. */
-.dock {
+/* Bottom-right legend dock. See the design system's InfoDock component. */
+.dock,
+.pill {
   position: absolute;
   z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
   right: var(--space-4);
   bottom: calc(var(--space-4) + 60px + var(--space-4));
+}
+.dock {
   width: var(--dock-w);
   max-width: calc(100% - 32px);
   max-height: calc(100dvh - 92px - 230px);
   display: flex;
   flex-direction: column;
+  gap: 10px;
   --scroll-pad: var(--space-3);
-  padding: var(--space-3);
+  padding: 10px var(--space-3) var(--space-3);
   border-radius: var(--radius-lg);
   overflow: hidden;
   font-size: 12px;
@@ -32,115 +36,92 @@
     }
   }
 }
-.dock-head {
+.head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: var(--space-3);
+  gap: 6px;
 }
-.dock-tabs {
-  min-width: 0;
-  overflow-x: auto;
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--fill-hover);
+.head :global(.dn-iconbtn) {
+  margin-left: auto;
 }
-/* Icon tabs: icons only, the selected tab adds its name. */
-.dock-tabs button {
-  height: var(--control-sm);
-  min-width: var(--control-sm);
+.body {
+  flex: 1 1 auto;
+}
+
+/* Collapsed: 36px pill — layer icons, the selected layer's tiny legend, expand. */
+.pill {
+  height: var(--control-md);
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 7px;
-  border: 0;
+  gap: 8px;
+  padding: 0 4px 0 5px;
   border-radius: var(--radius-pill);
+}
+.icons {
+  display: inline-flex;
+  gap: 2px;
+}
+.icons button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
   background: transparent;
   color: var(--ink-muted);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
 }
-.dock-tabs button svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-  stroke-width: 1.75;
-}
-.dock-tabs button span {
-  display: none;
-}
-.dock-tabs button:hover {
+.icons button:hover {
+  background: var(--fill-hover);
   color: var(--ink);
 }
-.dock-tabs button[aria-selected="true"] {
-  padding: 0 11px 0 9px;
+.icons button.on {
   background: var(--selected);
   color: var(--on-selected);
 }
-.dock-tabs button[aria-selected="true"] span {
-  display: inline;
-}
-.dock-close {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  margin-left: auto;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--ink-muted);
-}
-.dock-close svg {
-  width: 16px;
-  height: 16px;
+.icons svg {
+  width: 14px;
+  height: 14px;
   stroke-width: 1.75;
 }
-.dock-close:hover {
-  background: var(--fill-hover);
-  color: var(--ink);
-}
-.dock-body {
-  flex: 1 1 auto;
-}
-/* A tab that has its own list (지하철 노선): the body does not scroll, so the search above
-   the list, and the note below it, stay put. Only the list (.dn-scroll) scrolls. */
-.dock-body.is-split {
-  display: flex;
-  flex-direction: column;
-  overflow: visible;
-  margin: 0;
-  padding: 0;
-  scrollbar-gutter: auto;
-}
-.dock-body.is-split > * {
-  flex: none;
-}
-.dock-body.is-split > :global(.dn-scroll) {
-  flex: 0 1 auto;
+.mini {
+  width: 64px;
+  height: 6px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 1px;
+  border-radius: 3px;
+  overflow: hidden;
 }
 
 @media (max-width: 900px) {
   /* The playback bar is two rows (about 118px) here. */
-  .dock {
+  .dock,
+  .pill {
     bottom: calc(var(--space-4) + 118px + var(--space-3));
+  }
+  .dock {
     max-height: calc(100dvh - 150px - 240px);
   }
 }
 @media (max-width: 760px) {
-  .dock {
+  /* The slot above the playback bar: legend pill, open legend, place card or business popup. */
+  .dock,
+  .pill {
     left: var(--space-3);
-    right: var(--space-3);
+    right: auto;
     bottom: calc(var(--space-3) + 118px + var(--space-2));
+  }
+  .dock {
+    right: var(--space-3);
     width: auto;
     max-width: none;
-    /* Stay below the ranking panel (64px + up to 40vh) when it is expanded. */
-    max-height: calc(100dvh - 138px - 72px - 40vh);
+    max-height: calc(100dvh - 72px - 118px - 24px);
+  }
+  :global(html[data-slot-held]) .dock,
+  :global(html[data-slot-held]) .pill {
+    display: none;
   }
 }

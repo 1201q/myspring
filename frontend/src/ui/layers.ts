@@ -1,6 +1,28 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  CircleDollarSign,
+  Landmark,
+  ListOrdered,
+  Map as MapIcon,
+  Mountain,
+  ScanLine,
+  School,
+  Store,
+  TrainFront,
+  Users,
+} from "lucide-react";
 /** Map layers the user can switch on from the layer sheet. */
 export type LayerKey =
-  | "dong" | "population" | "elevation" | "landZones" | "landPrice" | "commercialRent" | "subway" | "schools" | "culture" | "rank";
+  | "dong"
+  | "population"
+  | "elevation"
+  | "landZones"
+  | "landPrice"
+  | "commercialRent"
+  | "subway"
+  | "schools"
+  | "culture"
+  | "rank";
 /** Layers that bring a tab into the info dock when on. */
 export type DockKey = Exclude<LayerKey, "rank">;
 export type LayerState = Record<LayerKey, boolean>;
@@ -18,7 +40,14 @@ export const DEFAULT_LAYERS: LayerState = {
   rank: true,
 };
 /** Layers that paint areas with colour. Only one is on at a time (layer sheet radio group). */
-export const FILL_KEYS: LayerKey[] = ["dong", "population", "elevation", "landZones", "landPrice", "commercialRent"];
+export const FILL_KEYS: LayerKey[] = [
+  "dong",
+  "population",
+  "elevation",
+  "landZones",
+  "landPrice",
+  "commercialRent",
+];
 /** Turns a layer on or off; turning a fill layer on turns the other fill layers off. */
 export function toggleLayerState(layers: LayerState, key: LayerKey): LayerState {
   const on = !layers[key];
@@ -29,7 +58,15 @@ export function toggleLayerState(layers: LayerState, key: LayerKey): LayerState 
 }
 /** Dock tab order: fill layers, then overlays (design system: InfoDock). */
 export const DOCK_KEYS: DockKey[] = [
-  "dong", "population", "elevation", "landZones", "landPrice", "commercialRent", "subway", "schools", "culture",
+  "dong",
+  "population",
+  "elevation",
+  "landZones",
+  "landPrice",
+  "commercialRent",
+  "subway",
+  "schools",
+  "culture",
 ];
 export const DOCK_LABEL: Record<DockKey, string> = {
   dong: "동별 증감",
@@ -41,4 +78,19 @@ export const DOCK_LABEL: Record<DockKey, string> = {
   subway: "지하철 노선",
   schools: "학교 위치",
   culture: "문화시설",
+};
+
+export const LAYER_LABEL: Record<LayerKey, string> = { ...DOCK_LABEL, rank: "순위 패널" };
+/** One icon per layer, shared by the layer sheet, the legend dock and map cards. */
+export const LAYER_ICON: Record<LayerKey, LucideIcon> = {
+  dong: MapIcon,
+  population: Users,
+  elevation: Mountain,
+  landZones: ScanLine,
+  landPrice: CircleDollarSign,
+  commercialRent: Store,
+  subway: TrainFront,
+  schools: School,
+  culture: Landmark,
+  rank: ListOrdered,
 };

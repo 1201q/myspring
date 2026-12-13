@@ -1,0 +1,118 @@
+/* Place card. See the design system's MapCard component. */
+.card {
+  position: absolute;
+  z-index: calc(var(--z-chrome) + 40);
+  width: var(--card-w);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.card.pinned {
+  width: 280px;
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  pointer-events: auto;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 15px;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.top > svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.75;
+}
+.top > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top :global(.dn-iconbtn) {
+  margin: -7px -7px -7px auto;
+}
+.title {
+  margin: -6px 0 0;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.title small {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+.hint {
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+.card hr {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--divider);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-subtle);
+}
+.top3 {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.top3 div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+}
+.top3 i {
+  grid-column: 1 / 3;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--open);
+}
+.top3 b {
+  font-weight: 650;
+}
+
+@media (max-width: 760px) {
+  /* No hover on touch: only pinned cards, in the slot above the playback bar. */
+  .card:not(.pinned) {
+    display: none;
+  }
+  .card.pinned {
+    left: var(--space-3) !important;
+    right: var(--space-3);
+    top: auto !important;
+    bottom: calc(var(--space-3) + 118px + var(--space-2)) !important;
+    width: auto;
+    max-height: calc(100dvh - 72px - 118px - 24px);
+  }
+}

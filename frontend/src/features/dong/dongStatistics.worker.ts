@@ -14,6 +14,15 @@ self.onmessage = (
         categories: number;
       }
     | { type: "query"; request: number; key: string; from: number; to: number; codes: number[] }
+    | {
+        type: "detail";
+        request: number;
+        key: string;
+        dong: number;
+        from: number;
+        to: number;
+        codes: number[];
+      }
   >,
 ) => {
   try {
@@ -33,6 +42,13 @@ self.onmessage = (
         { type: "ready", assignments },
         { transfer: assignments.map((a) => a.buffer) },
       );
+    } else if (query && data.type === "detail") {
+      self.postMessage({
+        type: "detail",
+        request: data.request,
+        key: data.key,
+        detail: query.detail(data.dong, data.from, data.to, data.codes),
+      });
     } else if (query) {
       self.postMessage({
         type: "result",
