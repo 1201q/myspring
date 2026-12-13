@@ -10,7 +10,8 @@ import type {
 } from "maplibre-gl";
 import { createPortal } from "react-dom";
 import cardStyles from "../../ui/MapCard.module.css";
-import { ExternalLink, Info, X } from "lucide-react";
+import { DataDetails } from "../../ui/StatParts";
+import { ExternalLink, X } from "lucide-react";
 import { fetchJson } from "../../lib/fetchJson";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
@@ -540,9 +541,7 @@ export default function SubwayRidership({
                   </div>
                 )}
                 {ranked.length ? null : (
-                  <p className={dockStyles["dock-hint"]}>
-                    선택한 달에는 승하차 자료가 없습니다.
-                  </p>
+                  <p className={dockStyles["dock-hint"]}>선택한 달에는 승하차 자료가 없습니다.</p>
                 )}
                 <div className={styles["switch-row"]}>
                   <span id="ridership-switch">지도에 승하차 원 표시</span>
@@ -555,42 +554,49 @@ export default function SubwayRidership({
                     onClick={() => setShowCircles((value) => !value)}
                   />
                 </div>
-                <div className={styles.source}>
-                  <Info aria-hidden="true" />
-                  {metropolitan ? (
-                    <span>
-                      역별 제공 기간과 출처는 역 상세에서 확인하세요.
-                      {range && <span className={`${styles.range} dn-num`}>자료 기간 {range}</span>}
-                    </span>
-                  ) : (
-                    <span>
-                      출처{" "}
-                      {visibleFeeds?.map((feed, index) => (
-                        <span key={feed.source}>
-                          {index > 0 && " · "}
-                          <a href={feed.source} target="_blank" rel="noreferrer">
-                            {feed.provider ?? "부산교통공사"}
-                          </a>{" "}
-                          {dotted(feed.months[0])} –{" "}
-                          {dotted(
-                            (feed.sourceOverride
-                              ? feed.months.findLast((key) => key < feed.sourceOverride!.from)
-                              : feed.months.at(-1)) ?? "",
-                          )}
-                          {feed.sourceOverride && (
-                            <>
-                              {" · "}
-                              <a href={feed.sourceOverride.source} target="_blank" rel="noreferrer">
-                                {feed.sourceOverride.provider}
-                              </a>{" "}
-                              {dotted(feed.sourceOverride.from)} –
-                            </>
-                          )}
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                </div>
+                <DataDetails>
+                  <div className={styles.source}>
+                    {metropolitan ? (
+                      <span>
+                        역별 제공 기간과 출처는 역 상세에서 확인하세요.
+                        {range && (
+                          <span className={`${styles.range} dn-num`}>자료 기간 {range}</span>
+                        )}
+                      </span>
+                    ) : (
+                      <span>
+                        출처{" "}
+                        {visibleFeeds?.map((feed, index) => (
+                          <span key={feed.source}>
+                            {index > 0 && " · "}
+                            <a href={feed.source} target="_blank" rel="noreferrer">
+                              {feed.provider ?? "부산교통공사"}
+                            </a>{" "}
+                            {dotted(feed.months[0])} –{" "}
+                            {dotted(
+                              (feed.sourceOverride
+                                ? feed.months.findLast((key) => key < feed.sourceOverride!.from)
+                                : feed.months.at(-1)) ?? "",
+                            )}
+                            {feed.sourceOverride && (
+                              <>
+                                {" · "}
+                                <a
+                                  href={feed.sourceOverride.source}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {feed.sourceOverride.provider}
+                                </a>{" "}
+                                {dotted(feed.sourceOverride.from)} –
+                              </>
+                            )}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </div>
+                </DataDetails>
               </>
             )}
           </section>,
@@ -615,7 +621,7 @@ export default function SubwayRidership({
               <span className={`${styles.eyebrow} dn-num`}>{monthLabel}</span>
               <button
                 type="button"
-                className={styles.close}
+                className={`dn-iconbtn ${cardStyles.close}`}
                 aria-label="역 상세 닫기"
                 onClick={() => {
                   setHovered("");

@@ -2,20 +2,22 @@ import popupStyles from "./MapPopup.module.css";
 import cardStyles from "../../ui/MapCard.module.css";
 import statusStyles from "./BusinessStatus.module.css";
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { ChevronRight, MapPin, X } from "lucide-react";
 import { fetchBusiness } from "../../data/business";
 import type { Business } from "../../data/business";
-import { formatCount, formatDate } from "../../lib/format";
+import { formatAddress, formatCount, formatDate } from "../../lib/format";
 
 const PAGE_SIZE = 10;
 export default function LocationRecords({
   preview,
+  hidden,
   ids,
   onSelect,
   onClose,
 }: {
   ids: number[];
   preview: boolean;
+  hidden: boolean;
   onSelect: (id: number) => void;
   onClose: () => void;
 }) {
@@ -42,24 +44,31 @@ export default function LocationRecords({
     <article
       className={`${popupStyles.detail} ${popupStyles["location-records"]} ${cardStyles.surface} dn-glass-strong`}
       inert={preview}
+      hidden={hidden}
       role={preview ? "tooltip" : undefined}
       aria-label="같은 위치의 기록"
     >
-      <div className={popupStyles["detail-top"]}>
-        <span className={popupStyles.eyebrow}>같은 위치의 기록 · 현재 조회 조건 기준</span>
-        <button className={popupStyles.close} aria-label="목록 닫기" onClick={onClose}>
+      <div className={cardStyles.top}>
+        <MapPin aria-hidden="true" />
+        <span className={`${popupStyles["location-label"]} dn-num`}>
+          같은 위치의 기록 {formatCount(ids.length)}건
+        </span>
+        <button
+          className={`dn-iconbtn ${cardStyles.close}`}
+          aria-label="목록 닫기"
+          onClick={onClose}
+        >
           <X aria-hidden="true" />
         </button>
       </div>
-      <h2 className="dn-num">{formatCount(ids.length)}건</h2>
-      <p>
-        {rows?.find((row) => row)?.roadAddress ||
-          rows?.find((row) => row)?.lotAddress ||
-          "같은 좌표의 기록"}
-      </p>
-      <p className={popupStyles["detail-note"]}>
-        층·호실이 다르거나 서로 다른 시기의 기록일 수 있습니다.
-      </p>
+      <h2 className={popupStyles["location-address"]}>
+        {formatAddress(
+          rows?.find((row) => row)?.roadAddress ||
+            rows?.find((row) => row)?.lotAddress ||
+            "같은 좌표의 기록",
+        )}
+      </h2>
+      <p className={popupStyles["detail-note"]}>층·호실이나 영업 시기가 다를 수 있습니다.</p>
       {!rows ? (
         <p className={popupStyles["detail-note"]} role="status">
           기록을 불러오는 중…
@@ -82,10 +91,11 @@ export default function LocationRecords({
                       <span className={popupStyles["result-name"]}>{business.name}</span>
                       <span className="dn-num">
                         {business.businessType || "업종 정보 없음"} ·{" "}
-                        {formatDate(business.permittedAt) ?? "인허가일 없음"} –{" "}
-                        {formatDate(business.closedAt) ?? ""}
+                        {formatDate(business.permittedAt) ?? "인허가일 없음"}
+                        {business.closedAt && ` – ${formatDate(business.closedAt)}`}
                       </span>
                     </span>
+                    <ChevronRight aria-hidden="true" />
                   </button>
                 ) : (
                   <p className={popupStyles["detail-note"]} role="alert">

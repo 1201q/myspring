@@ -14,12 +14,13 @@ type Props = {
   layer: string;
   title: string;
   sub?: string;
+  swatch?: string;
   /** Pointer position in map coordinates. */
   point: CardPoint;
   /** Pinned cards stay put, take clicks, and close with × / Escape / a press outside. */
   pinned?: boolean;
   onClose?: () => void;
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 /**
@@ -31,6 +32,7 @@ export default function MapCard({
   layer,
   title,
   sub,
+  swatch,
   point,
   pinned,
   onClose,
@@ -83,12 +85,20 @@ export default function MapCard({
         <Icon aria-hidden="true" />
         <span>{layer}</span>
         {onClose && (
-          <button type="button" className="dn-iconbtn" aria-label="카드 닫기" onClick={onClose}>
+          <button
+            type="button"
+            className={`dn-iconbtn ${styles.close}`}
+            aria-label="카드 닫기"
+            onClick={onClose}
+          >
             <X aria-hidden="true" />
           </button>
         )}
       </div>
       <h3 className={styles.title}>
+        {swatch && (
+          <i aria-hidden="true" className={styles.swatch} style={{ backgroundColor: swatch }} />
+        )}
         {title}
         {sub && <small>{sub}</small>}
       </h3>

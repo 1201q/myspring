@@ -9,7 +9,7 @@ import { fetchJson } from "../../lib/fetchJson";
 import { isFeatureCollection } from "../../lib/geo";
 import { areaFillAnchor } from "../../lib/theme";
 import Toast from "../../ui/Toast";
-import { Note, Source, StatHead, When } from "../../ui/StatParts";
+import { Note, DataDetails, Source, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import styles from "./LandZonesOverlay.module.css";
 
@@ -113,16 +113,11 @@ export default function LandZonesOverlay({ map, regionId, areaCode, dock, pointA
           icon={ScanLine}
           layer="용도지역 · 2026.11.11"
           title={zone.label}
+          swatch={zone.color}
           point={card.point}
           pinned={card.pinned}
           onClose={close}
-        >
-          <div
-            className={styles.sample}
-            style={{ backgroundColor: zone.color }}
-            aria-hidden="true"
-          />
-        </MapCard>
+        />
       )}
       {dock &&
         createPortal(
@@ -144,15 +139,15 @@ export default function LandZonesOverlay({ map, regionId, areaCode, dock, pointA
               {KINDS.map(({ key, color, label }) => (
                 <li key={key} data-active={zone?.key === key}>
                   <i style={{ backgroundColor: color }} aria-hidden="true" />
-                  {label}
+                  {key === "other" ? "도시지역(미분류)" : label}
                 </li>
               ))}
             </ul>
-            <Note>
-              도시계획 지정 경계를 지도 표시용으로 단순화했습니다. 시간 재생 중에도 지도 색은
-              고정됩니다.
-            </Note>
-            <Source label="국토교통부 · 토지이음" href={SOURCE_URL} />
+            <Note>재생 기간과 관계없이 같은 경계를 표시합니다.</Note>
+            <DataDetails>
+              <p>지도 표시를 위해 도시계획 지정 경계를 단순화했습니다.</p>
+              <Source label="국토교통부 · 토지이음" href={SOURCE_URL} />
+            </DataDetails>
           </div>,
           dock,
         )}

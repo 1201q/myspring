@@ -7,8 +7,10 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatCount, formatDelta } from "../../lib/format";
 import { isFeatureCollection, polygonsOf, ringBounds } from "../../lib/geo";
 import { areaFillAnchor, MAP_PALETTE, rgb, type Theme } from "../../lib/theme";
-import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
+import { ClassLegend, DataDetails, Note, Source, StatHead, When } from "../../ui/StatParts";
 import { Select, Strip, Trend } from "../../ui/parts";
+import { hasCultureFacilityAt } from "../culture/cultureLayers";
+import { hasRidershipAt } from "../subway/ridershipLayers";
 import { playbackQuarter, QUARTERS } from "./playbackQuarter";
 import MapCard from "../../ui/MapCard";
 import type { CardPoint } from "../../ui/MapCard";
@@ -54,6 +56,7 @@ type Markets = FeatureCollection<Polygon | MultiPolygon, Market> & {
   bbox: [number, number, number, number];
 };
 type Props = {
+  pointActive: boolean;
   playbackMonth: number | null;
   map: LibreMap | null;
   dock: HTMLDivElement | null;
@@ -69,6 +72,7 @@ export default function CommercialRentOverlay({
   theme,
   rankBody,
   playbackMonth,
+  pointActive,
 }: Props) {
   const [metric, setMetric] = useState<Metric>("rent");
   const [kind, setKind] = useState<Kind>("complex");
@@ -78,7 +82,10 @@ export default function CommercialRentOverlay({
     playbackMonth === null
       ? "재생 월을 확인하는 중…"
       : `상권 통계는 ${QUARTERS[0].label}부터 제공됩니다.`;
-  const [card, setCard] = useState<CardState | null>(null);
+  const [selection, setCard] = useState<CardState | null>(null);
+  const card = pointActive ? null : selection;
+  // A click on a business can also reach the market polygon underneath it.
+  if (pointActive && selection?.pinned) setCard(null);
   const [query, setQuery] = useState("");
   const selected = card?.pinned ? card.name : "";
   const [datasets, setDatasets] = useState<Partial<Record<string, Markets>>>({});
@@ -202,6 +209,11 @@ export default function CommercialRentOverlay({
       anchor,
     );
     const at = (event: MapLayerMouseEvent, pinned: boolean) => {
+      const { x, y } = event.point;
+      if (hasCultureFacilityAt(map, x, y) || hasRidershipAt(map, x, y)) {
+        leave();
+        return;
+      }
       const name: unknown = event.features?.[0]?.properties.name;
       if (typeof name === "string")
         setCard((current) =>
@@ -289,6 +301,10 @@ export default function CommercialRentOverlay({
     : ranked;
   const top = ranked[0]?.value ?? 1;
   const value = cardMarket ? (cardMarket[activeKey] ?? null) : null;
+  const unpublished = cardMarket
+    ? TYPES.filter(({ value: type }) => cardMarket[statKey(metric, type, quarter.id)] == null)
+    : [];
+  const hasComparison = TYPES.length - unpublished.length > (value === null ? 0 : 1);
   const prior =
     cardMarket && previous ? (cardMarket[statKey(metric, kind, previous.id)] ?? null) : null;
   const at =
@@ -359,7 +375,8 @@ export default function CommercialRentOverlay({
                 {noCollectiveVacancy && <Note>집합상가 공실률은 2022년 4분기부터 공표됩니다.</Note>}
                 <div className={parts.zoom}>
                   <span>
-                    전국 조사 상권 {markets.features.length}곳 · 가리키면 유형별 수치, 누르면 고정
+                    전국 조사 상권{" "}
+                    <b className="dn-num">{formatCount(markets.features.length)}곳</b>
                   </span>
                   <button
                     type="button"
@@ -376,18 +393,20 @@ export default function CommercialRentOverlay({
               </>
             )}
             {available && (
-              <Note>
-                {startYear === 2020
-                  ? "2020년 일반상가는 2020년 구획, 집합상가는 2019년 구획을 적용합니다."
-                  : `${boundaryYear}년 상권 구획을 적용합니다.`}
-                {boundaryChanged && " 조사 개편에 따라 전 분기 비교를 생략합니다."}
-              </Note>
-            )}
-            {available && table && (
-              <Source
-                label={`한국부동산원 R-ONE · ${activeType.label}`}
-                href={`${TABLE_ROOT}${table}.do`}
-              />
+              <DataDetails>
+                <Note>
+                  {startYear === 2020
+                    ? "2020년 일반상가는 2020년 구획, 집합상가는 2019년 구획을 적용합니다."
+                    : `${boundaryYear}년 상권 구획을 적용합니다.`}
+                  {boundaryChanged && " 조사 개편에 따라 전 분기 비교를 생략합니다."}
+                </Note>
+                {table && (
+                  <Source
+                    label={`한국부동산원 R-ONE · ${activeType.label}`}
+                    href={`${TABLE_ROOT}${table}.do`}
+                  />
+                )}
+              </DataDetails>
             )}
           </div>,
           dock,
@@ -500,37 +519,43 @@ export default function CommercialRentOverlay({
             </div>
           )}
           <hr />
-          <p className="dn-sechead">
-            유형별 {measure.label}
-            {previous && <small>전 분기 대비</small>}
-          </p>
-          <dl className="dn-kv dn-num" style={{ gridTemplateColumns: "1fr auto auto" }}>
-            {TYPES.map(({ value: type, label }) => {
-              const current = cardMarket[statKey(metric, type, quarter.id)] ?? null;
-              const before = previous
-                ? (cardMarket[statKey(metric, type, previous.id)] ?? null)
-                : null;
-              return (
-                <Fragment key={type}>
-                  <dt>{label}</dt>
-                  <dd>
-                    {current === null ? (
-                      <span className="na">미공표</span>
-                    ) : (
-                      displayStat(metric, current)
-                    )}
-                  </dd>
-                  <dd className="na">
-                    {previous
-                      ? current === null || before === null
-                        ? "—"
-                        : displayStat(metric, current - before, true)
-                      : ""}
-                  </dd>
-                </Fragment>
-              );
-            })}
-          </dl>
+          {hasComparison && (
+            <>
+              <p className="dn-sechead">
+                유형별 {measure.label}
+                {previous && <small>전 분기 대비</small>}
+              </p>
+              <dl className="dn-kv dn-num" style={{ gridTemplateColumns: "1fr auto auto" }}>
+                {TYPES.map(({ value: type, label }) => {
+                  const current = cardMarket[statKey(metric, type, quarter.id)] ?? null;
+                  if (current === null) return null;
+                  const before = previous
+                    ? (cardMarket[statKey(metric, type, previous.id)] ?? null)
+                    : null;
+                  return (
+                    <Fragment key={type}>
+                      <dt>{label}</dt>
+                      <dd>{displayStat(metric, current)}</dd>
+                      <dd className="na">
+                        {previous
+                          ? before === null
+                            ? "—"
+                            : displayStat(metric, current - before, true)
+                          : ""}
+                      </dd>
+                    </Fragment>
+                  );
+                })}
+              </dl>
+            </>
+          )}
+          {unpublished.length > 0 && (
+            <p className={cardStyles.note}>
+              {unpublished.length === TYPES.length
+                ? "모든 상가 유형이 미공표입니다."
+                : `미공표 · ${unpublished.map(({ label }) => label).join(", ")}`}
+            </p>
+          )}
         </MapCard>
       )}
     </>

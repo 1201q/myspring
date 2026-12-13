@@ -5,7 +5,7 @@ import { rgb } from "../../lib/theme";
 import type { MapPalette } from "../../lib/theme";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
-import { ClassLegend, Note, Source } from "../../ui/StatParts";
+import { ClassLegend, Note, DataDetails, Source } from "../../ui/StatParts";
 import { Select } from "../../ui/parts";
 
 type Props = {
@@ -110,13 +110,11 @@ export default function PopulationPanel({
             </p>
           )}
           <Note>
-            가리키면 인구와 연령 분포, 누르면 고정 · 표시 가능 {matched}/{total}개 읍·면·동 · 업종 필터와
-            무관
+            {total}개 읍·면·동 중 {matched}곳 표시 · 업종 필터와 무관
           </Note>
         </>
       )}
-      <details className={parts.details}>
-        <summary>자료 기준과 해석</summary>
+      <DataDetails>
         <p>
           거주자·거주불명자·재외국민을 포함하며 외국인은 제외합니다. 세대는 인구총조사의 가구와
           다릅니다.
@@ -131,8 +129,9 @@ export default function PopulationPanel({
           복원하지 않았습니다.
         </p>
         <p>주민등록 인구는 실제 방문객·유동인구나 업종의 수익성을 의미하지 않습니다.</p>
-      </details>
-      <Source label="행정안전부 주민등록 인구통계" href="https://jumin.mois.go.kr/" />
+
+        <Source label="행정안전부 주민등록 인구통계" href="https://jumin.mois.go.kr/" />
+      </DataDetails>
     </div>
   );
 }

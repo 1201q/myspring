@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
-import { Popup, type Map as LibreMap, type MapLayerMouseEvent } from "maplibre-gl";
+import { Landmark } from "lucide-react";
+import type { Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
-import { formatCount, formatDate } from "../../lib/format";
+import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
 import dockStyles from "../../ui/DockContent.module.css";
-import { Note, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
+import { DataDetails, MarkerRow, Note, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
 import { CULTURE_POINTS_ID } from "./cultureLayers";
-import styles from "./CultureOverlay.module.css";
+import MapCard, { type CardPoint } from "../../ui/MapCard";
+import cardStyles from "../../ui/MapCard.module.css";
+import parts from "../../ui/StatParts.module.css";
 
 type Facility = {
   name: string;
@@ -37,6 +40,9 @@ type Props = {
 };
 
 export default function CultureOverlay({ dock, map, theme, zoom, boundary, areaName }: Props) {
+  const [selection, setSelection] = useState<{ point: CardPoint; facilities: Facility[] } | null>(
+    null,
+  );
   const [data, setData] = useState<CultureData | null>(null);
   const [failed, setFailed] = useState(false);
   const visible = useMemo(() => {
@@ -44,7 +50,13 @@ export default function CultureOverlay({ dock, map, theme, zoom, boundary, areaN
     const locate = createPolygonLocator([boundary]);
     return {
       ...data,
-      features: data.features.filter(({ geometry: { coordinates: [lng, lat] } }) => locate(lng, lat) >= 0),
+      features: data.features.filter(
+        ({
+          geometry: {
+            coordinates: [lng, lat],
+          },
+        }) => locate(lng, lat) >= 0,
+      ),
     };
   }, [data, boundary]);
 
@@ -55,14 +67,20 @@ export default function CultureOverlay({ dock, map, theme, zoom, boundary, areaN
       signal: controller.signal,
       timeout: 30000,
       error: "문화시설 자료를 불러오지 못했습니다.",
-    }).then((snapshot) => {
-      if (snapshot.type !== "FeatureCollection" || !snapshot.features?.length || !snapshot.referenceDate) {
-        throw new Error("문화시설 자료 형식이 올바르지 않습니다.");
-      }
-      if (!controller.signal.aborted) setData(snapshot);
-    }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true);
-    });
+    })
+      .then((snapshot) => {
+        if (
+          snapshot.type !== "FeatureCollection" ||
+          !snapshot.features?.length ||
+          !snapshot.referenceDate
+        ) {
+          throw new Error("문화시설 자료 형식이 올바르지 않습니다.");
+        }
+        if (!controller.signal.aborted) setData(snapshot);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
     return () => controller.abort();
   }, [data, failed]);
 
@@ -93,36 +111,24 @@ export default function CultureOverlay({ dock, map, theme, zoom, boundary, areaN
       },
     });
 
-    const popup = new Popup({ className: styles.popup, offset: 9, maxWidth: "260px" });
-    const openFacility = ({ features, lngLat }: MapLayerMouseEvent) => {
-      if (!features?.length) return;
-      const content = document.createElement("div");
+    const close = () => setSelection(null);
+    const openFacility = ({ features, point }: MapLayerMouseEvent) => {
       const shown = new Set<string | number>();
-      for (const feature of features) {
+      const facilities: Facility[] = [];
+      for (const feature of features ?? []) {
         if (feature.id !== undefined) {
           if (shown.has(feature.id)) continue;
           shown.add(feature.id);
         }
-        const facility = feature.properties as Facility;
-        const title = document.createElement("strong");
-        title.textContent = facility.name;
-        const description = document.createElement("p");
-        description.textContent = [
-          facility.category,
-          facility.address,
-          facility.area != null ? `면적 ${formatCount(facility.area)}㎡` : null,
-          facility.visitors != null ? `연간 이용자 ${formatCount(facility.visitors)}명` : null,
-          facility.index != null
-            ? `영향지수 ${facility.index.toLocaleString("ko-KR", { maximumFractionDigits: 6 })}`
-            : null,
-        ].filter(Boolean).join("\n");
-        content.append(title, description);
+        facilities.push(feature.properties as Facility);
       }
-      popup.setLngLat(lngLat).setDOMContent(content).addTo(map);
+      if (facilities.length) setSelection({ point: { x: point.x, y: point.y }, facilities });
     };
     map.on("click", CULTURE_POINTS_ID, openFacility);
+    map.on("movestart", close);
     return () => {
-      popup.remove();
+      close();
+      map.off("movestart", close);
       map.off("click", CULTURE_POINTS_ID, openFacility);
       if (map.getLayer(CULTURE_POINTS_ID)) map.removeLayer(CULTURE_POINTS_ID);
       if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
@@ -130,31 +136,112 @@ export default function CultureOverlay({ dock, map, theme, zoom, boundary, areaN
     };
   }, [map, theme, visible]);
 
-  if (!dock) return null;
+  const first = selection?.facilities[0];
   const referenceDate = formatDate(data?.referenceDate ?? null);
-  return createPortal(
+  return (
     <>
-      <StatHead title="문화시설" when={referenceDate && <When label="기준" value={referenceDate} />} />
-      {!data && !failed && (
-        <p className={dockStyles["dock-hint"]} role="status">문화시설을 불러오는 중…</p>
+      {first && selection && (
+        <MapCard
+          icon={Landmark}
+          layer={`문화시설 · ${referenceDate}`}
+          title={first.name}
+          sub={first.category}
+          point={selection.point}
+          pinned
+          onClose={() => setSelection(null)}
+        >
+          {selection.facilities.map((facility, i) => (
+            <div key={i} className={parts.stack}>
+              {i > 0 && (
+                <>
+                  <hr />
+                  <h3 className={cardStyles.title}>
+                    {facility.name}
+                    <small>{facility.category}</small>
+                  </h3>
+                </>
+              )}
+              {facility.address && (
+                <p className={cardStyles.address}>{formatAddress(facility.address)}</p>
+              )}
+              {(facility.visitors != null || facility.area != null || facility.index != null) && (
+                <hr />
+              )}
+              {facility.visitors != null && (
+                <div className="dn-big">
+                  <b className="dn-num">{formatCount(facility.visitors)}명</b>
+                  <small>연간 이용자</small>
+                </div>
+              )}
+              {(facility.area != null || facility.index != null) && (
+                <dl className="dn-kv dn-num">
+                  {facility.area != null && (
+                    <>
+                      <dt>면적</dt>
+                      <dd>{formatCount(facility.area)}㎡</dd>
+                    </>
+                  )}
+                  {facility.index != null && (
+                    <>
+                      <dt>영향지수</dt>
+                      <dd title={String(facility.index)}>
+                        {facility.index.toLocaleString("ko-KR", { maximumSignificantDigits: 3 })}
+                      </dd>
+                    </>
+                  )}
+                </dl>
+              )}
+            </div>
+          ))}
+        </MapCard>
       )}
-      {failed && (
-        <div className={dockStyles["dock-error"]} role="alert">
-          로컬 문화시설 자료를 불러오지 못했습니다.
-          <button type="button" onClick={() => setFailed(false)}>다시 시도</button>
-        </div>
-      )}
-      {data && !visible && (
-        <p className={dockStyles["dock-hint"]} role="status">선택 지역 경계를 불러오는 중…</p>
-      )}
-      {visible && <Note>{areaName} 문화시설 {formatCount(visible.features.length)}곳</Note>}
-      {!!visible?.features.length && (zoom < POINT_ZOOM
-        ? <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM + 1 }) : undefined}>
-            확대하면 문화시설 위치가 보입니다.
-          </ZoomHint>
-        : <Note>보라색 사각형을 누르면 시설 정보를 볼 수 있습니다.</Note>)}
-      <Source label="한국문화정보원 문화역세권" href={SOURCE_URL} />
-    </>,
-    dock,
+      {dock &&
+        createPortal(
+          <div className={parts.stack}>
+            <StatHead
+              title="문화시설"
+              when={referenceDate && <When label="기준" value={referenceDate} />}
+            />
+            {!data && !failed && (
+              <p className={dockStyles["dock-hint"]} role="status">
+                문화시설을 불러오는 중…
+              </p>
+            )}
+            {failed && (
+              <div className={dockStyles["dock-error"]} role="alert">
+                로컬 문화시설 자료를 불러오지 못했습니다.
+                <button type="button" onClick={() => setFailed(false)}>
+                  다시 시도
+                </button>
+              </div>
+            )}
+            {data && !visible && (
+              <p className={dockStyles["dock-hint"]} role="status">
+                선택 지역 경계를 불러오는 중…
+              </p>
+            )}
+            {visible && (
+              <MarkerRow
+                color={`rgb(${MAP_PALETTE[theme].stat[4].join(" ")})`}
+                count={`${formatCount(visible.features.length)}곳`}
+              >
+                {areaName} 문화시설
+              </MarkerRow>
+            )}
+            {!!visible?.features.length &&
+              (zoom < POINT_ZOOM ? (
+                <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM + 1 }) : undefined}>
+                  확대하면 문화시설 위치가 보입니다.
+                </ZoomHint>
+              ) : (
+                <Note>지도에서 시설을 누르면 상세 정보가 열립니다.</Note>
+              ))}
+            <DataDetails>
+              <Source label="한국문화정보원 문화역세권" href={SOURCE_URL} />
+            </DataDetails>
+          </div>,
+          dock,
+        )}
+    </>
   );
 }

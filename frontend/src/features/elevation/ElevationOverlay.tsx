@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ExpressionSpecification, Map as LibreMap, MapEventType } from "maplibre-gl";
 import type { Theme } from "../../lib/theme";
-import { ClassLegend, Note, Source } from "../../ui/StatParts";
+import { ClassLegend, Note, DataDetails, Source, StatHead } from "../../ui/StatParts";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
 
@@ -93,6 +93,7 @@ export default function ElevationOverlay({ map, dock, theme }: Props) {
   if (!dock) return null;
   return createPortal(
     <div className={parts.stack}>
+      <StatHead title="표면고도" />
       {failed && (
         <p className={dockStyles["dock-error"]} role="alert">
           일부 고도 자료를 불러오지 못했어요. 레이어를 껐다가 다시 켜 주세요.
@@ -105,8 +106,11 @@ export default function ElevationOverlay({ map, dock, theme }: Props) {
         unit="m"
         empty="색상 없음"
       />
-      <Note>약 30m 격자의 표면고도입니다. 건물과 나무 높이가 포함될 수 있어요.</Note>
-      <Source label="Mapterhorn · Copernicus DEM GLO-30" href={ATTRIBUTION_URL} />
+      <Note>낮은 곳은 녹색, 높은 곳은 갈색입니다.</Note>
+      <DataDetails>
+        <p>약 30m 격자 기준이며 건물과 나무 높이가 포함될 수 있습니다.</p>
+        <Source label="Mapterhorn · Copernicus DEM GLO-30" href={ATTRIBUTION_URL} />
+      </DataDetails>
     </div>,
     dock,
   );

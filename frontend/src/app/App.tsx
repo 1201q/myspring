@@ -12,7 +12,7 @@ import "../styles/maplibre.css";
 import type { LocationGroup } from "../features/business/locationGroups";
 import LocationRecords from "../features/business/LocationRecords";
 import BusinessStatus from "../features/business/BusinessStatus";
-import { formatDate } from "../lib/format";
+import { formatAddress, formatDate } from "../lib/format";
 import { fetchBusiness, located } from "../data/business";
 import type { Business } from "../data/business";
 import type { MapPalette } from "../lib/theme";
@@ -108,6 +108,7 @@ export default function App() {
   }, []);
   const pinned = useRef(false);
   const selectionPopup = useRef<HTMLDivElement | null>(null);
+  const [listTop, setListTop] = useState<number | null>(null);
   const [isPinned, setIsPinned] = useState(false);
   const hoveredGroup = useRef<LocationGroup | null>(null);
   const [hoverPoint, setHoverPoint] = useState<{ x: number; y: number } | null>(null);
@@ -127,6 +128,7 @@ export default function App() {
     setIsPinned(false);
     hoveredGroup.current = null;
     setHoverPoint(null);
+    setListTop(null);
     detailRequest.current?.abort();
     setSelected(null);
     setLocationIds([]);
@@ -340,6 +342,7 @@ export default function App() {
   const pinLocation = useCallback(
     (ids: number[], position?: [number, number], point?: { x: number; y: number }) => {
       pinned.current = true;
+      setListTop(null);
       setIsPinned(true);
       hoveredGroup.current = null;
       setHoverPoint(point ?? null);
@@ -356,6 +359,9 @@ export default function App() {
   const mapWidth = mapInstance?.getContainer().clientWidth ?? 400;
   const popupWidth = Math.min(POPUP_WIDTH, Math.max(0, mapWidth - 16));
   const popupHeight = mapInstance?.getContainer().clientHeight ?? 600;
+  // Keep the header in place when an upward-opening list changes to a shorter detail.
+  const above = hoverPoint && hoverPoint.y > popupHeight / 2;
+  const detailTop = above && selected && locationIds.length > 1 ? listTop : null;
 
   return (
     <main className={styles.app} data-theme={theme} data-playback="true">
@@ -421,6 +427,7 @@ export default function App() {
         )}
         {layers.commercialRent && (
           <CommercialRentOverlay
+            pointActive={hoverPoint !== null}
             playbackMonth={playbackMonth}
             map={mapInstance}
             dock={dockOpen && activeDockTab === "commercialRent" ? dockBody : null}
@@ -496,31 +503,36 @@ export default function App() {
             hoverPoint
               ? {
                   left: popupLeft(hoverPoint.x, popupWidth, mapWidth),
-                  top:
-                    hoverPoint.y > popupHeight / 2
-                      ? Math.max(8, hoverPoint.y - 14)
-                      : hoverPoint.y + 14,
+                  top: detailTop ?? (above ? Math.max(8, hoverPoint.y - 14) : hoverPoint.y + 14),
                   width: popupWidth,
                   maxHeight: Math.max(
                     0,
                     Math.min(
                       420,
-                      hoverPoint.y > popupHeight / 2
-                        ? hoverPoint.y - 22
-                        : popupHeight - hoverPoint.y - 22,
+                      detailTop !== null
+                        ? popupHeight - detailTop - 8
+                        : above
+                          ? hoverPoint.y - 22
+                          : popupHeight - hoverPoint.y - 22,
                     ),
                   ),
-                  transform: hoverPoint.y > popupHeight / 2 ? "translateY(-100%)" : undefined,
+                  transform: above && detailTop === null ? "translateY(-100%)" : undefined,
                 }
               : undefined
           }
         >
-          {locationIds.length > 1 && !selected && (
+          {locationIds.length > 1 && (
             <LocationRecords
               key={locationIds.join(",")}
               ids={locationIds}
               preview={!isPinned}
-              onSelect={selectId}
+              hidden={!!selected}
+              onSelect={(id) => {
+                if (above && selectionPopup.current) {
+                  setListTop(Math.max(8, hoverPoint.y - 14 - selectionPopup.current.offsetHeight));
+                }
+                void selectId(id);
+              }}
               onClose={clearSelection}
             />
           )}
@@ -531,33 +543,37 @@ export default function App() {
               role={isPinned ? undefined : "tooltip"}
               aria-label="인허가 상세"
             >
-              {locationIds.length > 1 && (
+              <div className={popupStyles["detail-header"]}>
+                {locationIds.length > 1 && (
+                  <button
+                    className={popupStyles["location-back"]}
+                    onClick={() => {
+                      detailRequest.current?.abort();
+                      setSelected(null);
+                    }}
+                  >
+                    <ChevronLeft aria-hidden="true" />
+                    같은 위치의 기록 {locationIds.length}건
+                  </button>
+                )}
                 <button
-                  className={popupStyles["location-back"]}
-                  onClick={() => {
-                    detailRequest.current?.abort();
-                    setSelected(null);
-                  }}
-                >
-                  <ChevronLeft aria-hidden="true" />
-                  같은 위치의 기록 {locationIds.length}건
-                </button>
-              )}
-              <div className={popupStyles["detail-top"]}>
-                <BusinessStatus closedAt={selected.closedAt} />
-                <span className={popupStyles.eyebrow}>
-                  {selected.businessType || "업종 정보 없음"}
-                </span>
-                <button
-                  className={popupStyles.close}
+                  className={`dn-iconbtn ${cardStyles.close}`}
                   aria-label="상세 닫기"
                   onClick={clearSelection}
                 >
                   <X aria-hidden="true" />
                 </button>
+                <div className={popupStyles["detail-top"]}>
+                  <BusinessStatus closedAt={selected.closedAt} />
+                  <span className={popupStyles.eyebrow}>
+                    {selected.businessType || "업종 정보 없음"}
+                  </span>
+                </div>
               </div>
               <h2>{selected.name}</h2>
-              <p>{selected.roadAddress || selected.lotAddress || "주소 정보 없음"}</p>
+              <p className={cardStyles.address}>
+                {formatAddress(selected.roadAddress || selected.lotAddress || "주소 정보 없음")}
+              </p>
               <dl className="dn-num">
                 <div>
                   <dt>인허가일</dt>

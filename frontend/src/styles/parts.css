@@ -546,7 +546,7 @@
 .dn-hist .b {
   align-self: end;
   border-radius: 2px 2px 0 0;
-  background: var(--fill-pressed);
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 .dn-hist .s {
   border-radius: 2px;
@@ -646,7 +646,7 @@
   fill: var(--close);
 }
 .dn-mini .past {
-  opacity: 0.42;
+  opacity: 0.58;
 }
 .dn-mini .base {
   stroke: var(--divider);

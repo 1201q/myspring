@@ -76,23 +76,31 @@ export default function PopulationCard({
                   : formatPopulation(value, metric)}
               </b>
             </div>
-            {metric !== "change" && change !== null && (
-              <span className="dn-tag is-flat dn-num">전월 {signed(change)}</span>
+            {metric === "population" && change !== null && (
+              <span className="dn-tag is-flat dn-num">전월 {signed(change)}명</span>
             )}
           </div>
           <Strip colors={colors} at={at} />
           <hr />
           <dl className="dn-kv dn-num">
-            <dt>주민등록 인구</dt>
-            <dd>{formatCount(row.population)}명</dd>
-            <dt>세대 수</dt>
-            <dd>
-              {row.households === null ? (
-                <span className="na">자료 없음</span>
-              ) : (
-                `${formatCount(row.households)}세대`
-              )}
-            </dd>
+            {metric !== "population" && (
+              <>
+                <dt>주민등록 인구</dt>
+                <dd>{formatCount(row.population)}명</dd>
+              </>
+            )}
+            {metric !== "households" && (
+              <>
+                <dt>세대 수</dt>
+                <dd>
+                  {row.households === null ? (
+                    <span className="na">자료 없음</span>
+                  ) : (
+                    `${formatCount(row.households)}세대`
+                  )}
+                </dd>
+              </>
+            )}
             <dt>세대당 인구</dt>
             <dd>
               {row.households ? (
@@ -138,9 +146,7 @@ export default function PopulationCard({
             </p>
           )}
           {row.aggregated && (
-            <p className={cardStyles.note}>
-              현재 경계에 맞춰 여러 행정동의 자료를 합산했습니다.
-            </p>
+            <p className={cardStyles.note}>현재 경계에 맞춰 여러 행정동의 자료를 합산했습니다.</p>
           )}
         </>
       )}

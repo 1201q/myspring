@@ -1,5 +1,5 @@
 import dockStyles from "../../ui/DockContent.module.css";
-import { StatHead, When } from "../../ui/StatParts";
+import { DataDetails, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import { Select } from "../../ui/parts";
 import { useEffect, useRef, useState } from "react";
@@ -348,11 +348,13 @@ export default function SubwayOverlay({
           {ridershipView ? (
             <div ref={setRidershipDock} />
           ) : (
-            <p className={styles["subway-source"]}>
-              {selected ? "고른 노선만 표시 중 · " : ""}현재 노선 기준 · 과거 월에도 바뀌지 않음 ·
-              확대하면 역과 역명이 나옵니다 · OSM{" "}
-              {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
-            </p>
+            <DataDetails>
+              <p className={styles["subway-source"]}>
+                {selected ? "고른 노선만 표시 중 · " : ""}현재 노선 기준 · 과거 월에도 바뀌지 않음 ·
+                확대하면 역과 역명이 나옵니다 · OSM{" "}
+                {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
+              </p>
+            </DataDetails>
           )}
         </div>,
         dock,

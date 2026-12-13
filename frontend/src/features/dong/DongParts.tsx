@@ -5,7 +5,7 @@ import dockStyles from "../../ui/DockContent.module.css";
 import cardStyles from "../../ui/MapCard.module.css";
 import MapCard from "../../ui/MapCard";
 import type { CardPoint } from "../../ui/MapCard";
-import { StatHead, When } from "../../ui/StatParts";
+import { DataDetails, StatHead, When } from "../../ui/StatParts";
 import statParts from "../../ui/StatParts.module.css";
 import { HistLegend, MiniBars, SplitBar } from "../../ui/parts";
 import { RankFoot, RankHint, RankRows, RankScope } from "../../ui/RankList";
@@ -59,7 +59,7 @@ export function DongLegend({
             <>
               <b className="dn-num">{formatCount(total)}</b>개 동
             </>,
-            "칸 높이 = 동 수",
+            "막대 높이는 구간별 동 수",
           ]}
           foot={
             <>
@@ -85,8 +85,8 @@ export function DongLegend({
           </button>
         </div>
       )}
-      <details className={statParts.details}>
-        <summary>집계 기준</summary>
+      <DataDetails>
+        <p>개폐업 자료는 행정안전부 LOCALDATA 기준입니다.</p>
         <p>
           개업 − 폐업. 차이가 클수록 진하게 칠합니다. 동을 가리키면 12개월 흐름이 보이고, 누르면
           카드가 고정됩니다.
@@ -99,7 +99,7 @@ export function DongLegend({
             {formatCount(result.unassigned.close)}건
           </p>
         )}
-      </details>
+      </DataDetails>
     </div>
   );
 }

@@ -16,14 +16,28 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.detail-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.detail-header > :global(.dn-iconbtn) {
+  grid-area: 1 / 2;
+}
+.detail-header .location-back {
+  grid-area: 1 / 1;
+  justify-self: start;
+  margin-block: calc((var(--header-line) - var(--control-sm)) / 2);
+}
+.detail-header .location-back ~ .detail-top {
+  grid-area: 2 / 1 / auto / -1;
+}
 .detail-top {
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 20px;
-}
-.detail-top .close {
-  margin: -4px -6px -4px auto;
 }
 .detail h2 {
   margin: var(--space-1) 0;
@@ -43,7 +57,7 @@
   padding: var(--space-3) 0 0;
   border-top: 1px solid var(--divider);
   display: grid;
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: 1fr auto;
   row-gap: 6px;
   font-size: 12px;
   line-height: 16px;
@@ -56,6 +70,7 @@
   font-weight: 500;
 }
 .detail dd {
+  text-align: right;
   margin: 0;
   font-weight: 600;
 }
@@ -80,31 +95,9 @@
 .detail a:hover {
   text-decoration: underline;
 }
-.close {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--ink-muted);
-}
-.close svg {
-  width: 16px;
-  height: 16px;
-  stroke-width: 1.75;
-}
-.close:hover {
-  background: var(--fill-hover);
-  color: var(--ink);
-}
-
 /* Same-location list */
-.location-back,
 .location-pages button,
-.location-records > button:not(.close) {
+.location-records > button {
   height: var(--control-sm);
   padding: 0 var(--space-3);
   border: 0;
@@ -117,9 +110,15 @@
 .location-back {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  margin: 0 0 var(--space-2);
-  padding-left: 6px;
+  gap: var(--space-1);
+  min-height: var(--control-sm);
+  margin-left: calc(-1 * var(--space-1));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
 .location-back svg {
   width: 16px;
@@ -127,6 +126,9 @@
   stroke-width: 1.75;
 }
 .location-back:hover,
+.location-back:focus-visible {
+  color: var(--ink);
+}
 .location-pages button:hover:not(:disabled) {
   background: var(--fill-pressed);
 }
@@ -154,27 +156,61 @@
 .location-records > :not(.location-record-list) {
   flex: none;
 }
+.location-records[hidden] {
+  display: none;
+}
+.location-label {
+  font-size: 12px;
+}
+.location-records .location-address {
+  margin: var(--space-2) 0 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 700;
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+.location-records .location-address + .detail-note {
+  margin-top: var(--space-1);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--divider);
+}
 .location-record-list {
   list-style: none;
-  margin-block: calc(var(--space-3) - var(--scroll-edge)) calc(-1 * var(--scroll-edge));
+  margin-block: calc(var(--space-2) - var(--scroll-edge))
+    calc(-1 * (var(--space-2) + var(--scroll-edge)));
+  padding-inline: var(--space-2) max(0px, calc(var(--space-2) - var(--scrollbar-w)));
   display: grid;
-  gap: 1px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
 }
 .result {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 6px 10px;
+  padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   text-align: left;
 }
-.result:hover {
+.result:hover,
+.result:focus-visible {
   background: var(--fill-hover);
+}
+.result > svg {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-left: auto;
+  color: var(--ink-subtle);
+  stroke-width: 1.75;
+}
+.result:is(:hover, :focus-visible) > svg {
+  color: var(--ink);
 }
 .result-body {
   display: grid;
@@ -183,7 +219,7 @@
 }
 .result-name {
   font-size: 13px;
-  line-height: 19px;
+  line-height: 18px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;

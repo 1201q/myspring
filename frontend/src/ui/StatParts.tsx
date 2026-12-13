@@ -2,7 +2,7 @@
 // Order inside a tab: head (name + reference time) → unit/metric controls → legend → selection →
 // caveats → source.
 import type { ReactNode } from "react";
-import { CalendarDays, Info, Link2 } from "lucide-react";
+import { CalendarDays, ChevronDown, Info, Link2 } from "lucide-react";
 import styles from "./StatParts.module.css";
 
 /** Tab head: what is painted, and when the data is from. */
@@ -99,7 +99,7 @@ export function ClassLegend({
     <div
       className={styles.classes}
       role="img"
-      aria-label={`${label} 범례: ${breaks.join(", ")} ${unit}`}
+      aria-label={`${label} 범례: ${breaks.filter(Boolean).join(", ")} ${unit}`}
     >
       <div className={styles.swatches}>
         {colors.map((color, index) => (
@@ -143,11 +143,43 @@ export function ZoomHint({ children, onZoom }: { children: ReactNode; onZoom?: (
   );
 }
 
+export function DataDetails({ children }: { children: ReactNode }) {
+  return (
+    <details className={styles.details}>
+      <summary>
+        <Info aria-hidden="true" />
+        자료 기준 및 출처
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
+export function MarkerRow({
+  color,
+  diamond,
+  children,
+  count,
+}: {
+  color: string;
+  diamond?: boolean;
+  children: ReactNode;
+  count: ReactNode;
+}) {
+  return (
+    <div className={styles.markerRow}>
+      <i aria-hidden="true" data-diamond={diamond} style={{ backgroundColor: color }} />
+      {children}
+      <b className="dn-num">{count}</b>
+    </div>
+  );
+}
+
 /** Source line at the bottom of a tab. */
 export function Source({ label, href }: { label: string; href: string }) {
   return (
     <p className={styles.source}>
-      <Info aria-hidden="true" />
       <span>
         출처{" "}
         <a href={href} target="_blank" rel="noreferrer">

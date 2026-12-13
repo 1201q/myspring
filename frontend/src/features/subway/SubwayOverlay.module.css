@@ -259,13 +259,7 @@
   margin-top: var(--space-1);
   white-space: nowrap;
 }
-.source svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  margin-top: 1.5px;
-  stroke-width: 1.75;
-}
+
 .source a {
   color: var(--ink-muted);
   font-weight: 600;
@@ -307,27 +301,6 @@
   line-height: 15px;
   font-weight: 600;
   color: var(--ink-muted);
-}
-.close {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: -4px -6px -4px auto;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--ink-muted);
-}
-.close:hover {
-  background: var(--fill-hover);
-  color: var(--ink);
-}
-.close svg {
-  width: 16px;
-  height: 16px;
-  stroke-width: 1.75;
 }
 .station h3 {
   margin: var(--space-1) 0;

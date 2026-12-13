@@ -6,11 +6,11 @@ import { fetchJson } from "../../lib/fetchJson";
 import { isFeatureCollection } from "../../lib/geo";
 import { areaFillAnchor, MAP_PALETTE, rgb, statClasses, type Theme } from "../../lib/theme";
 import { CircleDollarSign } from "lucide-react";
-import { formatCount } from "../../lib/format";
+
 import { useFillCard } from "../useFillCard";
 import MapCard from "../../ui/MapCard";
 import { Strip } from "../../ui/parts";
-import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
+import { ClassLegend, Note, DataDetails, Source, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import Toast from "../../ui/Toast";
 
@@ -21,7 +21,7 @@ const BASE = `${import.meta.env.BASE_URL}data/land-price/202601`;
 const DETAIL_ZOOM = 12;
 const CACHE_LIMIT = 64;
 const BANDS = [0, 1, 5, 20, 70, 200, 400, 800];
-const BREAKS = [...BANDS.map(String), "800+"];
+const BREAKS = [...BANDS.slice(0, -1).map(String), `${BANDS.at(-1)}+`, ""];
 function priceScale(theme: Theme) {
   const colors = statClasses(BANDS.length, MAP_PALETTE[theme]).map(rgb);
   const fill: ExpressionSpecification = [
@@ -228,13 +228,15 @@ export default function LandPriceOverlay({
         <MapCard
           icon={CircleDollarSign}
           layer={`개별공시지가 · ${scope?.reference}`}
-          title={`${resolution} 격자 · ㎡당 중앙값`}
+          title={`${resolution} 격자 · 공시지가 중앙값`}
           point={card.point}
           pinned={card.pinned}
           onClose={close}
         >
           <div className="dn-big">
-            <b className="dn-num">{formatCount(price)}원</b>
+            <b className="dn-num">
+              {(price / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 4 })}만원/㎡
+            </b>
           </div>
           <Strip colors={colors} at={((band + 0.5) / colors.length) * 100} />
         </MapCard>
@@ -268,10 +270,7 @@ export default function LandPriceOverlay({
                   unit="만원/㎡"
                   activeIndex={band}
                 />
-                <Note>
-                  {resolution} 격자별 ㎡당 공시지가 중앙값입니다. 시간 재생 중에도 지도 색은
-                  고정됩니다.
-                </Note>
+                <Note>{resolution} 격자별 중앙값 · 재생 기간과 무관</Note>
                 {loaded?.key === key && grid.features.length === 0 && (
                   <Note>현재 지도 범위에 표시할 격자가 없습니다.</Note>
                 )}
@@ -282,7 +281,9 @@ export default function LandPriceOverlay({
                 )}
               </>
             )}
-            <Source label="국토교통부 · 토지특성정보" href={SOURCE_URL} />
+            <DataDetails>
+              <Source label="국토교통부 · 토지특성정보" href={SOURCE_URL} />
+            </DataDetails>
           </div>,
           dock,
         )}

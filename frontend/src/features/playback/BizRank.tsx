@@ -73,8 +73,8 @@ export default function BizRank({
         </span>
         <span style={{ marginLeft: "auto" }}>행을 누르면 업종 필터</span>
         <span style={{ flexBasis: "100%" }}>
-          {cumulative ? "해당 월까지 누적한" : "선택 기간의"} 신고 건수 · 지금 영업 중인 사업장 수와
-          다를 수 있습니다.{note && ` ${note}`}
+          {cumulative ? "누적" : "선택 기간"} 신고 건수 · 영업 중인 업소 수와 다를 수 있습니다.
+          {note && ` ${note}`}
         </span>
       </RankFoot>
     </>

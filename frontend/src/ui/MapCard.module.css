@@ -1,5 +1,6 @@
 /* Place card. See the design system's MapCard component. */
 .surface {
+  --header-line: 15px;
   width: var(--card-w);
   padding: var(--space-4);
   font-size: 12px;
@@ -22,9 +23,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 15px;
+  min-height: var(--header-line);
   font-size: 11px;
-  line-height: 15px;
+  line-height: var(--header-line);
   font-weight: 600;
   color: var(--ink-muted);
 }
@@ -40,24 +41,41 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.top :global(.dn-iconbtn) {
-  margin: -7px -7px -7px auto;
+/* Anchor to the first line, independent of badge or heading height. */
+.surface .close {
+  align-self: start;
+  margin-block: calc((var(--header-line) - var(--control-sm)) / 2);
+  margin-inline: auto calc(var(--control-sm) / -4);
 }
 .title {
-  margin: -6px 0 0;
+  margin: 0;
+  text-wrap: pretty;
+  word-break: keep-all;
 }
 .title,
 .surface > :is(h2, h3) {
-  font-size: 14px;
-  line-height: 19px;
-  font-weight: 650;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 .title small {
+  display: inline-block;
   margin-left: 6px;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 16px;
   font-weight: 500;
   color: var(--ink-muted);
+}
+.address {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  color: var(--ink-muted);
+  line-height: 17px;
+}
+.card .address {
+  margin: calc(-1 * var(--space-1)) 0 0;
 }
 .card hr {
   width: 100%;
@@ -93,4 +111,12 @@
     width: auto;
     max-height: calc(100dvh - 72px - 118px - 24px);
   }
+}
+.swatch {
+  display: inline-block;
+  width: var(--space-3);
+  height: var(--space-3);
+  margin-right: var(--space-2);
+  border-radius: calc(var(--space-1) / 2);
+  vertical-align: middle;
 }

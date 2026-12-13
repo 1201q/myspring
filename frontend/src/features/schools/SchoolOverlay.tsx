@@ -7,8 +7,8 @@ import { formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
 import dockStyles from "../../ui/DockContent.module.css";
-import { Note, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
-import styles from "./SchoolOverlay.module.css";
+import { DataDetails, MarkerRow, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
+import parts from "../../ui/StatParts.module.css";
 import { useUniversityLocations } from "./useUniversityLocations";
 
 type SchoolData = FeatureCollection<Point, { name: string; level: string }> & {
@@ -203,12 +203,9 @@ export default function SchoolOverlay({
   if (!enabled || !dock) return null;
   const referenceDate = formatDate(data?.referenceDate ?? null);
   return createPortal(
-    <>
-      <div className={styles.legend}>
-        <Note>파란 마름모는 초·중·고, 금색 마름모는 대학·전문대학입니다.</Note>
-      </div>
+    <div className={parts.stack}>
       <StatHead
-        title="초·중·고 위치"
+        title="초·중·고"
         when={referenceDate && <When label="기준" value={referenceDate} />}
       />
       {!data && !failed && (
@@ -230,28 +227,17 @@ export default function SchoolOverlay({
         </p>
       )}
       {visibleSchools && (
-        <div className={styles.details}>
-          {zoom < NAME_ZOOM && (
-            <div className={styles.zoomHint}>
-              <ZoomHint onZoom={map ? () => map.easeTo({ zoom: NAME_ZOOM }) : undefined}>
-                {zoom < POINT_ZOOM
-                  ? "확대하면 학교 위치가 보입니다."
-                  : "확대하면 학교 이름이 보입니다."}
-              </ZoomHint>
-            </div>
-          )}
-          <div className={styles.schoolCount}>
-            <Note>
-              기준일에 운영 중인 {areaName} 학교 {formatCount(visibleSchools.features.length)}
-              곳입니다.
-            </Note>
-          </div>
-        </div>
+        <MarkerRow
+          diamond
+          color={MAP_PALETTE[theme].accentHex}
+          count={`${formatCount(visibleSchools.features.length)}곳`}
+        >
+          {areaName} 초·중·고
+        </MarkerRow>
       )}
-      <Source label="한국교육시설안전원 전국초중등학교위치표준데이터" href={SOURCE_URL} />
-      <div className={styles.universities}>
+      <div className={parts.stack}>
         <StatHead
-          title="대학·전문대학 위치"
+          title="대학·전문대학"
           when={
             universities.referenceDate && (
               <When label="좌표 기준" value={universities.referenceDate} />
@@ -272,17 +258,30 @@ export default function SchoolOverlay({
               : "대학교 위치를 불러오는 중…"}
           </p>
         ) : (
-          <Note>
-            {areaName} 대학·전문대학 {formatCount(universities.count)}건이 수록돼 있습니다.
-          </Note>
+          <MarkerRow
+            diamond
+            color={MAP_PALETTE[theme].universityHex}
+            count={`${formatCount(universities.count)}곳`}
+          >
+            {areaName} 대학·전문대학
+          </MarkerRow>
         )}
+      </div>
+      {visibleSchools && zoom < NAME_ZOOM && (
+        <ZoomHint onZoom={map ? () => map.easeTo({ zoom: NAME_ZOOM }) : undefined}>
+          {zoom < POINT_ZOOM ? "확대하면 학교 위치가 보입니다." : "확대하면 학교 이름이 보입니다."}
+        </ZoomHint>
+      )}
+      <DataDetails>
+        <p>초·중·고는 기준일에 운영 중인 학교만 집계합니다.</p>
+        <Source label="한국교육시설안전원 전국초중등학교위치표준데이터" href={SOURCE_URL} />
         <Source label="교육부 대학교 주소기반 좌표정보" href={UNIVERSITY_SOURCE_URL} />
         <Source
           label="2026년 10월 대학정보공시의 폐교·통합 반영"
           href={UNIVERSITY_DISCLOSURE_URL}
         />
-      </div>
-    </>,
+      </DataDetails>
+    </div>,
     dock,
   );
 }

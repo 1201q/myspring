@@ -1,18 +1,8 @@
 import type { MapPalette } from "../../lib/theme";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
-import {
-  ClassLegend,
-  Note,
-  Segmented,
-  Source,
-  ZoomHint,
-} from "../../ui/StatParts";
-import {
-  sgisColors,
-  SGIS_GRID_SCALES,
-  useSgisGrid,
-} from "./sgisGrid";
+import { ClassLegend, DataDetails, Note, Segmented, Source, ZoomHint } from "../../ui/StatParts";
+import { sgisColors, SGIS_GRID_SCALES, useSgisGrid } from "./sgisGrid";
 import type { SgisGridScale } from "./sgisGrid";
 import { formatCount } from "../../lib/format";
 
@@ -47,8 +37,8 @@ export default function SgisGridPanel({
   currentZoom,
 }: Props) {
   const { bins } = SGIS_GRID_SCALES[meters];
-  const colors = sgisColors(bins, palette).map(([r, g, b, a = 255]) =>
-    `rgba(${r}, ${g}, ${b}, ${a / 255})`,
+  const colors = sgisColors(bins, palette).map(
+    ([r, g, b, a = 255]) => `rgba(${r}, ${g}, ${b}, ${a / 255})`,
   );
   const unit = "명/칸";
   const breaks = [...bins.map((value) => short(value)), `${short(bins.at(-1) ?? 0)}+`];
@@ -56,10 +46,12 @@ export default function SgisGridPanel({
     <div className={parts.stack}>
       <Segmented<string>
         label="격자 크기"
-        options={Object.entries(SGIS_GRID_SCALES).filter(([value]) => value !== "100" || hasDistrict).map(([value, scale]) => ({
-          value,
-          label: scale.label,
-        }))}
+        options={Object.entries(SGIS_GRID_SCALES)
+          .filter(([value]) => value !== "100" || hasDistrict)
+          .map(([value, scale]) => ({
+            value,
+            label: scale.label,
+          }))}
         value={String(meters)}
         onChange={(value) => selectMeters(Number(value) as SgisGridScale)}
       />
@@ -107,7 +99,9 @@ export default function SgisGridPanel({
           ? `${playbackYear}년 재생 중 · 최신 SGIS 자료(${year}년)를 표시합니다.`
           : "하단 재생 컨트롤러의 연도에 맞춰 SGIS 연간 거주인구를 표시합니다."}
       </Note>
-      <Source label="국가데이터처 SGIS" href="https://sgis.mods.go.kr/view/pss/openDataIntrcn" />
+      <DataDetails>
+        <Source label="국가데이터처 SGIS" href="https://sgis.mods.go.kr/view/pss/openDataIntrcn" />
+      </DataDetails>
     </div>
   );
 }
