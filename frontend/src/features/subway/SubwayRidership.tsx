@@ -9,6 +9,7 @@ import type {
   MapLayerMouseEvent,
 } from "maplibre-gl";
 import { createPortal } from "react-dom";
+import cardStyles from "../../ui/MapCard.module.css";
 import { ExternalLink, Info, X } from "lucide-react";
 import { fetchJson } from "../../lib/fetchJson";
 import { MAP_PALETTE } from "../../lib/theme";
@@ -373,9 +374,9 @@ export default function SubwayRidership({
   const legend = (
     <div className={styles.sizes}>
       <svg
-        viewBox={`0 0 ${2 * R + 46} ${2 * R + 4}`}
+        viewBox={`0 -6 ${2 * R + 46} ${2 * R + 10}`}
         width={2 * R + 46}
-        height={2 * R + 4}
+        height={2 * R + 10}
         style={{ color: legendColor }}
         aria-hidden="true"
       >
@@ -404,7 +405,7 @@ export default function SubwayRidership({
         })}
       </svg>
       <div className={styles["sizes-note"]}>
-        <span>원 면적 = 하루 평균 하차</span>
+        <span>원 면적 = 하루 평균 하차 인원</span>
         {routeLine && (
           <span className={styles["line-chip"]}>
             <i style={{ backgroundColor: routeLine.color }} />
@@ -540,7 +541,7 @@ export default function SubwayRidership({
                 )}
                 {ranked.length ? null : (
                   <p className={dockStyles["dock-hint"]}>
-                    이 달은 승하차 자료가 없습니다{range && ` · ${range}`}
+                    선택한 달에는 승하차 자료가 없습니다.
                   </p>
                 )}
                 <div className={styles["switch-row"]}>
@@ -558,7 +559,8 @@ export default function SubwayRidership({
                   <Info aria-hidden="true" />
                   {metropolitan ? (
                     <span>
-                      역마다 제공 기간과 출처가 달라 역 상세에 적습니다{range && ` · ${range}`}
+                      역별 제공 기간과 출처는 역 상세에서 확인하세요.
+                      {range && <span className={`${styles.range} dn-num`}>자료 기간 {range}</span>}
                     </span>
                   ) : (
                     <span>
@@ -597,7 +599,9 @@ export default function SubwayRidership({
       {station &&
         createPortal(
           <article
-            className={`${styles.station} dn-glass-strong`}
+            className={`${styles.station} ${cardStyles.surface} dn-glass-strong`}
+            inert={isPreview}
+            role={isPreview ? "tooltip" : undefined}
             aria-label={`${station.label} 승하차`}
             style={popupColor ? ({ "--line": popupColor } as CSSProperties) : undefined}
           >
@@ -609,19 +613,17 @@ export default function SubwayRidership({
                 </span>
               )}
               <span className={`${styles.eyebrow} dn-num`}>{monthLabel}</span>
-              {!isPreview && (
-                <button
-                  type="button"
-                  className={styles.close}
-                  aria-label="역 상세 닫기"
-                  onClick={() => {
-                    setHovered("");
-                    setPicked("");
-                  }}
-                >
-                  <X aria-hidden="true" />
-                </button>
-              )}
+              <button
+                type="button"
+                className={styles.close}
+                aria-label="역 상세 닫기"
+                onClick={() => {
+                  setHovered("");
+                  setPicked("");
+                }}
+              >
+                <X aria-hidden="true" />
+              </button>
             </div>
             <h3>{station.label}</h3>
             {totals ? (
@@ -670,7 +672,7 @@ export default function SubwayRidership({
                 </div>
               </>
             )}
-            {!isPreview && stationSource && (
+            {stationSource && (
               <a href={stationSource.source} target="_blank" rel="noreferrer">
                 원천 데이터 보기
                 <ExternalLink aria-hidden="true" />

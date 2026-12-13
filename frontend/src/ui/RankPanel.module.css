@@ -100,11 +100,6 @@
 }
 .body > .list {
   flex: 0 1 auto;
-  min-height: 0;
-  margin-block: 0;
-}
-.list {
-  overflow-y: auto;
 }
 .foot {
   display: flex;
@@ -186,13 +181,14 @@
   min-height: var(--control-lg);
 }
 .sheet .list {
-  overflow: visible;
+  /* The bottom sheet already owns the scroll area on phones. */
+  display: contents;
 }
 
 @media (max-width: 900px) and (min-width: 761px) {
   .rank {
     /* The playback bar wraps to two rows (about 118px) below 900px. */
-    max-height: min(36vh, calc(100dvh - 72px - 150px - var(--space-4)));
+    max-height: calc(100dvh - 72px - 150px - var(--space-4));
   }
 }
 @media (max-width: 760px) {

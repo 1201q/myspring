@@ -110,7 +110,7 @@ export default function PopulationPanel({
             </p>
           )}
           <Note>
-            가리키면 수치, 누르면 연령까지 · 표시 가능 {matched}/{total}개 읍·면·동 · 업종 필터와
+            가리키면 인구와 연령 분포, 누르면 고정 · 표시 가능 {matched}/{total}개 읍·면·동 · 업종 필터와
             무관
           </Note>
         </>

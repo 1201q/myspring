@@ -81,70 +81,66 @@ export default function PopulationCard({
             )}
           </div>
           <Strip colors={colors} at={at} />
-          {pinned && (
-            <>
-              <hr />
-              <dl className="dn-kv dn-num">
-                <dt>주민등록 인구</dt>
-                <dd>{formatCount(row.population)}명</dd>
-                <dt>세대 수</dt>
-                <dd>
-                  {row.households === null ? (
-                    <span className="na">자료 없음</span>
-                  ) : (
-                    `${formatCount(row.households)}세대`
-                  )}
-                </dd>
-                <dt>세대당 인구</dt>
-                <dd>
-                  {row.households ? (
-                    `${(row.population / row.households).toFixed(2)}명`
-                  ) : (
-                    <span className="na">자료 없음</span>
-                  )}
-                </dd>
-              </dl>
-              {ages ? (
-                <div>
-                  <p className="dn-sechead" style={{ marginBottom: 6 }}>
-                    연령 분포
-                    <small className="dn-num">
-                      가장 많은 {peak === 10 ? "100세+" : `${peak * 10}대`}{" "}
-                      {row.population ? Math.round((ages[peak] / row.population) * 100) : 0}%
-                    </small>
-                  </p>
-                  <div
-                    className="dn-agebars"
-                    role="img"
-                    aria-label={`10세 단위 연령 분포, 가장 많은 연령대 ${peak * 10}대`}
-                  >
-                    {ages.map((count, i) => (
-                      <i
-                        key={i}
-                        className={i === peak ? "is-peak" : undefined}
-                        style={{
-                          height: `${Math.max(2, (count / Math.max(1, ages[peak])) * 100)}%`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <div className="dn-mini-at dn-num">
-                    <span>0세</span>
-                    <span>50</span>
-                    <span>100+</span>
-                  </div>
-                </div>
+          <hr />
+          <dl className="dn-kv dn-num">
+            <dt>주민등록 인구</dt>
+            <dd>{formatCount(row.population)}명</dd>
+            <dt>세대 수</dt>
+            <dd>
+              {row.households === null ? (
+                <span className="na">자료 없음</span>
               ) : (
-                <p className={cardStyles.note}>
-                  {row.ageConflict ? "연령별 인구 자료 불일치" : "연령별 인구 자료 없음"}
-                </p>
+                `${formatCount(row.households)}세대`
               )}
-              {row.aggregated && (
-                <p className={cardStyles.note}>
-                  현재 경계에 맞춰 여러 행정동의 자료를 합산했습니다.
-                </p>
+            </dd>
+            <dt>세대당 인구</dt>
+            <dd>
+              {row.households ? (
+                `${(row.population / row.households).toFixed(2)}명`
+              ) : (
+                <span className="na">자료 없음</span>
               )}
-            </>
+            </dd>
+          </dl>
+          {ages ? (
+            <div>
+              <p className="dn-sechead" style={{ marginBottom: 6 }}>
+                연령 분포
+                <small className="dn-num">
+                  가장 많은 {peak === 10 ? "100세+" : `${peak * 10}대`}{" "}
+                  {row.population ? Math.round((ages[peak] / row.population) * 100) : 0}%
+                </small>
+              </p>
+              <div
+                className="dn-agebars"
+                role="img"
+                aria-label={`10세 단위 연령 분포, 가장 많은 연령대 ${peak * 10}대`}
+              >
+                {ages.map((count, i) => (
+                  <i
+                    key={i}
+                    className={i === peak ? "is-peak" : undefined}
+                    style={{
+                      height: `${Math.max(2, (count / Math.max(1, ages[peak])) * 100)}%`,
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="dn-mini-at dn-num">
+                <span>0세</span>
+                <span>50</span>
+                <span>100+</span>
+              </div>
+            </div>
+          ) : (
+            <p className={cardStyles.note}>
+              {row.ageConflict ? "연령별 인구 자료 불일치" : "연령별 인구 자료 없음"}
+            </p>
+          )}
+          {row.aggregated && (
+            <p className={cardStyles.note}>
+              현재 경계에 맞춰 여러 행정동의 자료를 합산했습니다.
+            </p>
           )}
         </>
       )}

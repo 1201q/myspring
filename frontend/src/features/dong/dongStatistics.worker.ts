@@ -19,7 +19,6 @@ self.onmessage = (
         request: number;
         key: string;
         dong: number;
-        from: number;
         to: number;
         codes: number[];
       }
@@ -47,9 +46,9 @@ self.onmessage = (
         type: "detail",
         request: data.request,
         key: data.key,
-        detail: query.detail(data.dong, data.from, data.to, data.codes),
+        detail: query.detail(data.dong, data.to, data.codes),
       });
-    } else if (query) {
+    } else if (query && data.type === "query") {
       self.postMessage({
         type: "result",
         request: data.request,

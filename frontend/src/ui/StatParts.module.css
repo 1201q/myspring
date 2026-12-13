@@ -99,6 +99,10 @@
 .swatches i {
   border-radius: 3px;
 }
+.swatches i[data-active="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
 .breaks {
   position: relative;
   height: 14px;
@@ -271,4 +275,13 @@
 /* A segmented choice takes its own line; stepper and select share the next. */
 .ctl > :global(.dn-seg) {
   flex: 1 1 100%;
+}
+.marketControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.marketControls > :global(.dn-select) {
+  height: 100%;
 }

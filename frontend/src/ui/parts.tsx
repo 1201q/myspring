@@ -322,8 +322,8 @@ export function SplitBar({ open, close }: { open: number; close: number }) {
         <span className="c">폐업 {close.toLocaleString("ko-KR")}</span>
       </div>
       <div className="dn-split" aria-hidden="true">
-        <i className="o" style={{ flex: open || 0.0001 }} />
-        <i className="c" style={{ flex: close || 0.0001 }} />
+        {open > 0 && <i className="o" style={{ flex: open }} />}
+        {close > 0 && <i className="c" style={{ flex: close }} />}
       </div>
     </div>
   );

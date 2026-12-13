@@ -69,9 +69,11 @@ export function RankStats({ opens, closes }: { opens: number; closes: number }) 
 
 export function RankRows({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ol className={`dn-items dn-scroll ${styles.list}`} aria-label={label}>
-      {children}
-    </ol>
+    <div className={`dn-scroll ${styles.list}`}>
+      <ol className="dn-items" aria-label={label}>
+        {children}
+      </ol>
+    </div>
   );
 }
 

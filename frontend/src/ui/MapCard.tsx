@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { X } from "lucide-react";
 import styles from "./MapCard.module.css";
 import { holdMobileSlot } from "./mobileSlot";
+import { popupLeft, POPUP_WIDTH, GAP } from "./popupPosition";
 
 export type CardPoint = { x: number; y: number };
 
@@ -21,12 +22,9 @@ type Props = {
   children: ReactNode;
 };
 
-const GAP = 14;
-
 /**
- * Place card next to the map (design system: MapCard). Hovering shows a 240px preview that
- * follows the pointer; pressing pins a 280px card. Below 760px only pinned cards show, full
- * width above the playback bar.
+ * The card follows the pointer until pinned, keeping the same width.
+ * On phones only pinned cards show, full width above the playback bar.
  */
 export default function MapCard({
   icon: Icon,
@@ -61,25 +59,30 @@ export default function MapCard({
   }, [pinned]);
   const width = typeof window === "undefined" ? 1280 : window.innerWidth;
   const height = typeof window === "undefined" ? 800 : window.innerHeight;
-  const w = pinned ? 280 : 240;
-  const left = point.x + GAP + w > width - 8 ? Math.max(8, point.x - GAP - w) : point.x + GAP;
+  const left = popupLeft(point.x, POPUP_WIDTH, width);
   const below = point.y < height / 2;
+  // A tall detail card can exceed the space above or below the pointer.
+  const available = (below ? height - point.y : point.y) - GAP - 8;
   return (
     <article
       ref={root}
-      className={`${styles.card}${pinned ? ` ${styles.pinned}` : ""} dn-glass-strong`}
+      className={`${styles.surface} ${styles.card}${pinned ? ` ${styles.pinned}` : ""} dn-glass-strong`}
       aria-label={`${title} ${layer}`}
+      inert={!pinned}
       role={pinned ? "dialog" : "tooltip"}
       style={{
         left,
         top: below ? point.y + GAP : undefined,
         bottom: below ? undefined : height - point.y + GAP,
+        translate: below
+          ? `0 min(0px, calc(${available}px - 100%))`
+          : `0 max(0px, calc(100% - ${available}px))`,
       }}
     >
       <div className={styles.top}>
         <Icon aria-hidden="true" />
         <span>{layer}</span>
-        {pinned && onClose && (
+        {onClose && (
           <button type="button" className="dn-iconbtn" aria-label="카드 닫기" onClick={onClose}>
             <X aria-hidden="true" />
           </button>
@@ -90,7 +93,6 @@ export default function MapCard({
         {sub && <small>{sub}</small>}
       </h3>
       {children}
-      {!pinned && onClose !== undefined && <span className={styles.hint}>눌러서 고정</span>}
     </article>
   );
 }

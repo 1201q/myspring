@@ -372,6 +372,7 @@
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
 }
 .dn-item {
@@ -557,15 +558,16 @@
   content: "";
   position: absolute;
   left: 50%;
-  bottom: -9px;
+  top: calc(100% + 2px);
   transform: translateX(-50%);
-  border: 4px solid transparent;
-  border-bottom-color: var(--ink);
+  border-inline: var(--space-1) solid transparent;
+  border-bottom: var(--space-1) solid var(--ink);
 }
 .dn-hist-at {
   position: relative;
   height: 13px;
-  margin-top: 3px;
+  /* Keep the indicator clear of all three labels, including the outer bins. */
+  margin-top: calc(var(--space-2) + 2px);
   font-size: 10px;
   line-height: 12px;
   font-weight: 600;
@@ -696,7 +698,7 @@
 .dn-split {
   display: flex;
   height: 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-pill);
   overflow: hidden;
   gap: 2px;
 }

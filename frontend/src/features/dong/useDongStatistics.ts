@@ -11,7 +11,7 @@ export function useDongStatistics(
   from: number,
   to: number,
   codes: number[],
-  /** Code of the dong whose 12 months and categories the map card shows, or null. */
+  /** Code of the dong whose 12 months the map card shows, or null. */
   detailCode: string | null = null,
 ) {
   const worker = useRef<Worker | null>(null),
@@ -142,7 +142,7 @@ export function useDongStatistics(
     const index = state.boundaries.features.findIndex((f) => f.properties.code === detailCode);
     return index < 0 ? null : index;
   }, [detailCode, state]);
-  const detailKey = `${detailDong}|${key}`;
+  const detailKey = JSON.stringify([detailDong, to, codes]);
   useEffect(() => {
     if (
       detailDong === null ||
@@ -158,11 +158,10 @@ export function useDongStatistics(
       request: ++detailRequest.current,
       key: detailKey,
       dong: detailDong,
-      from,
       to,
       codes,
     });
-  }, [detailDong, detailKey, enabled, state, datasetKey, attempt, from, to, codes]);
+  }, [detailDong, detailKey, enabled, state, datasetKey, attempt, to, codes]);
   const current =
     enabled &&
     state?.datasetKey === datasetKey &&
@@ -175,7 +174,7 @@ export function useDongStatistics(
   return {
     boundaries: live ? state.boundaries : null,
     result: current,
-    /** 12 months and categories of `detailDong` for the current period and filter. */
+    /** 12 months of `detailDong` for the current period and filter. */
     detail:
       detailDong !== null && detail?.datasetKey === datasetKey && detail.key === detailKey
         ? detail.value

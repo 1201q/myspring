@@ -1,4 +1,5 @@
 import popupStyles from "./MapPopup.module.css";
+import cardStyles from "../../ui/MapCard.module.css";
 import statusStyles from "./BusinessStatus.module.css";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
@@ -8,11 +9,13 @@ import { formatCount, formatDate } from "../../lib/format";
 
 const PAGE_SIZE = 10;
 export default function LocationRecords({
+  preview,
   ids,
   onSelect,
   onClose,
 }: {
   ids: number[];
+  preview: boolean;
   onSelect: (id: number) => void;
   onClose: () => void;
 }) {
@@ -37,7 +40,9 @@ export default function LocationRecords({
   const rows = result?.page === page && result.attempt === attempt ? result.rows : null;
   return (
     <article
-      className={`${popupStyles.detail} ${popupStyles["location-records"]} dn-glass-strong`}
+      className={`${popupStyles.detail} ${popupStyles["location-records"]} ${cardStyles.surface} dn-glass-strong`}
+      inert={preview}
+      role={preview ? "tooltip" : undefined}
       aria-label="같은 위치의 기록"
     >
       <div className={popupStyles["detail-top"]}>

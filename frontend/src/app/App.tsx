@@ -5,6 +5,8 @@ import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import styles from "./App.module.css";
 import popupStyles from "../features/business/MapPopup.module.css";
+import { popupLeft, POPUP_WIDTH } from "../ui/popupPosition";
+import cardStyles from "../ui/MapCard.module.css";
 import fallbackStyles from "./PlaybackFallback.module.css";
 import "../styles/maplibre.css";
 import type { LocationGroup } from "../features/business/locationGroups";
@@ -341,17 +343,18 @@ export default function App() {
       setIsPinned(true);
       hoveredGroup.current = null;
       setHoverPoint(point ?? null);
-      detailRequest.current?.abort();
-      setSelected(null);
       setLocationIds(ids);
       setSelectedPosition(position ?? null);
+      // Keep the visible record mounted when pinning the same point.
+      if (ids.length === 1 && selected?.id === ids[0]) return;
+      detailRequest.current?.abort();
+      setSelected(null);
+      if (ids.length === 1) void selectId(ids[0]);
     },
-    [],
+    [selected, selectId],
   );
-  const popupWidth = Math.min(
-    380,
-    Math.max(0, (mapInstance?.getContainer().clientWidth ?? 400) - 16),
-  );
+  const mapWidth = mapInstance?.getContainer().clientWidth ?? 400;
+  const popupWidth = Math.min(POPUP_WIDTH, Math.max(0, mapWidth - 16));
   const popupHeight = mapInstance?.getContainer().clientHeight ?? 600;
 
   return (
@@ -397,6 +400,8 @@ export default function App() {
         )}
         {layers.landZones && (
           <LandZonesOverlay
+            key={`${playbackRegionId}/${areaCode ?? "overview"}`}
+            pointActive={hoverPoint !== null}
             map={mapInstance}
             regionId={playbackRegionId}
             areaCode={areaCode}
@@ -405,6 +410,8 @@ export default function App() {
         )}
         {layers.landPrice && (
           <LandPriceOverlay
+            pointActive={hoverPoint !== null}
+            theme={theme}
             key={`${playbackRegionId}/${areaCode ?? "overview"}`}
             map={mapInstance}
             regionId={playbackRegionId}
@@ -414,6 +421,7 @@ export default function App() {
         )}
         {layers.commercialRent && (
           <CommercialRentOverlay
+            playbackMonth={playbackMonth}
             map={mapInstance}
             dock={dockOpen && activeDockTab === "commercialRent" ? dockBody : null}
             theme={theme}
@@ -470,7 +478,6 @@ export default function App() {
               }}
               onRetryCategories={() => setAttempt((value) => value + 1)}
               onClearSelection={clearSelection}
-              onSelectId={selectId}
               onSelectLocation={pinLocation}
               onHoverLocation={hoverLocation}
             />
@@ -488,13 +495,7 @@ export default function App() {
           style={
             hoverPoint
               ? {
-                  left: Math.max(
-                    8,
-                    Math.min(
-                      hoverPoint.x + 14,
-                      (mapInstance?.getContainer().clientWidth ?? 400) - popupWidth - 8,
-                    ),
-                  ),
+                  left: popupLeft(hoverPoint.x, popupWidth, mapWidth),
                   top:
                     hoverPoint.y > popupHeight / 2
                       ? Math.max(8, hoverPoint.y - 14)
@@ -518,12 +519,18 @@ export default function App() {
             <LocationRecords
               key={locationIds.join(",")}
               ids={locationIds}
+              preview={!isPinned}
               onSelect={selectId}
               onClose={clearSelection}
             />
           )}
           {selected && (
-            <article className={`${popupStyles.detail} dn-glass-strong`} aria-label="인허가 상세">
+            <article
+              className={`${popupStyles.detail} ${cardStyles.surface} dn-glass-strong`}
+              inert={!isPinned}
+              role={isPinned ? undefined : "tooltip"}
+              aria-label="인허가 상세"
+            >
               {locationIds.length > 1 && (
                 <button
                   className={popupStyles["location-back"]}

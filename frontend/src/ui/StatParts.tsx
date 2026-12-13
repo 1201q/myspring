@@ -78,6 +78,7 @@ export function Segmented<T extends string | number>({
  * colours), then the empty swatch and the unit.
  */
 export function ClassLegend({
+  activeIndex,
   label,
   colors,
   breaks,
@@ -87,6 +88,7 @@ export function ClassLegend({
 }: {
   label: string;
   colors: string[];
+  activeIndex?: number;
   breaks: string[];
   unit: string;
   empty?: string;
@@ -101,7 +103,7 @@ export function ClassLegend({
     >
       <div className={styles.swatches}>
         {colors.map((color, index) => (
-          <i key={index} style={{ background: color }} />
+          <i key={index} data-active={index === activeIndex} style={{ background: color }} />
         ))}
       </div>
       <div className={`${styles.breaks} dn-num`}>

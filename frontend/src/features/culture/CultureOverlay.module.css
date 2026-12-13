@@ -1,7 +1,7 @@
 .popup :global(.maplibregl-popup-content) {
   background: var(--glass-strong);
   color: var(--ink);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   padding: var(--space-3);
   padding-inline-end: var(--space-6);
 }

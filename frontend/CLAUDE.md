@@ -35,7 +35,7 @@
 | 오른쪽 위 | 레일(레이어 · 테마 / 확대 · 축소 · 지역 전체 보기) | `ui/MapRail.tsx` |
 | 레일 왼쪽 | 레이어 시트(칠하기 하나 · 겹치기 여러 개 · 순위 패널, 32px 행). 열리면 범례 독이 알약으로 접힘 | `ui/LayerSheet.tsx`, 상태는 `ui/layers.ts` + `app/App.tsx` |
 | 오른쪽 아래 | 범례 독 — 켜진 레이어의 범례와 보기 설정만(목록·선택 없음). 접으면 알약 | `ui/InfoDock.tsx` |
-| 가리킨 곳 옆 | 지도 카드 — 한 곳의 값(hover 240px, 누르면 고정 280px에 더 자세히) | `ui/MapCard.tsx` |
+| 가리킨 곳 옆 | 지도 카드·업소·지하철역 — 호버와 고정은 같은 내용과 스타일을 사용합니다. 폭 `card-w`(280px), 여백 `space-4`, 모서리 `radius-lg`. 클릭하면 위치가 고정되고 조작이 가능해집니다. | `ui/MapCard.tsx` |
 | 아래 가운데 | 재생 바(60px, 900px 이하 두 줄 약 118px) | `features/playback/PlaybackBar.tsx`, `playbackSeries.ts` |
 | 점 옆 | 업소 팝업 · 같은 위치 목록 | `app/App.tsx`의 `.detail`, `features/business/LocationRecords.tsx`, `BusinessStatus.tsx` |
 | 위 가운데 | 오류 토스트 | `features/playback/NationalPlayback.tsx`의 `.toasts` |

@@ -106,7 +106,6 @@ type Props = {
     position?: [number, number],
     point?: { x: number; y: number },
   ) => void;
-  onSelectId: (id: number) => void;
   onClearSelection: () => void;
 };
 type PlaceCard =
@@ -167,7 +166,7 @@ const tooltipStyle = {
   backdropFilter: "blur(var(--blur-lg)) saturate(var(--glass-saturate))",
   color: "var(--ink)",
   border: "1px solid var(--glass-line)",
-  borderRadius: "var(--radius-md)",
+  borderRadius: "var(--radius-lg)",
   boxShadow: "var(--shadow-pop)",
 };
 const initialProgress: LoadProgress = {
@@ -212,7 +211,6 @@ export default function NationalPlayback({
   categoryError,
   onCategoryChange,
   onRetryCategories,
-  onSelectId,
   onSelectLocation,
   onClearSelection,
   onHoverLocation,
@@ -248,7 +246,6 @@ export default function NationalPlayback({
   const areaFit = useRef<string | null>(null);
   const overlay = useRef<MapboxOverlay | null>(null);
   const gridOverlay = useRef<MapboxOverlay | null>(null);
-  const click = useRef(onSelectId);
   const locationClick = useRef(onSelectLocation);
   const hover = useRef(onHoverLocation);
   useEffect(() => {
@@ -283,9 +280,6 @@ export default function NationalPlayback({
     },
     [regionId, regions, onClearSelection, onRegionChange],
   );
-  useEffect(() => {
-    click.current = onSelectId;
-  }, [onSelectId]);
   const extensions = useMemo(
     () => [new DataFilterExtension({ filterSize: 1, categorySize: 2 })],
     [],
@@ -980,18 +974,10 @@ export default function NationalPlayback({
                       const group = locations.get(
                         locationKey(points.pos[info.index * 2], points.pos[info.index * 2 + 1]),
                       );
-                      if (group && group.ids.length > 1)
-                        locationClick.current(group.ids, group.position, {
-                          x: info.x,
-                          y: info.y,
-                        });
-                      else {
-                        locationClick.current([], group?.position, {
-                          x: info.x,
-                          y: info.y,
-                        });
-                        click.current(points.ids[info.index]);
-                      }
+                      locationClick.current(group?.ids ?? [points.ids[info.index]], group?.position, {
+                        x: info.x,
+                        y: info.y,
+                      });
                       return true;
                     }
                     return false;
@@ -1106,7 +1092,11 @@ export default function NationalPlayback({
   const rows = useMemo(() => allRows.filter((row) => codes.includes(row.code)), [allRows, codes]);
   const opens = rows.reduce((sum, row) => sum + row.open, 0),
     closes = rows.reduce((sum, row) => sum + row.close, 0);
-  const period = `${formatMonth(from)} – ${formatMonth(currentMonth)}`;
+  const period =
+    from === currentMonth
+      ? formatMonth(currentMonth)
+      : `${formatMonth(from)} – ${formatMonth(currentMonth)}`;
+  const pinnedDong = card?.pinned ? dongCardCode : null;
   const dongRows = useMemo<DongRow[]>(
     () =>
       dongFeatures
@@ -1146,10 +1136,6 @@ export default function NationalPlayback({
     }
     return { classes, empty };
   }, [dongRows, dongScale]);
-  const categoryName = useCallback(
-    (code: number) => data?.manifest.categories[code]?.name ?? "업종",
-    [data],
-  );
   const pickDong = useCallback(
     (row: DongRow) => {
       const feature = dongFeatures?.features.find((f) => f.properties.code === row.code);
@@ -1206,7 +1192,7 @@ export default function NationalPlayback({
         <DongRank
           rows={dongRows}
           period={period}
-          selected={null}
+          selected={pinnedDong}
           onPick={pickDong}
           ready={!!dong.result}
         />
@@ -1224,6 +1210,7 @@ export default function NationalPlayback({
     changeCategory,
     unit,
     dongRows,
+    pinnedDong,
     pickDong,
     dong.result,
   ]);
@@ -1238,17 +1225,13 @@ export default function NationalPlayback({
     card?.kind === "dong" && dongSelection && showDongs ? (
       <DongCard
         row={dongSelection}
+        currentMonth={currentMonth}
         period={period}
         rank={districtRank.get(dongSelection.code) ?? null}
         detail={dong.detail}
-        categoryName={categoryName}
         point={card.point}
         pinned={card.pinned}
         onClose={() => setCard(null)}
-        onOnly={(code) => {
-          const id = data?.manifest.categories[code]?.id;
-          if (id) changeCategory(id);
-        }}
       />
     ) : card?.kind === "population" && populationSelection && showPopulation ? (
       <PopulationCard

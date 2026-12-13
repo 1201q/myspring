@@ -1,0 +1,51 @@
+import { useEffect, useState } from "react";
+import type { Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
+import type { CardPoint } from "../ui/MapCard";
+import { hasCultureFacilityAt } from "./culture/cultureLayers";
+import { hasRidershipAt } from "./subway/ridershipLayers";
+
+type Selection = { value: unknown; point: CardPoint; pinned: boolean };
+
+/** The fill is below business points, facilities and station circles. */
+export function useFillCard(
+  map: LibreMap | null,
+  layer: string,
+  property: string,
+  enabled: boolean,
+) {
+  const [card, setCard] = useState<Selection | null>(null);
+  useEffect(() => {
+    if (!map || !enabled) return;
+    const close = () => setCard(null);
+    const leave = () => setCard((current) => (current?.pinned ? current : null));
+    const show = (event: MapLayerMouseEvent) => {
+      const { x, y } = event.point;
+      const value = event.features?.[0]?.properties[property];
+      if (
+        value == null ||
+        map.isMoving() ||
+        hasCultureFacilityAt(map, x, y) ||
+        hasRidershipAt(map, x, y)
+      ) {
+        leave();
+        return;
+      }
+      const pinned = event.type === "click";
+      setCard((current) =>
+        current?.pinned && !pinned ? current : { value, point: { x, y }, pinned },
+      );
+    };
+    map.on("mousemove", layer, show);
+    map.on("mouseleave", layer, leave);
+    map.on("click", layer, show);
+    map.on("movestart", close);
+    return () => {
+      map.off("mousemove", layer, show);
+      map.off("mouseleave", layer, leave);
+      map.off("click", layer, show);
+      map.off("movestart", close);
+      close();
+    };
+  }, [map, layer, property, enabled]);
+  return { card: enabled ? card : null, close: () => setCard(null) };
+}

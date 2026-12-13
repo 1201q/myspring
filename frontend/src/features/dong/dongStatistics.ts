@@ -12,12 +12,10 @@ export type DongProperties = {
 export type DongBoundaries = FeatureCollection<Polygon | MultiPolygon, DongProperties>;
 export type DongCount = { open: number; close: number };
 export type DongResult = { counts: DongCount[]; unassigned: DongCount };
-/** One dong for the map card: the last 12 months and its categories in the period. */
+/** One dong for the map card: the last 12 months. */
 export type DongDetail = {
-  /** Months `to - 11 … to`, oldest first, each [개업, 폐업]. */
+  /** Up to 12 available months ending at `to`, oldest first, each [개업, 폐업]. */
   months: [number, number][];
-  /** Categories with any record in the period, most openings first. */
-  categories: { code: number; open: number; close: number }[];
 };
 
 export function createDongLocator(boundaries: DongBoundaries) {
@@ -90,10 +88,10 @@ export function buildDongIndex(
     const base = ((dong * categories + cat) * 2 + kind) * months;
     return histogram[base + end] - histogram[base + start];
   };
-  const detail = (dong: number, from: number, to: number, codes: number[]): DongDetail => {
+  const detail = (dong: number, to: number, codes: number[]): DongDetail => {
     const valid = codes.filter((cat) => Number.isInteger(cat) && cat >= 0 && cat < categories);
     const series: [number, number][] = [];
-    for (let month = to - 11; month <= to; month++) {
+    for (let month = Math.max(min, to - 11); month <= to; month++) {
       let open = 0,
         close = 0;
       for (const cat of valid) {
@@ -102,15 +100,7 @@ export function buildDongIndex(
       }
       series.push([open, close]);
     }
-    const list = valid
-      .map((code) => ({
-        code,
-        open: range(dong, code, 0, from, to),
-        close: range(dong, code, 1, from, to),
-      }))
-      .filter((c) => c.open + c.close > 0)
-      .sort((a, b) => b.open - a.open || b.close - a.close);
-    return { months: series, categories: list };
+    return { months: series };
   };
   return Object.assign(run, { detail });
 }

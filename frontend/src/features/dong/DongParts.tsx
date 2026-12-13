@@ -10,6 +10,7 @@ import statParts from "../../ui/StatParts.module.css";
 import { HistLegend, MiniBars, SplitBar } from "../../ui/parts";
 import { RankFoot, RankHint, RankRows, RankScope } from "../../ui/RankList";
 import { formatCount, formatDelta } from "../../lib/format";
+import { formatMonth } from "../playback/playbackSeries";
 import { dongDistrict } from "./dongStatistics";
 import type { DongDetail, DongResult } from "./dongStatistics";
 
@@ -87,8 +88,8 @@ export function DongLegend({
       <details className={statParts.details}>
         <summary>집계 기준</summary>
         <p>
-          개업 − 폐업. 차이가 클수록 진하게 칠합니다. 동을 가리키면 수치, 누르면 12개월 흐름까지
-          봅니다.
+          개업 − 폐업. 차이가 클수록 진하게 칠합니다. 동을 가리키면 12개월 흐름이 보이고, 누르면
+          카드가 고정됩니다.
         </p>
         <p>2026.10.01 행정동 경계 기준 · 읍·면 포함 · 과거 경계 복원 아님</p>
         <p>경계: SGIS · 가공: vuski/admdongkor (CC BY 4.0) · 단순화 경계로 경계 부근 오차 가능</p>
@@ -103,33 +104,27 @@ export function DongLegend({
   );
 }
 
-/** Map card for one dong. Hover: 순증, rank in the district, split bar, 12 months. Pinned: + categories. */
+/** Map card for one dong. Hover: 순증, rank in the district, split bar, 12 months. */
 export function DongCard({
   row,
+  currentMonth,
   period,
   rank,
   detail,
-  categoryName,
   point,
   pinned,
   onClose,
-  onOnly,
 }: {
   row: DongRow;
+  currentMonth: number;
   period: string;
   rank: { at: number; of: number } | null;
   detail: DongDetail | null;
-  categoryName: (code: number) => string;
   point: CardPoint;
   pinned: boolean;
   onClose: () => void;
-  /** Pinned only: filter to this dong's top category. */
-  onOnly?: (code: number) => void;
 }) {
   const net = row.open - row.close;
-  // Only categories that opened here in the period; a dong with only closures shows none.
-  const top = detail?.categories.filter((c) => c.open > 0).slice(0, 3) ?? [];
-  const topMax = Math.max(1, ...top.map((c) => c.open));
   return (
     <MapCard
       icon={MapIcon}
@@ -160,45 +155,16 @@ export function DongCard({
       )}
       {detail && (
         <div>
-          {pinned && (
-            <p className="dn-sechead" style={{ marginBottom: 6 }}>
-              12개월 흐름
-              <small>개업 위 · 폐업 아래</small>
-            </p>
-          )}
-          <MiniBars data={detail.months} height={pinned ? 40 : 28} />
-          {pinned && (
-            <div className="dn-mini-at dn-num">
-              <span>12개월 전</span>
-              <span>이번 달</span>
-            </div>
-          )}
-        </div>
-      )}
-      {pinned && top.length > 0 && (
-        <>
-          <hr />
-          <p className="dn-sechead">이 동에서 개업 많은 업종</p>
-          <div className={`${cardStyles.top3} dn-num`}>
-            {top.map((c) => (
-              <div key={c.code}>
-                <span>{categoryName(c.code)}</span>
-                <b>{formatCount(c.open)}</b>
-                <i style={{ width: `${(c.open / topMax) * 100}%` }} />
-              </div>
-            ))}
+          <p className="dn-sechead" style={{ marginBottom: 6 }}>
+            {detail.months.length}개월 흐름
+            <small>개업 위 · 폐업 아래</small>
+          </p>
+          <MiniBars data={detail.months} height={40} />
+          <div className="dn-mini-at dn-num">
+            <span>{formatMonth(currentMonth - detail.months.length + 1)}</span>
+            {detail.months.length > 1 && <span>{formatMonth(currentMonth)}</span>}
           </div>
-          {onOnly && (
-            <button
-              type="button"
-              className="dn-btn is-sm"
-              style={{ justifySelf: "start" }}
-              onClick={() => onOnly(top[0].code)}
-            >
-              {categoryName(top[0].code)}만 보기
-            </button>
-          )}
-        </>
+        </div>
       )}
     </MapCard>
   );

@@ -1,12 +1,12 @@
 import dockStyles from "../../ui/DockContent.module.css";
-import { StatHead } from "../../ui/StatParts";
+import { StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import { Select } from "../../ui/parts";
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection, LineString, Point } from "geojson";
 import type { Map as LibreMap } from "maplibre-gl";
 import { createPortal } from "react-dom";
-import { CalendarDays, Link2 } from "lucide-react";
+import { Scan } from "lucide-react";
 import styles from "./SubwayOverlay.module.css";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
@@ -278,31 +278,21 @@ export default function SubwayOverlay({
   const ridershipView = hasRidership(region);
   const panel = dock
     ? createPortal(
-        <>
-          <div className={styles.head}>
-            <StatHead
-              title="지하철 노선"
-              when={
-                ridershipView ? (
-                  <span
-                    className={`${styles.when} ${styles["when-linked"]}`}
-                    title="재생 월을 따릅니다"
-                  >
-                    <Link2 aria-hidden="true" />
-                    재생 월{" "}
-                    <b className="dn-num">
-                      {playbackMonth === null ? "—" : formatMonth(playbackMonth)}
-                    </b>
-                  </span>
-                ) : (
-                  <span className={styles.when} title="재생 월과 관계없이 현재 노선을 그립니다">
-                    <CalendarDays aria-hidden="true" />
-                    <b>현재 노선</b>
-                  </span>
-                )
-              }
-            />
-          </div>
+        <div className={parts.stack}>
+          <StatHead
+            title="지하철 노선"
+            when={
+              ridershipView ? (
+                <When
+                  label="재생 월"
+                  value={playbackMonth === null ? "—" : formatMonth(playbackMonth)}
+                  linked
+                />
+              ) : (
+                <When label="기준" value="현재 노선" />
+              )
+            }
+          />
           {!dataset && !error && (
             <p className={dockStyles["dock-hint"]} role="status">
               노선을 불러오는 중…
@@ -329,7 +319,7 @@ export default function SubwayOverlay({
             </p>
           )}
           {dataset && visibleLines.length > 0 && (
-            <div className={parts.ctl}>
+            <div className={styles.routeControls}>
               <Select<string>
                 label={`${regionName ?? ""} 노선`}
                 prefix="노선"
@@ -346,10 +336,11 @@ export default function SubwayOverlay({
               />
               <button
                 type="button"
-                className="dn-btn is-sm is-ghost"
+                className="dn-btn is-sm"
                 disabled={!dataset || !visibleLines.length}
                 onClick={fitTransit}
               >
+                <Scan aria-hidden="true" />
                 범위 보기
               </button>
             </div>
@@ -363,7 +354,7 @@ export default function SubwayOverlay({
               {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
             </p>
           )}
-        </>,
+        </div>,
         dock,
       )
     : null;

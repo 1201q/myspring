@@ -32,6 +32,21 @@ const points = (rows) => ({
   ids: new Uint32Array(rows.map((r) => r[4])),
 });
 
+test("card history starts at the first available month and rolls over after 12 months", () => {
+  const index = buildDongIndex(
+    boundaries,
+    [points([[0.1, 0.1, 20, 0, 1]]), points([[0.1, 0.1, 32, 0, 1]])],
+    20,
+    32,
+    1,
+  );
+  assert.deepEqual(index.detail(0, 20, [0]).months, [[1, 0]]);
+  const { months } = index.detail(0, 32, [0]);
+  assert.equal(months.length, 12);
+  assert.deepEqual(months[0], [0, 0]);
+  assert.deepEqual(months.at(-1), [0, 1]);
+});
+
 test("spatial assignment preserves holes, islands, shared borders and unmatched coordinates", () => {
   const locate = createDongLocator(boundaries);
   assert.equal(locate(0.1, 0.1), 0);
