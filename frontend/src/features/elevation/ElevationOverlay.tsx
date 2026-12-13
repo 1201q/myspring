@@ -35,9 +35,14 @@ const LEGEND_BREAKS = ELEVATION_STOPS.map(
 );
 const OPACITY = { dark: 0.84, light: 0.68 };
 
-type Props = { map: LibreMap | null; dock: HTMLDivElement | null; theme: Theme };
+type Props = {
+  muted: boolean;
+  map: LibreMap | null;
+  dock: HTMLDivElement | null;
+  theme: Theme;
+};
 
-export default function ElevationOverlay({ map, dock, theme }: Props) {
+export default function ElevationOverlay({ muted, map, dock, theme }: Props) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -86,9 +91,14 @@ export default function ElevationOverlay({ map, dock, theme }: Props) {
 
   useEffect(() => {
     if (map?.getLayer(COLOR_LAYER)) {
-      map.setPaintProperty(COLOR_LAYER, "color-relief-opacity", OPACITY[theme]);
+      map.setPaintProperty(
+        COLOR_LAYER,
+        "color-relief-opacity",
+        OPACITY[theme] * (muted ? 0.58 : 0.85),
+      );
+      map.setPaintProperty(SHADE_LAYER, "hillshade-exaggeration", muted ? 0.13 : 0.22);
     }
-  }, [map, theme]);
+  }, [map, theme, muted]);
 
   if (!dock) return null;
   return createPortal(

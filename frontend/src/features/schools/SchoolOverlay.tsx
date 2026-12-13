@@ -44,6 +44,7 @@ function schoolMarkerImage(fill: string, outline: string) {
 }
 
 type Props = {
+  muted: boolean;
   enabled: boolean;
   dock: HTMLElement | null;
   map: LibreMap | null;
@@ -54,6 +55,7 @@ type Props = {
 };
 
 export default function SchoolOverlay({
+  muted,
   enabled,
   dock,
   map,
@@ -195,10 +197,12 @@ export default function SchoolOverlay({
 
   useEffect(() => {
     if (!map || !hasData) return;
+    map.setPaintProperty(POINTS_ID, "icon-opacity", muted ? 0.55 : 1);
+    map.setPaintProperty(LABELS_ID, "text-opacity", muted ? 0.55 : 1);
     for (const id of [POINTS_ID, LABELS_ID]) {
       map.setLayoutProperty(id, "visibility", enabled ? "visible" : "none");
     }
-  }, [map, hasData, enabled]);
+  }, [map, hasData, enabled, muted]);
 
   if (!enabled || !dock) return null;
   const referenceDate = formatDate(data?.referenceDate ?? null);

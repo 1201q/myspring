@@ -39,6 +39,7 @@ const FILL: ExpressionSpecification = [
 type Kind = (typeof KINDS)[number]["key"];
 type Zones = FeatureCollection<Polygon | MultiPolygon, { kind: Kind }>;
 type Props = {
+  muted: boolean;
   pointActive: boolean;
   map: LibreMap | null;
   regionId: string;
@@ -47,7 +48,14 @@ type Props = {
 };
 type LoadState = { request: string; status: "shown" | "empty" | "failed" };
 
-export default function LandZonesOverlay({ map, regionId, areaCode, dock, pointActive }: Props) {
+export default function LandZonesOverlay({
+  muted,
+  map,
+  regionId,
+  areaCode,
+  dock,
+  pointActive,
+}: Props) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<LoadState | null>(null);
   const file = `${encodeURIComponent(regionId)}/${encodeURIComponent(areaCode ?? "overview")}.geojson.gz`;
@@ -103,6 +111,11 @@ export default function LandZonesOverlay({ map, regionId, areaCode, dock, pointA
       if (map.getSource(SOURCE)) map.removeSource(SOURCE);
     };
   }, [map, file, request]);
+
+  useEffect(() => {
+    if (status === "shown" && map?.getLayer(FILL_LAYER))
+      map.setPaintProperty(FILL_LAYER, "fill-opacity", muted ? 0.27 : 0.48);
+  }, [map, status, muted]);
 
   const { card, close } = useFillCard(map, FILL_LAYER, "kind", status === "shown" && !pointActive);
   const zone = KINDS.find(({ key }) => key === card?.value);

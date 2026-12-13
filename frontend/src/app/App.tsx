@@ -78,6 +78,7 @@ export default function App() {
   const [dockBody, setDockBody] = useState<HTMLDivElement | null>(null);
   const dockTabs = DOCK_KEYS.filter((key) => layers[key]);
   const activeDockTab = dockTab && dockTabs.includes(dockTab) ? dockTab : (dockTabs.at(-1) ?? null);
+  const muteFill = activeDockTab === "schools" || activeDockTab === "culture";
   // 오른쪽 열은 한 번에 하나만 펼칩니다: 레이어 시트가 열려 있으면 독은 알약으로 접힙니다.
   const dockCollapsed = dockFolded || sheetOpen;
   const dockOpen = activeDockTab !== null && !dockCollapsed;
@@ -399,6 +400,7 @@ export default function App() {
         )}
         {showElevation && (
           <ElevationOverlay
+            muted={muteFill}
             map={mapInstance}
             dock={dockOpen && activeDockTab === "elevation" ? dockBody : null}
             theme={theme}
@@ -406,6 +408,7 @@ export default function App() {
         )}
         {layers.landZones && (
           <LandZonesOverlay
+            muted={muteFill}
             key={`${playbackRegionId}/${areaCode ?? "overview"}`}
             pointActive={hoverPoint !== null}
             map={mapInstance}
@@ -416,6 +419,7 @@ export default function App() {
         )}
         {layers.landPrice && (
           <LandPriceOverlay
+            muted={muteFill}
             pointActive={hoverPoint !== null}
             theme={theme}
             key={`${playbackRegionId}/${areaCode ?? "overview"}`}
@@ -427,6 +431,7 @@ export default function App() {
         )}
         {layers.commercialRent && (
           <CommercialRentOverlay
+            muted={muteFill}
             pointActive={hoverPoint !== null}
             playbackMonth={playbackMonth}
             map={mapInstance}
@@ -455,6 +460,8 @@ export default function App() {
             }
           >
             <NationalPlayback
+            activeLayer={activeDockTab === "subway" ? null : activeDockTab}
+              muteFill={muteFill}
               showDongs={layers.dong}
               showElevation={showElevation}
               showPopulation={layers.population}

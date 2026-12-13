@@ -43,6 +43,7 @@ type Coverage = { areas: string[]; covered?: number; total: number };
 type Catalog = { reference: string; regions: Record<string, Coverage> };
 type Scope = { reference: string; tiles: TileIndex | null; coverage?: Coverage };
 type Props = {
+  muted: boolean;
   pointActive: boolean;
   theme: Theme;
   map: LibreMap | null;
@@ -54,6 +55,7 @@ const EMPTY_GRID: PriceGrid = { type: "FeatureCollection", features: [] };
 const LOAD_ERROR = "공시지가를 불러오지 못했습니다.";
 
 export default function LandPriceOverlay({
+  muted,
   map,
   dock,
   regionId,
@@ -206,8 +208,11 @@ export default function LandPriceOverlay({
   }, [map, hasTiles]);
 
   useEffect(() => {
-    if (map && hasTiles) map.setPaintProperty(LAYER, "fill-color", fill);
-  }, [map, hasTiles, fill]);
+    if (map && hasTiles) {
+      map.setPaintProperty(LAYER, "fill-color", fill);
+      map.setPaintProperty(LAYER, "fill-opacity", muted ? 0.37 : 0.68);
+    }
+  }, [map, hasTiles, fill, muted]);
 
   useEffect(() => {
     if (hasTiles) (map?.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(grid);

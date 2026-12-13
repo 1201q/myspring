@@ -273,11 +273,13 @@ export function sgisGridLayer(
   meters: SgisGridScale,
   palette: MapPalette,
   beforeId: string,
+  muted: boolean,
 ) {
   const { bins } = SGIS_GRID_SCALES[meters];
   const colors = sgisColors(bins, palette);
   return new GeoJsonLayer<SgisProperties, { beforeId: string }>({
     id: "sgis-grid",
+    opacity: muted ? 0.28 : 1,
     beforeId,
     data: grid,
     pickable: true,

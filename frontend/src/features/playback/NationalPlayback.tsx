@@ -1,3 +1,4 @@
+import type { DockKey } from "../../ui/layers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { GeoJsonLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
@@ -68,6 +69,8 @@ import { gridBoundary } from "../sgis/gridBoundary";
 import { formatSgisValue, SGIS_GRID_SCALES, sgisGridLayer, useSgisGrid } from "../sgis/sgisGrid";
 
 type Props = {
+  activeLayer: DockKey | null;
+  muteFill: boolean;
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
   showDongs: boolean;
   showElevation: boolean;
@@ -185,6 +188,8 @@ function progressLabel(value: LoadProgress, name: string): { text: string; perce
   };
 }
 export default function NationalPlayback({
+  activeLayer,
+  muteFill,
   showDongs,
   showElevation,
   showPopulation: populationEnabled,
@@ -258,6 +263,16 @@ export default function NationalPlayback({
   const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
   const name = selectedRegion?.name ?? "서울";
   const showLocationCounts = zoom >= 15;
+  // Keep the original point map when no thematic layer is enabled.
+  const pointOpacity = !activeLayer
+    ? 1
+    : zoom < 11
+      ? 0.19
+      : zoom < 13
+        ? 0.34
+        : zoom < 15
+          ? 0.58
+          : 0.82;
   const selectableBoundaries = useMemo(
     () =>
       boundaries && {
@@ -746,12 +761,18 @@ export default function NationalPlayback({
     [sgisGrid, cellInRegion],
   );
   useEffect(() => {
+    if (map?.getLayer(DONG_BACKGROUND)) {
+      map.setPaintProperty(DONG_BACKGROUND, "fill-opacity", muteFill ? 0.52 : 1);
+      map.setPaintProperty(DONG_BORDER, "line-opacity", muteFill ? 0.48 : 1);
+    }
+  }, [map, muteFill]);
+  useEffect(() => {
     gridOverlay.current?.setProps({
       layers: visibleSgisGrid
-        ? [sgisGridLayer(visibleSgisGrid, sgisMeters, palette, DONG_BACKGROUND)]
+        ? [sgisGridLayer(visibleSgisGrid, sgisMeters, palette, DONG_BACKGROUND, muteFill)]
         : [],
     });
-  }, [map, visibleSgisGrid, sgisMeters, palette]);
+  }, [map, visibleSgisGrid, sgisMeters, palette, muteFill]);
   useEffect(() => {
     if (!overlay.current) return;
     const openColor: Color = showElevation
@@ -957,8 +978,11 @@ export default function NationalPlayback({
                   pickable: true,
                   filled: true,
                   stroked: kind === 1 || showElevation,
+                  opacity: pointOpacity,
+                  autoHighlight: pointOpacity < 1,
+                  highlightColor: [...palette.accent, 230],
                   getRadius: 16,
-                  radiusMinPixels: showElevation ? 2.6 : 1.5,
+                  radiusMinPixels: pointOpacity < 1 ? 1.25 : 1.5,
                   radiusMaxPixels: 6,
                   getFillColor: kind === 0 ? openColor : [0, 0, 0, 0],
                   getLineColor: kind === 0 && showElevation ? openOutline : closeColor,
@@ -974,10 +998,14 @@ export default function NationalPlayback({
                       const group = locations.get(
                         locationKey(points.pos[info.index * 2], points.pos[info.index * 2 + 1]),
                       );
-                      locationClick.current(group?.ids ?? [points.ids[info.index]], group?.position, {
-                        x: info.x,
-                        y: info.y,
-                      });
+                      locationClick.current(
+                        group?.ids ?? [points.ids[info.index]],
+                        group?.position,
+                        {
+                          x: info.x,
+                          y: info.y,
+                        },
+                      );
                       return true;
                     }
                     return false;
@@ -1027,6 +1055,7 @@ export default function NationalPlayback({
     locations,
     overlappingLocations,
     showLocationCounts,
+    pointOpacity,
     dongFeatures,
     palette,
     theme,
@@ -1268,6 +1297,7 @@ export default function NationalPlayback({
   return (
     <>
       <SchoolOverlay
+        muted={activeLayer !== null && activeLayer !== "schools"}
         enabled={showSchools}
         dock={schoolsDock}
         map={map}
@@ -1278,6 +1308,7 @@ export default function NationalPlayback({
       />
       {showCulture && (
         <CultureOverlay
+          muted={activeLayer !== null && activeLayer !== "culture"}
           dock={cultureDock}
           map={map}
           theme={theme}

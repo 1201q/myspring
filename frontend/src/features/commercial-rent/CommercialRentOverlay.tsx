@@ -56,6 +56,7 @@ type Markets = FeatureCollection<Polygon | MultiPolygon, Market> & {
   bbox: [number, number, number, number];
 };
 type Props = {
+  muted: boolean;
   pointActive: boolean;
   playbackMonth: number | null;
   map: LibreMap | null;
@@ -67,6 +68,7 @@ type Props = {
 type CardState = { name: string; point: CardPoint; pinned: boolean };
 
 export default function CommercialRentOverlay({
+  muted,
   map,
   dock,
   theme,
@@ -264,9 +266,11 @@ export default function CommercialRentOverlay({
         highest,
       ],
     ]);
+    map.setPaintProperty(COMMERCIAL_RENT_FILL, "fill-opacity", muted ? 0.42 : 0.78);
+    map.setPaintProperty(BORDER, "line-opacity", muted ? 0.45 : 0.74);
     map.setPaintProperty(BORDER, "line-color", palette.inkMutedHex);
     map.setPaintProperty(SELECTED, "line-color", palette.accentHex);
-  }, [activeKey, map, markets, measure, palette]);
+  }, [activeKey, map, markets, measure, palette, muted]);
 
   useEffect(() => {
     if (map?.getLayer(SELECTED)) map.setFilter(SELECTED, ["==", ["get", "name"], selected]);

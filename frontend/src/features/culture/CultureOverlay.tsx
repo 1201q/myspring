@@ -31,6 +31,7 @@ const SOURCE_URL =
   "https://www.bigdata-culture.kr/bigdata/user/data_market/detail.do?id=f41966cf-a563-40da-875c-5c317faee505";
 
 type Props = {
+  muted: boolean;
   dock: HTMLElement | null;
   map: LibreMap | null;
   theme: Theme;
@@ -39,7 +40,15 @@ type Props = {
   areaName: string;
 };
 
-export default function CultureOverlay({ dock, map, theme, zoom, boundary, areaName }: Props) {
+export default function CultureOverlay({
+  muted,
+  dock,
+  map,
+  theme,
+  zoom,
+  boundary,
+  areaName,
+}: Props) {
   const [selection, setSelection] = useState<{ point: CardPoint; facilities: Facility[] } | null>(
     null,
   );
@@ -135,6 +144,11 @@ export default function CultureOverlay({ dock, map, theme, zoom, boundary, areaN
       if (map.hasImage(MARKER_ID)) map.removeImage(MARKER_ID);
     };
   }, [map, theme, visible]);
+
+  useEffect(() => {
+    if (map?.getLayer(CULTURE_POINTS_ID))
+      map.setPaintProperty(CULTURE_POINTS_ID, "icon-opacity", muted && !selection ? 0.58 : 1);
+  }, [map, visible, theme, muted, selection]);
 
   const first = selection?.facilities[0];
   const referenceDate = formatDate(data?.referenceDate ?? null);
