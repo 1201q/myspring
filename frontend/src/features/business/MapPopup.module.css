@@ -39,8 +39,12 @@
   gap: 6px;
   min-height: 20px;
 }
+.detail-top > :first-child {
+  /* Optically align the rounded badge with the title without shifting the category. */
+  translate: -0.4px 0;
+}
 .detail h2 {
-  margin: var(--space-1) 0;
+  margin: 7px 0 var(--space-1);
 }
 .detail p {
   margin: 0;

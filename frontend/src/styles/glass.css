@@ -2,7 +2,7 @@
 .dn-glass,
 .dn-glass-sm,
 .dn-glass-strong {
-  border: 1px solid var(--glass-line);
+  border: 0.1px solid var(--glass-line);
   color: var(--ink);
 }
 .dn-glass {
