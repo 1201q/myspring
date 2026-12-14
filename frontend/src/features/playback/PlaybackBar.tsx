@@ -112,20 +112,22 @@ export default function PlaybackBar(props: Props) {
           </div>
         </div>
         <div className={styles["pb-timeline"]}>
-          <Spark series={series} current={current} />
-          <div
-            className={styles["pb-window"]}
-            style={{
-              left: `${pct(from, min, max)}%`,
-              width: `${Math.max(0.4, pct(current, min, max) - pct(from, min, max))}%`,
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className={styles["pb-head"]}
-            style={{ left: `${pct(current, min, max)}%` }}
-            aria-hidden="true"
-          />
+          <div className={styles["pb-track"]}>
+            <Spark series={series} current={current} />
+            <div
+              className={styles["pb-window"]}
+              style={{
+                left: `${pct(from, min, max)}%`,
+                width: `${Math.max(0.4, pct(current, min, max) - pct(from, min, max))}%`,
+              }}
+              aria-hidden="true"
+            />
+            <div
+              className={styles["pb-head"]}
+              style={{ left: `${pct(current, min, max)}%` }}
+              aria-hidden="true"
+            />
+          </div>
           <input
             className={styles["pb-range"]}
             type="range"
@@ -288,35 +290,46 @@ function MonthPicker({
       aria-label="연월 고르기"
       ref={root}
     >
-      <div className={`${styles["pb-pick-years"]} dn-scroll`}>
-        {years.map((y) => (
-          <button
-            type="button"
-            key={y}
-            className={`${styles["pb-pick"]} dn-num`}
-            aria-pressed={y === year}
-            onClick={() => setYear(y)}
-          >
-            {y}
-          </button>
-        ))}
+      <div className={styles["pb-picker-head"]}>
+        <h2>재생 시점</h2>
+        <small className="dn-num">
+          {formatMonth(min)} – {formatMonth(max)}
+        </small>
       </div>
-      <div className={styles["pb-pick-months"]}>
-        {Array.from({ length: 12 }, (_, i) => {
-          const m = monthIndex(year, i + 1);
-          return (
+      <div className={`${styles["pb-pick-scroll"]} dn-scroll`}>
+        <div className={styles["pb-pick-years"]}>
+          {years.map((y) => (
             <button
               type="button"
-              key={i}
+              key={y}
               className={`${styles["pb-pick"]} dn-num`}
-              aria-pressed={m === current}
-              disabled={m < min || m > max}
-              onClick={() => onPick(m)}
+              aria-pressed={y === year}
+              onClick={() => setYear(y)}
             >
-              {i + 1}월
+              {y}
             </button>
-          );
-        })}
+          ))}
+        </div>
+      </div>
+      <div className={styles["pb-pick-tier"]}>
+        <h3 className="dn-num">{year}년</h3>
+        <div className={styles["pb-pick-months"]}>
+          {Array.from({ length: 12 }, (_, i) => {
+            const m = monthIndex(year, i + 1);
+            return (
+              <button
+                type="button"
+                key={i}
+                className={`${styles["pb-pick"]} dn-num`}
+                aria-pressed={m === current}
+                disabled={m < min || m > max}
+                onClick={() => onPick(m)}
+              >
+                {i + 1}월
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
