@@ -67,7 +67,7 @@ const cachedNames = new Set(await readdir(cache));
 const batchByMonth = new Map();
 for (const filename of cachedNames) {
   const match =
-    /^batch-(\d{4}-\d{2})-(\d{4}-\d{2})-(downloadCsv(?:Age)?\.do)\.csv$/.exec(
+    /^batch-(\d{4}-\d{2})-(\d{4}-\d{2})-(downloadCsv(?:Age|Etc)?\.do)\.csv$/.exec(
       filename,
     );
   if (!match) continue;
@@ -99,27 +99,43 @@ async function loadSource(endpoint, month) {
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
     const [year, mm] = month.split("-");
-    const body = new URLSearchParams({
-      sltOrgType: "1",
-      sltOrgLvl1: "A",
-      sltOrgLvl2: "",
-      gender: "gender",
-      sum: "sum",
-      generation: "generation",
-      genderPer: "genderPer",
-      sltUndefType: "",
-      searchYearStart: year,
-      searchMonthStart: mm,
-      searchYearEnd: year,
-      searchMonthEnd: mm,
-      sltOrderType: "1",
-      sltOrderValue: "ASC",
-      sltArgTypes: "10",
-      sltArgTypeA: "0",
-      sltArgTypeB: "100",
-      category: "month",
-      state: "3",
-    });
+    const body =
+      endpoint === "downloadCsvEtc.do"
+        ? new URLSearchParams({
+            sltOrgType: "1",
+            sltOrgLvl1: "A",
+            sltOrgLvl2: "",
+            sltUndefType: "",
+            searchYearStart: year,
+            searchMonthStart: mm,
+            searchYearEnd: year,
+            searchMonthEnd: mm,
+            sltOrderType: "1",
+            sltOrderValue: "ASC",
+            category: "households",
+            state: "3",
+          })
+        : new URLSearchParams({
+            sltOrgType: "1",
+            sltOrgLvl1: "A",
+            sltOrgLvl2: "",
+            gender: "gender",
+            sum: "sum",
+            generation: "generation",
+            genderPer: "genderPer",
+            sltUndefType: "",
+            searchYearStart: year,
+            searchMonthStart: mm,
+            searchYearEnd: year,
+            searchMonthEnd: mm,
+            sltOrderType: "1",
+            sltOrderValue: "ASC",
+            sltArgTypes: "10",
+            sltArgTypeA: "0",
+            sltArgTypeB: "100",
+            category: "month",
+            state: "3",
+          });
     const response = await fetch(
       `https://jumin.mois.go.kr/${endpoint}?searchYearMonth=month&xlsStats=3`,
       { method: "POST", body, signal: AbortSignal.timeout(120000) },
@@ -149,6 +165,7 @@ for (const month of months) {
   // Keep official download requests sequential and cache originals for repeat builds.
   const ageSource = await loadSource("downloadCsvAge.do", month);
   const householdSource = await loadSource("downloadCsv.do", month);
+  const householdSizeSource = await loadSource("downloadCsvEtc.do", month);
   const age = sourceRows(ageSource.table, month, "age", {
     strictAgeSum: false,
     batch: ageSource.filename.startsWith("batch-"),
@@ -156,6 +173,14 @@ for (const month of months) {
   const households = sourceRows(householdSource.table, month, "households", {
     batch: householdSource.filename.startsWith("batch-"),
   });
+  const householdSizes = sourceRows(
+    householdSizeSource.table,
+    month,
+    "householdSizes",
+    {
+      batch: householdSizeSource.filename.startsWith("batch-"),
+    },
+  );
   const previousAreas = transitions.filter(
     (transition) =>
       transition.areas &&
@@ -181,6 +206,7 @@ for (const month of months) {
     let matched = 0;
     let withAge = 0;
     let withHouseholds = 0;
+    let withHouseholdSizes = 0;
     let matchedViaCodeChange = 0;
     for (const feature of region.features) {
       const code = feature.properties.code;
@@ -190,7 +216,12 @@ for (const month of months) {
       );
       const input = sourceAreas.map(({ code, fullName }) => ({
         code,
-        row: matchPopulationRow(fullName, age.get(code), households.get(code)),
+        row: matchPopulationRow(
+          fullName,
+          age.get(code),
+          households.get(code),
+          householdSizes.get(code),
+        ),
       }));
       const row = combinePopulationRows(input.map((entry) => entry.row));
       if (row) {
@@ -206,24 +237,36 @@ for (const month of months) {
           matchedViaCodeChange++;
         if (row.ages) withAge++;
         if (row.households !== null) withHouseholds++;
-        if (row.ages === null || row.households === null) {
+        if (row.householdSizes) withHouseholdSizes++;
+        if (
+          row.ages === null ||
+          row.households === null ||
+          row.householdSizes === null
+        ) {
           partialRows.push({
             month,
             code,
             regionId: region.id,
             sourceAreas: sourceAreas.map(({ code }) => {
               const a = age.get(code),
-                h = households.get(code);
+                h = households.get(code),
+                s = householdSizes.get(code);
               return {
                 code,
                 ageTotal: a?.total ?? null,
                 ageSum: a?.ages.reduce((sum, count) => sum + count, 0) ?? null,
                 householdTotal: h?.total ?? null,
+                householdSizeTotal: s?.total ?? null,
+                householdSizeSum:
+                  s?.householdSizes?.reduce((sum, count) => sum + count, 0) ??
+                  null,
               };
             }),
             ageConflict: row.ageConflict ?? false,
+            householdSizeConflict: row.householdSizeConflict ?? false,
             hasAges: row.ages !== null,
             hasHouseholds: row.households !== null,
+            hasHouseholdSizes: row.householdSizes !== null,
           });
         }
       }
@@ -236,13 +279,14 @@ for (const month of months) {
       matched,
       withAge,
       withHouseholds,
+      withHouseholdSizes,
       ...(matchedViaCodeChange ? { matchedViaCodeChange } : {}),
       total: region.features.length,
       missing,
     });
   }
   console.log(
-    `${month}: ${age.size} age rows, ${households.size} household rows`,
+    `${month}: ${age.size} age rows, ${households.size} household rows, ${householdSizes.size} household-size rows`,
   );
 }
 const assets = [];
@@ -268,6 +312,7 @@ await writeFile(
       urls: [
         "https://jumin.mois.go.kr/ageStatMonth.do",
         "https://jumin.mois.go.kr/statMonth.do",
+        "https://jumin.mois.go.kr/etcStatHouseholds.do",
       ],
       registration: "전체(거주자·거주불명자·재외국민), 외국인 제외",
       join: "Exact 10-digit administrative code and normalized full name. Use documented equivalent areas before or after the boundary date. Sum all component rows when the same territory spans multiple reporting areas.",
@@ -295,6 +340,7 @@ await writeFile(
         "90~99",
         "100+",
       ],
+      householdSizeBands: ["1인", "2인", "3인", "4인", "5인+"],
       sources,
       assets,
       coverage,

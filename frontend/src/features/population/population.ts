@@ -6,7 +6,9 @@ export type PopulationRow = {
   population: number;
   households: number | null;
   ages: number[] | null;
+  householdSizes: number[] | null;
   ageConflict?: true;
+  householdSizeConflict?: true;
   aggregated?: true;
   populationSource?: "age" | "mixed";
 };
@@ -17,10 +19,12 @@ export type PopulationDataset = {
   months: string[];
   rows: Record<string, (PopulationRow | null)[]>;
 };
-export type PopulationMetric = "population" | "households" | "young" | "senior" | "change";
+export type PopulationMetric =
+  "population" | "households" | "singleHousehold" | "young" | "senior" | "change";
 export const POPULATION_METRICS: Record<PopulationMetric, { label: string; unit: string }> = {
   population: { label: "주민등록 인구", unit: "명" },
   households: { label: "세대 수", unit: "세대" },
+  singleHousehold: { label: "1인세대 비중", unit: "%" },
   young: { label: "20~39세 비중", unit: "%" },
   senior: { label: "60세 이상 비중", unit: "%" },
   change: { label: "전월 대비 인구 증감", unit: "명" },
@@ -36,6 +40,10 @@ export function populationValue(
       return row.population;
     case "households":
       return row.households;
+    case "singleHousehold":
+      return row.households && row.householdSizes
+        ? (row.householdSizes[0] / row.households) * 100
+        : null;
     case "change":
       return previous &&
         row.populationSource !== "mixed" &&
@@ -110,12 +118,20 @@ export function validPopulationDataset(
             (row.households === null ||
               (Number.isSafeInteger(row.households) && row.households >= 0)) &&
             (row.ageConflict === undefined || (row.ageConflict === true && row.ages === null)) &&
+            (row.householdSizeConflict === undefined ||
+              (row.householdSizeConflict === true && row.householdSizes === null)) &&
             (row.aggregated === undefined || row.aggregated === true) &&
             (row.ages === null ||
               (Array.isArray(row.ages) &&
                 row.ages.length === 11 &&
                 row.ages.every((n) => Number.isSafeInteger(n) && n >= 0) &&
-                row.ages.reduce((a, b) => a + b, 0) === row.population))),
+                row.ages.reduce((a, b) => a + b, 0) === row.population)) &&
+            (row.householdSizes === null ||
+              (row.households !== null &&
+                Array.isArray(row.householdSizes) &&
+                row.householdSizes.length === 5 &&
+                row.householdSizes.every((n) => Number.isSafeInteger(n) && n >= 0) &&
+                row.householdSizes.reduce((a, b) => a + b, 0) === row.households))),
       )
     );
   });

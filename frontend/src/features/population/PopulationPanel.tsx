@@ -24,11 +24,13 @@ type Props = {
 const CHIP: Record<PopulationMetric, string> = {
   population: "주민등록 인구",
   households: "세대 수",
+  singleHousehold: "1인세대 비중",
   young: "20~39세 비중",
   senior: "60세 이상 비중",
   change: "전월 대비 증감",
 };
-const percent = (metric: PopulationMetric) => metric === "young" || metric === "senior";
+const percent = (metric: PopulationMetric) =>
+  metric === "singleHousehold" || metric === "young" || metric === "senior";
 /** Signed count with a real minus sign ("−42", "+959"). */
 const signed = (value: number) =>
   (value > 0 ? "+" : value < 0 ? "−" : "") + formatCount(Math.abs(value));
@@ -116,21 +118,26 @@ export default function PopulationPanel({
       )}
       <DataDetails>
         <p>
-          거주자·거주불명자·재외국민을 포함하며 외국인은 제외합니다. 세대는 인구총조사의 가구와
-          다릅니다.
+          거주자·거주불명자·재외국민을 포함하며 외국인은 제외합니다. 세대와 1인세대는 인구총조사의
+          가구·1인가구와 다릅니다.
         </p>
         <p>
           제공 기간: {range || "조회 중"}. 선택 기간의 마지막 월 수치이며, 인구 증감은 전월
           대비입니다. 연령은 10세 단위이며 60세 이상 비중은 65세 이상 고령인구 비중과 다릅니다.
+          1인세대 비중은 전체 주민등록 세대 대비 1인세대 비율입니다.
         </p>
         <p>
           2026.10 행정동 경계를 사용합니다. 공식 변경 이력으로 관할구역을 확인한 과거 자료는 이어
-          표시합니다. 두 표의 총인구나 연령 합계가 다르면 연령 지표를 결측 처리합니다. 과거 경계는
-          복원하지 않았습니다.
+          표시합니다. 표 간 총인구·총세대나 구간 합계가 다르면 해당 분포 지표를 결측 처리합니다.
+          과거 경계는 복원하지 않았습니다.
         </p>
         <p>주민등록 인구는 실제 방문객·유동인구나 업종의 수익성을 의미하지 않습니다.</p>
 
         <Source label="행정안전부 주민등록 인구통계" href="https://jumin.mois.go.kr/" />
+        <Source
+          label="행정안전부 세대원수별 세대수"
+          href="https://jumin.mois.go.kr/etcStatHouseholds.do"
+        />
       </DataDetails>
     </div>
   );

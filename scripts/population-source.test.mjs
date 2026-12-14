@@ -77,22 +77,117 @@ test("conflicts preserve population and households while withholding the age bre
     ages: [11645, ...Array(10).fill(0)],
   };
   const households = { name: "교방동", total: 11644, households: 4300 };
-  assert.deepEqual(matchPopulationRow("교방동", age, households), {
+  const householdSizes = {
+    name: "교방동",
+    total: 4300,
+    householdSizes: [2000, 1000, 700, 400, 200],
+  };
+  assert.deepEqual(matchPopulationRow("교방동", age, households, householdSizes), {
     population: 11644,
     households: 4300,
     ages: null,
+    householdSizes: [2000, 1000, 700, 400, 200],
     ageConflict: true,
   });
   assert.deepEqual(
-    matchPopulationRow("교방동", { ...age, total: 11645 }, households),
+    matchPopulationRow("교방동", { ...age, total: 11645 }, households, {
+      ...householdSizes,
+      total: 4301,
+    }),
     {
       population: 11644,
       households: 4300,
       ages: null,
+      householdSizes: null,
       ageConflict: true,
+      householdSizeConflict: true,
     },
   );
-  assert.equal(matchPopulationRow("다른동", age, households), null);
+  assert.deepEqual(
+    matchPopulationRow("교방동", null, households, {
+      ...householdSizes,
+      householdSizes: [2001, 1000, 700, 400, 200],
+    }),
+    {
+      population: 11644,
+      households: 4300,
+      ages: null,
+      householdSizes: null,
+      householdSizeConflict: true,
+    },
+  );
+  assert.equal(matchPopulationRow("다른동", age, households, householdSizes), null);
+});
+
+test("household size source collapses 5+ person households into 5 bins", () => {
+  const header = [
+    "행정구역",
+    "2026년10월_전체세대",
+    "2026년10월_1인세대",
+    "2026년10월_2인세대",
+    "2026년10월_3인세대",
+    "2026년10월_4인세대",
+    "2026년10월_5인세대",
+    "2026년10월_6인세대",
+    "2026년10월_7인세대",
+    "2026년10월_8인세대",
+    "2026년10월_9인세대",
+    "2026년10월_10인이상세대",
+  ];
+  const row = [
+    "서울특별시 종로구 청운효자동(1111051500)",
+    "4,824",
+    "2,000",
+    "1,200",
+    "800",
+    "600",
+    "150",
+    "50",
+    "15",
+    "5",
+    "3",
+    "1",
+  ];
+  const parsed = sourceRows([header, row], "2026-10", "householdSizes").get(
+    "1111051500",
+  );
+  assert.equal(parsed.total, 4824);
+  assert.deepEqual(parsed.householdSizes, [2000, 1200, 800, 600, 224]);
+  const negativeRow = [
+    "서울특별시 구로구 구로제3동(1153054000)",
+    "10,000",
+    "-1,238",
+    "2,000",
+    "2,000",
+    "2,000",
+    "1,000",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+  ];
+  const negativeParsed = sourceRows(
+    [header, negativeRow],
+    "2026-10",
+    "householdSizes",
+  ).get("1153054000");
+  assert.equal(negativeParsed.householdSizes, null);
+  assert.deepEqual(
+    matchPopulationRow(
+      "서울특별시 구로구 구로3동",
+      null,
+      { name: "서울특별시 구로구 구로제3동", total: 20000, households: 10000 },
+      negativeParsed,
+    ),
+    {
+      population: 20000,
+      households: 10000,
+      ages: null,
+      householdSizes: null,
+      householdSizeConflict: true,
+    },
+  );
 });
 
 test("historical source areas follow verified transitions through a merger", () => {
@@ -132,22 +227,39 @@ test("historical source areas follow verified transitions through a merger", () 
 });
 
 test("mergers sum complete predecessors and preserve metric-level missingness", () => {
-  const row = { population: 4, households: 2, ages: [4, ...Array(10).fill(0)] };
+  const row = {
+    population: 4,
+    households: 2,
+    ages: [4, ...Array(10).fill(0)],
+    householdSizes: [1, 1, 0, 0, 0],
+  };
   assert.equal(combinePopulationRows([row, null]), null);
   assert.deepEqual(combinePopulationRows([row, row]), {
     population: 8,
     households: 4,
     ages: [8, ...Array(10).fill(0)],
+    householdSizes: [2, 2, 0, 0, 0],
     aggregated: true,
   });
   assert.deepEqual(
-    combinePopulationRows([row, { ...row, ages: null, ageConflict: true }]),
+    combinePopulationRows([
+      row,
+      {
+        ...row,
+        ages: null,
+        ageConflict: true,
+        householdSizes: null,
+        householdSizeConflict: true,
+      },
+    ]),
     {
       population: 8,
       households: 4,
       ages: null,
+      householdSizes: null,
       aggregated: true,
       ageConflict: true,
+      householdSizeConflict: true,
     },
   );
 });

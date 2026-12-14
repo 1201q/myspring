@@ -5,8 +5,30 @@ import { createHash } from "node:crypto";
 import { populationValue, populationColor, validPopulationDataset } from "./population.ts";
 import { MAP_PALETTE } from "../../lib/theme.ts";
 
-const row = { population: 100, households: 60, ages: [5, 10, 20, 25, 10, 10, 8, 5, 4, 2, 1] };
-test("age shares, zero population and missing previous months retain their distinct meaning", () => {
+const row = {
+  population: 100,
+  households: 60,
+  ages: [5, 10, 20, 25, 10, 10, 8, 5, 4, 2, 1],
+  householdSizes: [30, 15, 8, 5, 2],
+};
+test("age shares, single-household share, zero denominators and missing previous months retain their distinct meaning", () => {
+  assert.equal(populationValue(row, null, "singleHousehold"), 50);
+  assert.equal(
+    populationValue(
+      { ...row, households: 0, householdSizes: [0, 0, 0, 0, 0] },
+      null,
+      "singleHousehold",
+    ),
+    null,
+  );
+  assert.equal(
+    populationValue(
+      { ...row, householdSizes: null, householdSizeConflict: true },
+      null,
+      "singleHousehold",
+    ),
+    null,
+  );
   assert.equal(populationValue(row, null, "young"), 45);
   assert.equal(populationValue(row, null, "senior"), 20);
   assert.equal(populationValue(row, null, "change"), null);
@@ -87,6 +109,11 @@ test("October 2026 agrees with the downloaded official Seoul example", async () 
   const october = dataset.months.indexOf("2026-10");
   assert.equal(dataset.rows["1111051500"][october].population, 10589);
   assert.equal(dataset.rows["1111051500"][october].households, 4824);
+  assert.equal(dataset.rows["1111051500"][october].householdSizes.length, 5);
+  assert.equal(
+    dataset.rows["1111051500"][october].householdSizes.reduce((a, b) => a + b, 0),
+    4824,
+  );
 });
 
 test("historical publish preserves household counts on a real age-sum conflict", async () => {

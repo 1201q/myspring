@@ -39,6 +39,11 @@ export function combinePopulationRows(rows) {
         rows.reduce((sum, row) => sum + row.ages[i], 0),
       )
     : null;
+  const householdSizes = rows.every((row) => row.householdSizes)
+    ? rows[0].householdSizes.map((_, i) =>
+        rows.reduce((sum, row) => sum + row.householdSizes[i], 0),
+      )
+    : null;
   const ageSources = rows.filter(
     (row) => row.populationSource === "age",
   ).length;
@@ -46,8 +51,12 @@ export function combinePopulationRows(rows) {
     population,
     households,
     ages,
+    householdSizes,
     aggregated: true,
     ...(rows.some((row) => row.ageConflict) ? { ageConflict: true } : {}),
+    ...(rows.some((row) => row.householdSizeConflict)
+      ? { householdSizeConflict: true }
+      : {}),
     ...(ageSources
       ? { populationSource: ageSources === rows.length ? "age" : "mixed" }
       : {}),
@@ -113,18 +122,28 @@ export function sourceRows(
     assert.ok(i >= 0, `Missing column: ${prefix + name}`);
     return i;
   };
-  const totalColumn = column(kind === "age" ? "계_총인구수" : "총인구수");
+  const totalColumn = column(
+    kind === "age"
+      ? "계_총인구수"
+      : kind === "householdSizes"
+        ? "전체세대"
+        : "총인구수",
+  );
   const fields =
     kind === "age"
       ? Array.from({ length: 11 }, (_, i) =>
           column(i === 10 ? "계_100세 이상" : `계_${i * 10}~${i * 10 + 9}세`),
         )
-      : [column("세대수")];
-  const number = (raw) => {
+      : kind === "householdSizes"
+        ? Array.from({ length: 10 }, (_, i) =>
+            column(i === 9 ? "10인이상세대" : `${i + 1}인세대`),
+          )
+        : [column("세대수")];
+  const number = (raw, allowNegative = false) => {
     assert.ok(raw?.trim(), "Blank numeric value");
     const value = Number(raw.replaceAll(",", "").trim());
     assert.ok(
-      Number.isSafeInteger(value) && value >= 0,
+      Number.isSafeInteger(value) && (allowNegative || value >= 0),
       `Invalid count: ${raw}`,
     );
     return value;
@@ -138,42 +157,83 @@ export function sourceRows(
     assert.ok(match, `Invalid administrative area: ${row[0]}`);
     const [, rawName, code] = match;
     assert.ok(!result.has(code), `Duplicate code: ${code}`);
-    const total = number(row[totalColumn]);
-    const values = fields.map((i) => number(row[i]));
+    const allowNegative = kind === "householdSizes";
+    const total = number(row[totalColumn], allowNegative);
+    const values = fields.map((i) => number(row[i], allowNegative));
     if (kind === "age" && strictAgeSum)
       assert.equal(
         values.reduce((a, b) => a + b, 0),
         total,
         `Age sum mismatch: ${code}`,
       );
+    const invalidHouseholdSizes =
+      kind === "householdSizes" &&
+      (total < 0 || values.some((value) => value < 0));
+    const householdSizes =
+      kind === "householdSizes"
+        ? invalidHouseholdSizes
+          ? null
+          : [
+              values[0],
+              values[1],
+              values[2],
+              values[3],
+              values.slice(4).reduce((a, b) => a + b, 0),
+            ]
+        : null;
     result.set(code, {
       name: rawName.trim().replace(/\s+/g, " "),
       total,
-      ...(kind === "age" ? { ages: values } : { households: values[0] }),
+      ...(kind === "age"
+        ? { ages: values }
+        : kind === "householdSizes"
+          ? { householdSizes }
+          : { households: values[0] }),
     });
   }
   assert.ok(result.size > 0, "Empty source");
   return result;
 }
 
-export function matchPopulationRow(boundaryName, age, households) {
+export function matchPopulationRow(
+  boundaryName,
+  age,
+  households,
+  householdSizes = null,
+) {
   const ageRow = age && areaNamesMatch(age.name, boundaryName) ? age : null;
   const householdRow =
     households && areaNamesMatch(households.name, boundaryName)
       ? households
       : null;
+  const householdSizeRow =
+    householdSizes && areaNamesMatch(householdSizes.name, boundaryName)
+      ? householdSizes
+      : null;
   if (!ageRow && !householdRow) return null;
 
   const population = householdRow?.total ?? ageRow.total;
+  const householdCount = householdRow?.households ?? null;
   const ageConflict =
     ageRow &&
     (ageRow.total !== population ||
       ageRow.ages.reduce((sum, count) => sum + count, 0) !== ageRow.total);
+  const householdSizeConflict =
+    householdSizeRow &&
+    (householdCount === null ||
+      householdSizeRow.householdSizes === null ||
+      householdSizeRow.total !== householdCount ||
+      householdSizeRow.householdSizes.reduce((sum, count) => sum + count, 0) !==
+        householdSizeRow.total);
   return {
     population,
-    households: householdRow?.households ?? null,
+    households: householdCount,
     ages: ageConflict ? null : (ageRow?.ages ?? null),
+    householdSizes: householdSizeConflict
+      ? null
+      : (householdSizeRow?.householdSizes ?? null),
     ...(ageConflict ? { ageConflict: true } : {}),
+    ...(householdSizeConflict ? { householdSizeConflict: true } : {}),
     ...(!householdRow ? { populationSource: "age" } : {}),
   };
 }
