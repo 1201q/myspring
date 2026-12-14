@@ -13,6 +13,7 @@ import { CULTURE_POINTS_ID } from "./cultureLayers";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
+import { Select } from "../../ui/parts";
 
 type Facility = {
   name: string;
@@ -53,6 +54,14 @@ export default function CultureOverlay({
     null,
   );
   const [data, setData] = useState<CultureData | null>(null);
+  const [category, setCategory] = useState("");
+  const categories = useMemo(
+    () => [
+      "",
+      ...new Set(data?.features.map(({ properties }) => properties.category).filter(Boolean)),
+    ],
+    [data],
+  );
   const [failed, setFailed] = useState(false);
   const visible = useMemo(() => {
     if (!data || !boundary) return null;
@@ -68,6 +77,11 @@ export default function CultureOverlay({
       ),
     };
   }, [data, boundary]);
+  const count = useMemo(() => {
+    if (!visible) return 0;
+    if (!category) return visible.features.length;
+    return visible.features.filter(({ properties }) => properties.category === category).length;
+  }, [visible, category]);
 
   useEffect(() => {
     if (data || failed) return;
@@ -100,7 +114,7 @@ export default function CultureOverlay({
     const context = canvas.getContext("2d");
     if (!context) return;
     const palette = MAP_PALETTE[theme];
-    context.fillStyle = `rgb(${palette.stat[4].join(" ")})`;
+    context.fillStyle = palette.cultureHex;
     context.strokeStyle = palette.mapLandHex;
     context.lineWidth = 2;
     context.fillRect(4, 4, 16, 16);
@@ -116,7 +130,7 @@ export default function CultureOverlay({
         "icon-image": MARKER_ID,
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
-        "icon-size": ["interpolate", ["linear"], ["zoom"], POINT_ZOOM, 0.7, 14, 1.2],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], POINT_ZOOM, 0.45, 14, 0.77],
       },
     });
 
@@ -146,8 +160,14 @@ export default function CultureOverlay({
   }, [map, theme, visible]);
 
   useEffect(() => {
+    if (map?.getLayer(CULTURE_POINTS_ID)) {
+      map.setFilter(CULTURE_POINTS_ID, category ? ["==", ["get", "category"], category] : null);
+    }
+  }, [map, theme, visible, category]);
+
+  useEffect(() => {
     if (map?.getLayer(CULTURE_POINTS_ID))
-      map.setPaintProperty(CULTURE_POINTS_ID, "icon-opacity", muted && !selection ? 0.58 : 1);
+      map.setPaintProperty(CULTURE_POINTS_ID, "icon-opacity", muted && !selection ? 0.45 : 0.75);
   }, [map, visible, theme, muted, selection]);
 
   const first = selection?.facilities[0];
@@ -216,6 +236,20 @@ export default function CultureOverlay({
               title="문화시설"
               when={referenceDate && <When label="기준" value={referenceDate} />}
             />
+            {data && (
+              <div className={parts.ctl}>
+                <Select<string>
+                  label="문화시설 유형"
+                  prefix="유형"
+                  options={categories.map((value) => ({ value, label: value || "전체" }))}
+                  value={category}
+                  onChange={(value) => {
+                    setSelection(null);
+                    setCategory(value);
+                  }}
+                />
+              </div>
+            )}
             {!data && !failed && (
               <p className={dockStyles["dock-hint"]} role="status">
                 문화시설을 불러오는 중…
@@ -235,14 +269,12 @@ export default function CultureOverlay({
               </p>
             )}
             {visible && (
-              <MarkerRow
-                color={`rgb(${MAP_PALETTE[theme].stat[4].join(" ")})`}
-                count={`${formatCount(visible.features.length)}곳`}
-              >
-                {areaName} 문화시설
+              <MarkerRow color={MAP_PALETTE[theme].cultureHex} count={`${formatCount(count)}곳`}>
+                {areaName} {category || "문화시설"}
               </MarkerRow>
             )}
-            {!!visible?.features.length &&
+            {visible && count === 0 && <Note>선택한 지역에 해당 시설이 없습니다.</Note>}
+            {count > 0 &&
               (zoom < POINT_ZOOM ? (
                 <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM + 1 }) : undefined}>
                   확대하면 문화시설 위치가 보입니다.

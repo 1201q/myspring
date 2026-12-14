@@ -39,15 +39,8 @@ export const DEFAULT_LAYERS: LayerState = {
   culture: false,
   rank: true,
 };
-/** Layers that paint areas with colour. Only one is on at a time (layer sheet radio group). */
-export const FILL_KEYS: LayerKey[] = [
-  "dong",
-  "population",
-  "elevation",
-  "landZones",
-  "landPrice",
-  "commercialRent",
-];
+/** Mutually exclusive background layers in the layer sheet. */
+export const FILL_KEYS: LayerKey[] = ["dong", "population", "elevation", "landZones", "landPrice"];
 /** Turns a layer on or off; turning a fill layer on turns the other fill layers off. */
 export function toggleLayerState(layers: LayerState, key: LayerKey): LayerState {
   const on = !layers[key];

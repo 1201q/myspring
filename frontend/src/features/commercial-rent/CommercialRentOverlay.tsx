@@ -6,7 +6,8 @@ import type { Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
 import { formatCount, formatDelta } from "../../lib/format";
 import { isFeatureCollection, polygonsOf, ringBounds } from "../../lib/geo";
-import { areaFillAnchor, MAP_PALETTE, rgb, type Theme } from "../../lib/theme";
+import { MAP_PALETTE, rgb, type Theme } from "../../lib/theme";
+import { areaFillAnchor, COMMERCIAL_RENT_FILL } from "../areaLayers";
 import { ClassLegend, DataDetails, Note, Source, StatHead, When } from "../../ui/StatParts";
 import { Select, Strip, Trend } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
@@ -20,9 +21,12 @@ import { RankFoot, RankHint, RankRows, RankScope, RankSearch } from "../../ui/Ra
 import parts from "../../ui/StatParts.module.css";
 
 const SOURCE = "national-commercial-rent";
-export const COMMERCIAL_RENT_FILL = "national-commercial-rent-fill";
 const BORDER = "national-commercial-rent-border";
 const SELECTED = "national-commercial-rent-selected";
+const FILL_OPACITY = {
+  dark: { normal: 0.44, muted: 0.25 },
+  light: { normal: 0.5, muted: 0.29 },
+};
 const TABLE_ROOT = "https://www.reb.or.kr/r-one/portal/stat/easyStatPage/";
 const TYPES = [
   { value: "complex", label: "집합상가" },
@@ -118,7 +122,7 @@ export default function CommercialRentOverlay({
   const cardMarket = card
     ? markets?.features.find(({ properties }) => properties.name === card.name)?.properties
     : undefined;
-  const colors = palette.stat.map(rgb);
+  const colors = palette.commercialRent.map(rgb);
   // 순위 패널: 지금 지표·유형·분기 값이 높은 순. 미공표는 뺍니다.
   const ranked = useMemo(
     () =>
@@ -187,7 +191,7 @@ export default function CommercialRentOverlay({
         id: COMMERCIAL_RENT_FILL,
         type: "fill",
         source: SOURCE,
-        paint: { "fill-opacity": 0.78 },
+        paint: { "fill-opacity": 0 },
       },
       anchor,
     );
@@ -246,7 +250,7 @@ export default function CommercialRentOverlay({
 
   useEffect(() => {
     if (!map?.getLayer(COMMERCIAL_RENT_FILL)) return;
-    const [lowest, low, middle, high, highest] = palette.stat.map(rgb);
+    const [lowest, low, middle, high, highest] = palette.commercialRent.map(rgb);
     const [, b1, b2, b3, b4] = measure.breaks.map((value) => value * measure.scale);
     map.setPaintProperty(COMMERCIAL_RENT_FILL, "fill-color", [
       "case",
@@ -266,11 +270,15 @@ export default function CommercialRentOverlay({
         highest,
       ],
     ]);
-    map.setPaintProperty(COMMERCIAL_RENT_FILL, "fill-opacity", muted ? 0.42 : 0.78);
+    map.setPaintProperty(
+      COMMERCIAL_RENT_FILL,
+      "fill-opacity",
+      FILL_OPACITY[theme][muted ? "muted" : "normal"],
+    );
     map.setPaintProperty(BORDER, "line-opacity", muted ? 0.45 : 0.74);
     map.setPaintProperty(BORDER, "line-color", palette.inkMutedHex);
     map.setPaintProperty(SELECTED, "line-color", palette.accentHex);
-  }, [activeKey, map, markets, measure, palette, muted]);
+  }, [activeKey, map, markets, measure, palette, muted, theme]);
 
   useEffect(() => {
     if (map?.getLayer(SELECTED)) map.setFilter(SELECTED, ["==", ["get", "name"], selected]);
@@ -456,7 +464,7 @@ export default function CommercialRentOverlay({
                             <i
                               style={{
                                 width: `${(value / Math.max(1, top)) * 100}%`,
-                                background: "var(--stat-4)",
+                                background: colors[3],
                               }}
                             />
                           </span>
@@ -494,19 +502,21 @@ export default function CommercialRentOverlay({
           pinned={card.pinned}
           onClose={() => setCard(null)}
         >
-          <div className={cardStyles.row}>
-            <div className="dn-big">
-              <b className="dn-num">{value === null ? "미공표" : displayStat(metric, value)}</b>
-              <small>
-                {activeType.label}
-                {metric === "rent" && value !== null ? " · 월 원/㎡" : ""}
-              </small>
+          <div className={cardStyles.metricStack}>
+            <div className={cardStyles.row}>
+              <div className="dn-big">
+                <b className="dn-num">{value === null ? "미공표" : displayStat(metric, value)}</b>
+              </div>
+              {value !== null && prior !== null && (
+                <span className="dn-tag is-flat dn-num">
+                  전 분기 {displayStat(metric, value - prior, true)}
+                </span>
+              )}
             </div>
-            {value !== null && prior !== null && (
-              <span className="dn-tag is-flat dn-num">
-                전 분기 {displayStat(metric, value - prior, true)}
-              </span>
-            )}
+            <small>
+              {activeType.label}
+              {metric === "rent" && value !== null ? " · 월 원/㎡" : ""}
+            </small>
           </div>
           <Strip colors={colors} at={at} />
           {periodQuarters.length > 1 && (

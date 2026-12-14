@@ -3,6 +3,7 @@ import type { Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import type { CardPoint } from "../ui/MapCard";
 import { hasCultureFacilityAt } from "./culture/cultureLayers";
 import { hasRidershipAt } from "./subway/ridershipLayers";
+import { hasMarketAt } from "./areaLayers";
 
 type Selection = { value: unknown; point: CardPoint; pinned: boolean };
 
@@ -25,7 +26,8 @@ export function useFillCard(
         value == null ||
         map.isMoving() ||
         hasCultureFacilityAt(map, x, y) ||
-        hasRidershipAt(map, x, y)
+        hasRidershipAt(map, x, y) ||
+        hasMarketAt(map, x, y)
       ) {
         leave();
         return;

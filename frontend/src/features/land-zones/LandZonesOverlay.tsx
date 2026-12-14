@@ -6,8 +6,9 @@ import { useFillCard } from "../useFillCard";
 import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
 import type { ExpressionSpecification, Map as LibreMap } from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
+import type { Theme } from "../../lib/theme";
 import { isFeatureCollection } from "../../lib/geo";
-import { areaFillAnchor } from "../../lib/theme";
+import { areaFillAnchor } from "../areaLayers";
 import Toast from "../../ui/Toast";
 import { Note, DataDetails, Source, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
@@ -15,6 +16,10 @@ import styles from "./LandZonesOverlay.module.css";
 
 const SOURCE = "national-land-zones";
 const FILL_LAYER = "national-land-zones-fill";
+const OPACITY = {
+  dark: { normal: 0.3, muted: 0.17 },
+  light: { normal: 0.42, muted: 0.24 },
+};
 const SOURCE_URL = "https://www.eum.go.kr/web/op/sv/svItemDet.jsp?dataCd=004&dataTypeCd=SHP";
 const KINDS = [
   { key: "residential", label: "주거지역", color: "#e2cf6a" },
@@ -39,6 +44,7 @@ const FILL: ExpressionSpecification = [
 type Kind = (typeof KINDS)[number]["key"];
 type Zones = FeatureCollection<Polygon | MultiPolygon, { kind: Kind }>;
 type Props = {
+  theme: Theme;
   muted: boolean;
   pointActive: boolean;
   map: LibreMap | null;
@@ -49,6 +55,7 @@ type Props = {
 type LoadState = { request: string; status: "shown" | "empty" | "failed" };
 
 export default function LandZonesOverlay({
+  theme,
   muted,
   map,
   regionId,
@@ -95,7 +102,7 @@ export default function LandZonesOverlay({
             id: FILL_LAYER,
             source: SOURCE,
             type: "fill",
-            paint: { "fill-color": FILL, "fill-opacity": 0.48 },
+            paint: { "fill-color": FILL, "fill-opacity": 0 },
           },
           areaFillAnchor(map.getStyle().layers),
         );
@@ -114,8 +121,8 @@ export default function LandZonesOverlay({
 
   useEffect(() => {
     if (status === "shown" && map?.getLayer(FILL_LAYER))
-      map.setPaintProperty(FILL_LAYER, "fill-opacity", muted ? 0.27 : 0.48);
-  }, [map, status, muted]);
+      map.setPaintProperty(FILL_LAYER, "fill-opacity", OPACITY[theme][muted ? "muted" : "normal"]);
+  }, [map, status, theme, muted]);
 
   const { card, close } = useFillCard(map, FILL_LAYER, "kind", status === "shown" && !pointActive);
   const zone = KINDS.find(({ key }) => key === card?.value);

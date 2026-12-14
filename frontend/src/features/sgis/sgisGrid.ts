@@ -26,7 +26,7 @@ const TILE_CACHE_LIMIT = 64;
 export const formatSgisValue = (value: number) => `${formatCount(value)}명`;
 /** One stat-ramp colour per class (bins are class minimums), as drawn on the map and in the legend. */
 export function sgisColors(bins: number[], palette: MapPalette): Color[] {
-  return statClasses(bins.length, palette).map((color) => [...color, GRID_FILL_ALPHA]);
+  return statClasses(bins.length, palette.stat).map((color) => [...color, GRID_FILL_ALPHA]);
 }
 
 async function loadJson(url: string, signal: AbortSignal) {

@@ -22,7 +22,7 @@ import { dongClass, dongColor } from "../dong/dongStatistics";
 import { DongCard, DongLegend, DongRank } from "../dong/DongParts";
 import type { DongRow } from "../dong/DongParts";
 import type { DongProperties } from "../dong/dongStatistics";
-import { areaFillAnchor, MAP_PALETTE } from "../../lib/theme";
+import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import RankPanel from "../../ui/RankPanel";
 import type { RankTab } from "../../ui/RankPanel";
@@ -55,7 +55,7 @@ import { createPortal } from "react-dom";
 import { hasRidershipAt } from "../subway/ridershipLayers";
 import SchoolOverlay from "../schools/SchoolOverlay";
 import CultureOverlay from "../culture/CultureOverlay";
-import { COMMERCIAL_RENT_FILL } from "../commercial-rent/CommercialRentOverlay";
+import { areaFillAnchor, hasMarketAt } from "../areaLayers";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 
 import { usePopulation } from "../population/usePopulation";
@@ -70,6 +70,8 @@ import { formatSgisValue, SGIS_GRID_SCALES, sgisGridLayer, useSgisGrid } from ".
 
 type Props = {
   activeLayer: DockKey | null;
+  showFill: boolean;
+  showMarkets: boolean;
   muteFill: boolean;
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
   showDongs: boolean;
@@ -189,6 +191,8 @@ function progressLabel(value: LoadProgress, name: string): { text: string; perce
 }
 export default function NationalPlayback({
   activeLayer,
+  showFill,
+  showMarkets,
   muteFill,
   showDongs,
   showElevation,
@@ -263,16 +267,11 @@ export default function NationalPlayback({
   const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
   const name = selectedRegion?.name ?? "서울";
   const showLocationCounts = zoom >= 15;
-  // Keep the original point map when no thematic layer is enabled.
-  const pointOpacity = !activeLayer
-    ? 1
-    : zoom < 11
-      ? 0.19
-      : zoom < 13
-        ? 0.34
-        : zoom < 15
-          ? 0.58
-          : 0.82;
+  // A painted background needs contrast even when another legend tab is selected.
+  const boostPoints = showFill || showMarkets;
+  const overlayOpacity = zoom < 11 ? 0.19 : zoom < 13 ? 0.34 : zoom < 15 ? 0.58 : 0.82;
+  const boostedOpacity = zoom < 11 ? 0.6 : 0.9;
+  const pointOpacity = boostPoints ? boostedOpacity : activeLayer ? overlayOpacity : 1;
   const selectableBoundaries = useMemo(
     () =>
       boundaries && {
@@ -777,8 +776,12 @@ export default function NationalPlayback({
     if (!overlay.current) return;
     const openColor: Color = showElevation
       ? [...MAP_PALETTE.dark.open, 255]
-      : [...palette.open, 190];
-    const closeColor: Color = showElevation ? [255, 192, 131, 255] : [...palette.close, 220];
+      : [...palette.open, boostPoints ? 255 : 190];
+    const closeColor: Color = showElevation
+      ? [255, 192, 131, 255]
+      : showMarkets
+        ? [...palette.closeInk, 255]
+        : [...palette.close, 220];
     const openOutline: Color = [...MAP_PALETTE.dark.mapLand, 240];
     const regionLayer = selectableBoundaries
       ? new GeoJsonLayer<RegionProperties>({
@@ -789,11 +792,7 @@ export default function NationalPlayback({
           stroked: false,
           getFillColor: [0, 0, 0, 0],
           onClick: (info) => {
-            if (
-              map?.getLayer(COMMERCIAL_RENT_FILL) &&
-              map.queryRenderedFeatures([info.x, info.y], { layers: [COMMERCIAL_RENT_FILL] }).length
-            )
-              return false;
+            if (hasMarketAt(map, info.x, info.y)) return false;
             if (info.object && !hasCultureFacilityAt(map, info.x, info.y)) {
               changeRegion(info.object.properties.id);
               return true;
@@ -842,7 +841,12 @@ export default function NationalPlayback({
             stroked: false,
             getFillColor: [0, 0, 0, 0],
             onClick: (info) => {
-              if (!info.object || hasCultureFacilityAt(map, info.x, info.y)) return false;
+              if (
+                !info.object ||
+                hasCultureFacilityAt(map, info.x, info.y) ||
+                hasMarketAt(map, info.x, info.y)
+              )
+                return false;
               setPlaying(false);
               setCard({
                 kind: "dong",
@@ -868,6 +872,7 @@ export default function NationalPlayback({
               if (
                 !info.object ||
                 hasCultureFacilityAt(map, info.x, info.y) ||
+                hasMarketAt(map, info.x, info.y) ||
                 (map && hasRidershipAt(map, info.x, info.y))
               )
                 return false;
@@ -909,7 +914,12 @@ export default function NationalPlayback({
         hover.current(group ?? null, info.x, info.y);
         // Map card preview: a dong, a 읍·면·동, or a census grid cell under the pointer.
         let place: PlaceCard | null = null;
-        if (!group && !overCulture && !(map && hasRidershipAt(map, info.x, info.y))) {
+        if (
+          !group &&
+          !overCulture &&
+          !(map && hasRidershipAt(map, info.x, info.y)) &&
+          !hasMarketAt(map, info.x, info.y)
+        ) {
           const layerId = info.layer?.id;
           const point = { x: info.x, y: info.y };
           if (
@@ -951,7 +961,12 @@ export default function NationalPlayback({
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
         const feature = info.object as
           Feature<Polygon | MultiPolygon, RegionProperties> | undefined;
-        if (!feature?.properties?.id || feature.properties.id === regionId || overStation())
+        if (
+          !feature?.properties?.id ||
+          feature.properties.id === regionId ||
+          overStation() ||
+          hasMarketAt(map, info.x, info.y)
+        )
           return null;
         return {
           text: feature.properties.name + " · 클릭하여 재생 지역 변경",
@@ -977,21 +992,33 @@ export default function NationalPlayback({
                   filterCategories: [codes, [1]],
                   pickable: true,
                   filled: true,
-                  stroked: kind === 1 || showElevation,
+                  stroked: kind === 1 || boostPoints,
                   opacity: pointOpacity,
                   autoHighlight: pointOpacity < 1,
                   highlightColor: [...palette.accent, 230],
                   getRadius: 16,
-                  radiusMinPixels: pointOpacity < 1 ? 1.25 : 1.5,
+                  radiusMinPixels: boostPoints
+                    ? kind === 0
+                      ? 2
+                      : 1.6
+                    : pointOpacity < 1
+                      ? 1.25
+                      : 1.5,
                   radiusMaxPixels: 6,
                   getFillColor: kind === 0 ? openColor : [0, 0, 0, 0],
-                  getLineColor: kind === 0 && showElevation ? openOutline : closeColor,
+                  getLineColor: kind === 0 ? openOutline : closeColor,
                   updateTriggers: {
-                    getFillColor: [palette, showElevation],
-                    getLineColor: [palette, showElevation],
+                    getFillColor: [palette, showElevation, boostPoints],
+                    getLineColor: [palette, showElevation, showMarkets],
                   },
                   lineWidthUnits: "pixels",
-                  getLineWidth: showElevation ? (kind === 0 ? 0.8 : 1.6) : 1.3,
+                  getLineWidth: showElevation
+                    ? kind === 0
+                      ? 0.8
+                      : 1.6
+                    : boostPoints && kind === 0
+                      ? 0.65
+                      : 1.3,
                   onClick: (info) => {
                     if (info.index >= 0 && !hasCultureFacilityAt(map, info.x, info.y)) {
                       setPlaying(false);
@@ -1056,6 +1083,8 @@ export default function NationalPlayback({
     overlappingLocations,
     showLocationCounts,
     pointOpacity,
+    boostPoints,
+    showMarkets,
     dongFeatures,
     palette,
     theme,

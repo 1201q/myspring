@@ -1,10 +1,12 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { MAP_PALETTE, rgb, type Theme } from "../lib/theme";
 import type { DockKey } from "./layers";
 import { DOCK_LABEL, LAYER_ICON } from "./layers";
 import styles from "./InfoDock.module.css";
 import { stackMapPanel } from "./mapPanelStack";
 
 type Props = {
+  theme: Theme;
   tabs: DockKey[];
   active: DockKey;
   onTab: (key: DockKey) => void;
@@ -19,8 +21,6 @@ const ramp = (name: string, steps: (string | number)[]) => steps.map((s) => `var
 const MINI: Partial<Record<DockKey, string[]>> = {
   dong: ramp("dong-", ["neg-3", "neg-2", "neg-1", "even", "pos-1", "pos-2", "pos-3"]),
   population: ramp("stat-", [1, 2, 3, 4, 5]),
-  landPrice: ramp("stat-", [1, 2, 3, 4, 5]),
-  commercialRent: ramp("stat-", [1, 2, 3, 4, 5]),
   elevation: ramp("terrain-", [0, 1, 2, 3, 4, 5]),
   landZones: ramp("zone-", [
     "residential",
@@ -39,6 +39,7 @@ const MINI: Partial<Record<DockKey, string[]>> = {
  */
 export default function InfoDock({
   tabs,
+  theme,
   active,
   onTab,
   collapsed,
@@ -46,7 +47,10 @@ export default function InfoDock({
   bodyRef,
 }: Props) {
   if (collapsed) {
-    const mini = MINI[active];
+    const mini =
+      active === "landPrice" || active === "commercialRent"
+        ? MAP_PALETTE[theme][active].map(rgb)
+        : MINI[active];
     return (
       <div
         ref={stackMapPanel}

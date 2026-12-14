@@ -4,10 +4,12 @@ import type { LayerSpecification } from "maplibre-gl";
 
 export type Theme = "light" | "dark";
 type RGB = [number, number, number];
+type ColorRamp = [RGB, RGB, RGB, RGB, RGB];
 
 export type MapPalette = {
   open: RGB;
   close: RGB;
+  closeInk: RGB;
   accent: RGB;
   accentHex: string;
   universityHex: string;
@@ -22,7 +24,10 @@ export type MapPalette = {
   /** neg-3, neg-2, neg-1, even, pos-1, pos-2, pos-3 */
   dong: [RGB, RGB, RGB, RGB, RGB, RGB, RGB];
   dongEmpty: [number, number, number, number];
-  stat: [RGB, RGB, RGB, RGB, RGB];
+  stat: ColorRamp;
+  landPrice: ColorRamp;
+  commercialRent: ColorRamp;
+  cultureHex: string;
   statDown: [RGB, RGB, RGB];
 };
 
@@ -30,9 +35,10 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
   dark: {
     open: [65, 207, 182],
     close: [244, 166, 107],
+    closeInk: [246, 177, 130],
     accent: [138, 180, 255],
     accentHex: "#8ab4ff",
-    universityHex: "#f4cb59",
+    universityHex: "#b4f568",
     mapLand: [15, 20, 23],
     mapLandHex: "#0f1417",
     inkHex: "#eef3f1",
@@ -58,6 +64,21 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [151, 103, 191],
       [199, 146, 238],
     ],
+    landPrice: [
+      [19, 43, 57],
+      [22, 73, 97],
+      [27, 112, 145],
+      [44, 161, 195],
+      [108, 219, 243],
+    ],
+    commercialRent: [
+      [66, 49, 23],
+      [111, 76, 22],
+      [166, 113, 17],
+      [220, 164, 36],
+      [255, 223, 110],
+    ],
+    cultureHex: "#ff7999",
     statDown: [
       [42, 50, 56],
       [70, 83, 92],
@@ -67,9 +88,10 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
   light: {
     open: [19, 161, 137],
     close: [224, 122, 53],
+    closeInk: [180, 83, 17],
     accent: [47, 107, 219],
     accentHex: "#2f6bdb",
-    universityHex: "#8c5b00",
+    universityHex: "#447500",
     mapLand: [236, 238, 234],
     mapLandHex: "#eceeea",
     inkHex: "#0f1a17",
@@ -95,6 +117,21 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [140, 98, 184],
       [99, 57, 154],
     ],
+    landPrice: [
+      [214, 241, 247],
+      [158, 217, 232],
+      [82, 177, 207],
+      [22, 126, 164],
+      [5, 77, 113],
+    ],
+    commercialRent: [
+      [255, 241, 194],
+      [252, 215, 123],
+      [231, 171, 48],
+      [180, 115, 9],
+      [117, 68, 4],
+    ],
+    cultureHex: "#c52151",
     statDown: [
       [221, 226, 229],
       [179, 190, 197],
@@ -105,11 +142,6 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
 
 /** Fill opacity (0–255) for statistics fills, as for dong fills; dots are drawn above. */
 export const STAT_ALPHA = 184;
-
-/** Insert area colors below subway overlays and map labels. */
-export function areaFillAnchor(layers: readonly LayerSpecification[]) {
-  return layers.find((layer) => layer.id.startsWith("subway-") || layer.type === "symbol")?.id;
-}
 
 export function mutedBasemapPaint(layer: LayerSpecification, theme: Theme) {
   if (
@@ -135,14 +167,14 @@ export function mutedBasemapPaint(layer: LayerSpecification, theme: Theme) {
  * Colours for a number of ordered classes, spread evenly over the five stat stops (linear RGB
  * interpolation). Each metric keeps its own class count while map and legend stay identical.
  */
-export function statClasses(count: number, palette: MapPalette): RGB[] {
+export function statClasses(count: number, ramp: ColorRamp): RGB[] {
   return Array.from({ length: count }, (_, index) => {
     const at = count === 1 ? 4 : (index * 4) / (count - 1);
     const low = Math.floor(at);
     const high = Math.min(4, low + 1);
     const t = at - low;
-    const a = palette.stat[low];
-    const b = palette.stat[high];
+    const a = ramp[low];
+    const b = ramp[high];
     return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGB;
   });
 }

@@ -4,7 +4,8 @@ import type { FeatureCollection, Polygon } from "geojson";
 import type { ExpressionSpecification, GeoJSONSource, Map as LibreMap } from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
 import { isFeatureCollection } from "../../lib/geo";
-import { areaFillAnchor, MAP_PALETTE, rgb, statClasses, type Theme } from "../../lib/theme";
+import { MAP_PALETTE, rgb, statClasses, type Theme } from "../../lib/theme";
+import { areaFillAnchor } from "../areaLayers";
 import { CircleDollarSign } from "lucide-react";
 
 import { useFillCard } from "../useFillCard";
@@ -20,19 +21,24 @@ const SOURCE_URL = "https://www.data.go.kr/data/15048121/fileData.do";
 const BASE = `${import.meta.env.BASE_URL}data/land-price/202601`;
 const DETAIL_ZOOM = 12;
 const CACHE_LIMIT = 64;
-const BANDS = [0, 1, 5, 20, 70, 200, 400, 800];
-const BREAKS = [...BANDS.slice(0, -1).map(String), `${BANDS.at(-1)}+`, ""];
-function priceScale(theme: Theme) {
-  const colors = statClasses(BANDS.length, MAP_PALETTE[theme]).map(rgb);
+// Fixed thresholds in 만원/㎡ keep the same colour across districts and zoom levels.
+const DEFAULT_BANDS = [0, 1, 5, 20, 70, 200, 400, 800];
+const SEOUL_BANDS = [0, 30, 100, 250, 400, 650, 1000, 1500];
+function priceScale(theme: Theme, bands: number[]) {
+  const breaks = [...bands.slice(0, -1).map(String), `${bands.at(-1)}+`, ""];
+  const colors = statClasses(bands.length, MAP_PALETTE[theme].landPrice).map(rgb);
   const fill: ExpressionSpecification = [
     "step",
     ["number", ["get", "price"]],
     colors[0],
-    ...BANDS.slice(1).flatMap((min, i) => [min * 10000, colors[i + 1]]),
+    ...bands.slice(1).flatMap((min, i) => [min * 10000, colors[i + 1]]),
   ];
-  return { colors, fill };
+  return { colors, fill, bands, breaks };
 }
-const SCALES = { dark: priceScale("dark"), light: priceScale("light") };
+const SCALES = {
+  default: { dark: priceScale("dark", DEFAULT_BANDS), light: priceScale("light", DEFAULT_BANDS) },
+  seoul: { dark: priceScale("dark", SEOUL_BANDS), light: priceScale("light", SEOUL_BANDS) },
+};
 
 type PriceGrid = FeatureCollection<Polygon, { price: number }>;
 type Bounds = [west: number, south: number, east: number, north: number];
@@ -63,7 +69,9 @@ export default function LandPriceOverlay({
   pointActive,
   theme,
 }: Props) {
-  const { colors, fill } = SCALES[theme];
+  const seoul = regionId === "seoul";
+  const { colors, fill, bands, breaks } = SCALES[seoul ? "seoul" : "default"][theme];
+  const opacity = seoul ? (muted ? 0.26 : 0.46) : muted ? 0.37 : 0.68;
   const [attempt, setAttempt] = useState(0);
   const [scope, setScope] = useState<Scope | null>(null);
   const [indexFailed, setIndexFailed] = useState(false);
@@ -197,7 +205,7 @@ export default function LandPriceOverlay({
         id: LAYER,
         type: "fill",
         source: SOURCE,
-        paint: { "fill-opacity": 0.68 },
+        paint: { "fill-opacity": 0 },
       },
       areaFillAnchor(map.getStyle().layers),
     );
@@ -210,9 +218,9 @@ export default function LandPriceOverlay({
   useEffect(() => {
     if (map && hasTiles) {
       map.setPaintProperty(LAYER, "fill-color", fill);
-      map.setPaintProperty(LAYER, "fill-opacity", muted ? 0.37 : 0.68);
+      map.setPaintProperty(LAYER, "fill-opacity", opacity);
     }
-  }, [map, hasTiles, fill, muted]);
+  }, [map, hasTiles, fill, opacity]);
 
   useEffect(() => {
     if (hasTiles) (map?.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(grid);
@@ -225,7 +233,7 @@ export default function LandPriceOverlay({
     hasTiles && !pointActive && grid.features.length > 0,
   );
   const price = typeof card?.value === "number" ? card.value : null;
-  const band = price === null ? -1 : BANDS.findLastIndex((min) => price >= min * 10000);
+  const band = price === null ? -1 : bands.findLastIndex((min) => price >= min * 10000);
   const resolution = meters === 1000 ? "1km" : `${meters}m`;
   return (
     <>
@@ -271,11 +279,13 @@ export default function LandPriceOverlay({
                 <ClassLegend
                   label="격자별 개별공시지가"
                   colors={colors}
-                  breaks={BREAKS}
+                  breaks={breaks}
                   unit="만원/㎡"
                   activeIndex={band}
                 />
-                <Note>{resolution} 격자별 중앙값 · 재생 기간과 무관</Note>
+                <Note>
+                  {resolution} 격자별 중앙값 · {seoul && "서울 기준 구간 · "}재생 기간과 무관
+                </Note>
                 {loaded?.key === key && grid.features.length === 0 && (
                   <Note>현재 지도 범위에 표시할 격자가 없습니다.</Note>
                 )}

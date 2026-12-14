@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { X } from "lucide-react";
 import type { LayerKey, LayerState } from "./layers";
-import { LAYER_ICON, LAYER_LABEL } from "./layers";
+import { FILL_KEYS, LAYER_ICON, LAYER_LABEL } from "./layers";
 import styles from "./LayerSheet.module.css";
 import { useDismiss } from "../lib/useDismiss";
 import { stackMapPanel } from "./mapPanelStack";
@@ -14,13 +14,18 @@ const SECTIONS: { title?: string; rule?: string; radio: boolean; keys: LayerKey[
     title: "지도 칠하기",
     rule: "하나만",
     radio: true,
-    keys: ["dong", "population", "elevation", "landZones", "landPrice", "commercialRent"],
+    keys: FILL_KEYS,
   },
   {
     title: "위에 겹치기",
     rule: "여러 개",
     radio: false,
-    keys: ["subway", "schools", ...(import.meta.env.DEV ? (["culture"] as const) : [])],
+    keys: [
+      "commercialRent",
+      "subway",
+      "schools",
+      ...(import.meta.env.DEV ? (["culture"] as const) : []),
+    ],
   },
   { radio: false, keys: ["rank"] },
 ];
