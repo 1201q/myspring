@@ -67,7 +67,15 @@ import statParts from "../../ui/StatParts.module.css";
 import { StatHead, When } from "../../ui/StatParts";
 import SgisGridPanel from "../sgis/SgisGridPanel";
 import { gridBoundary } from "../sgis/gridBoundary";
-import { formatSgisValue, SGIS_GRID_SCALES, sgisGridLayer, useSgisGrid } from "../sgis/sgisGrid";
+import {
+  formatSgisValue,
+  jobRatioLabel,
+  SGIS_GRID_SCALES,
+  SGIS_METRICS,
+  sgisGridLayer,
+  useSgisGrid,
+} from "../sgis/sgisGrid";
+import type { SgisMetric } from "../sgis/sgisGrid";
 
 type Props = {
   activeLayer: DockKey | null;
@@ -124,7 +132,11 @@ type PlaceCard =
     }
   | {
       kind: "grid";
+      metric: SgisMetric;
       value: number;
+      population?: number | null;
+      workers?: number | null;
+      businesses?: number | null;
       label: string;
       year: number | null;
       point: CardPoint;
@@ -455,7 +467,7 @@ export default function NationalPlayback({
     monthYear(currentMonth),
     sgisDistrict,
   );
-  const { grid: sgisGrid, year: sgisYear, meters: sgisMeters } = sgis;
+  const { grid: sgisGrid, year: sgisYear, meters: sgisMeters, metric: sgisMetric } = sgis;
   const areaCode = areaFeature?.properties.code ?? null;
   useEffect(() => onAreaCodeChange(areaCode), [areaCode, onAreaCodeChange]);
   const areaChoices = useMemo(() => (sigunguData ? areaOptions(sigunguData) : []), [sigunguData]);
@@ -769,10 +781,19 @@ export default function NationalPlayback({
   useEffect(() => {
     gridOverlay.current?.setProps({
       layers: visibleSgisGrid
-        ? [sgisGridLayer(visibleSgisGrid, sgisMeters, palette, DONG_BACKGROUND, muteFill)]
+        ? [
+            sgisGridLayer(
+              visibleSgisGrid,
+              sgisMetric,
+              sgisMeters,
+              palette,
+              DONG_BACKGROUND,
+              muteFill,
+            ),
+          ]
         : [],
     });
-  }, [map, visibleSgisGrid, sgisMeters, palette, muteFill]);
+  }, [map, visibleSgisGrid, sgisMetric, sgisMeters, palette, muteFill]);
   useEffect(() => {
     if (!overlay.current) return;
     const openColor: Color = showElevation
@@ -951,7 +972,11 @@ export default function NationalPlayback({
             if (cell)
               place = {
                 kind: "grid",
+                metric: sgisMetric,
                 value: cell.properties.value,
+                population: cell.properties.population,
+                workers: cell.properties.workers,
+                businesses: cell.properties.businesses,
                 label: SGIS_GRID_SCALES[sgisMeters].label,
                 year: sgisYear,
                 point,
@@ -1115,6 +1140,7 @@ export default function NationalPlayback({
     populationMetric,
     populationMonth,
     sgisGrid,
+    sgisMetric,
     sgisYear,
     sgisMeters,
   ]);
@@ -1326,14 +1352,73 @@ export default function NationalPlayback({
     ) : card?.kind === "grid" && sgisGrid ? (
       <MapCard
         icon={Grid3x3}
-        layer={`인구 격자 · ${card.year === null ? "—" : `${card.year}년`}`}
+        layer={`${SGIS_METRICS[card.metric].label} 격자 · ${card.year === null ? "—" : `${card.year}년`}`}
         title={`${card.label} 격자`}
         point={card.point}
       >
-        <div className="dn-big">
-          <b className="dn-num">{formatSgisValue(card.value)}</b>
-          <small>거주인구</small>
+        <div className={cardStyles.row}>
+          <div className="dn-big">
+            <b className="dn-num">{formatSgisValue(card.value, card.metric)}</b>
+            {card.metric !== "jobRatio" && <small>{SGIS_METRICS[card.metric].label}</small>}
+          </div>
+          {card.metric === "jobRatio" && (
+            <span className="dn-tag is-flat">{jobRatioLabel(card.value)}</span>
+          )}
         </div>
+        {card.metric !== "population" && (
+          <>
+            <hr />
+            <dl className="dn-kv dn-num">
+              {card.metric !== "workers" && card.workers !== undefined && (
+                <>
+                  <dt>종사자 수</dt>
+                  <dd>
+                    {card.workers === null || card.workers === 0 ? (
+                      <span className="na">없음·비공개</span>
+                    ) : (
+                      `${formatCount(card.workers)}명`
+                    )}
+                  </dd>
+                </>
+              )}
+              {card.metric === "jobRatio" && (
+                <>
+                  <dt>거주인구</dt>
+                  <dd>
+                    {card.population === null ||
+                    card.population === undefined ||
+                    card.population === 0 ? (
+                      <span className="na">없음·비공개</span>
+                    ) : (
+                      `${formatCount(card.population)}명`
+                    )}
+                  </dd>
+                </>
+              )}
+              {card.metric !== "businesses" && card.businesses !== undefined && (
+                <>
+                  <dt>사업체 수</dt>
+                  <dd>
+                    {card.businesses === null || card.businesses === 0 ? (
+                      <span className="na">없음·비공개</span>
+                    ) : (
+                      `${formatCount(card.businesses)}개`
+                    )}
+                  </dd>
+                </>
+              )}
+              {card.workers != null &&
+                card.workers > 0 &&
+                card.businesses != null &&
+                card.businesses > 0 && (
+                  <>
+                    <dt>사업체당 종사자</dt>
+                    <dd>{(card.workers / card.businesses).toFixed(1)}명</dd>
+                  </>
+                )}
+            </dl>
+          </>
+        )}
         <p className={cardStyles.note}>국가데이터처 SGIS 격자 통계</p>
       </MapCard>
     ) : null;
@@ -1368,7 +1453,11 @@ export default function NationalPlayback({
         createPortal(
           <div className={statParts.stack}>
             <StatHead
-              title={populationTab === "dong" ? "인구 (행정동)" : "인구 (격자)"}
+              title={
+                populationTab === "dong"
+                  ? "인구 (행정동)"
+                  : `${SGIS_METRICS[sgisMetric].label} (격자)`
+              }
               when={
                 populationTab === "dong" ? (
                   <When label="기준" value={populationMonth.replace("-", ".")} linked />
