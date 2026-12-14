@@ -11,6 +11,7 @@ import { areaFillAnchor, COMMERCIAL_RENT_FILL } from "../areaLayers";
 import { ClassLegend, DataDetails, Note, Source, StatHead, When } from "../../ui/StatParts";
 import { Select, Strip, Trend } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
+import { hasSchoolAt } from "../schools/schoolLayers";
 import { hasRidershipAt } from "../subway/ridershipLayers";
 import { playbackQuarter, QUARTERS } from "./playbackQuarter";
 import MapCard from "../../ui/MapCard";
@@ -216,7 +217,7 @@ export default function CommercialRentOverlay({
     );
     const at = (event: MapLayerMouseEvent, pinned: boolean) => {
       const { x, y } = event.point;
-      if (hasCultureFacilityAt(map, x, y) || hasRidershipAt(map, x, y)) {
+      if (hasCultureFacilityAt(map, x, y) || hasSchoolAt(map, x, y) || hasRidershipAt(map, x, y)) {
         leave();
         return;
       }

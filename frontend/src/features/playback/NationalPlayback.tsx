@@ -57,6 +57,7 @@ import SchoolOverlay from "../schools/SchoolOverlay";
 import CultureOverlay from "../culture/CultureOverlay";
 import { areaFillAnchor, hasMarketAt } from "../areaLayers";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
+import { hasSchoolAt } from "../schools/schoolLayers";
 
 import { usePopulation } from "../population/usePopulation";
 import PopulationPanel from "../population/PopulationPanel";
@@ -793,7 +794,11 @@ export default function NationalPlayback({
           getFillColor: [0, 0, 0, 0],
           onClick: (info) => {
             if (hasMarketAt(map, info.x, info.y)) return false;
-            if (info.object && !hasCultureFacilityAt(map, info.x, info.y)) {
+            if (
+              info.object &&
+              !hasCultureFacilityAt(map, info.x, info.y) &&
+              !hasSchoolAt(map, info.x, info.y)
+            ) {
               changeRegion(info.object.properties.id);
               return true;
             }
@@ -844,6 +849,7 @@ export default function NationalPlayback({
               if (
                 !info.object ||
                 hasCultureFacilityAt(map, info.x, info.y) ||
+                hasSchoolAt(map, info.x, info.y) ||
                 hasMarketAt(map, info.x, info.y)
               )
                 return false;
@@ -872,6 +878,7 @@ export default function NationalPlayback({
               if (
                 !info.object ||
                 hasCultureFacilityAt(map, info.x, info.y) ||
+                hasSchoolAt(map, info.x, info.y) ||
                 hasMarketAt(map, info.x, info.y) ||
                 (map && hasRidershipAt(map, info.x, info.y))
               )
@@ -890,7 +897,8 @@ export default function NationalPlayback({
         : null;
     overlay.current.setProps({
       onHover: (info) => {
-        const overCulture = hasCultureFacilityAt(map, info.x, info.y);
+        const overOverlayPoint =
+          hasCultureFacilityAt(map, info.x, info.y) || hasSchoolAt(map, info.x, info.y);
         let group: LocationGroup | undefined;
         if (info.picked && info.layer?.id === "same-location-counts") {
           group = info.object as LocationGroup;
@@ -908,7 +916,7 @@ export default function NationalPlayback({
             );
           }
         }
-        if (group && (overCulture || (map && hasRidershipAt(map, info.x, info.y))))
+        if (group && (overOverlayPoint || (map && hasRidershipAt(map, info.x, info.y))))
           group = undefined;
         if (group) setPlaying(false);
         hover.current(group ?? null, info.x, info.y);
@@ -916,7 +924,7 @@ export default function NationalPlayback({
         let place: PlaceCard | null = null;
         if (
           !group &&
-          !overCulture &&
+          !overOverlayPoint &&
           !(map && hasRidershipAt(map, info.x, info.y)) &&
           !hasMarketAt(map, info.x, info.y)
         ) {
@@ -954,10 +962,11 @@ export default function NationalPlayback({
         setCard((current) => (current?.pinned ? current : place));
         const id = info.object?.properties?.id;
         setHoveredRegionId(typeof id === "string" && id !== regionId ? id : null);
-        if (map) map.getCanvas().style.cursor = info.picked || overCulture ? "pointer" : "";
+        if (map) map.getCanvas().style.cursor = info.picked || overOverlayPoint ? "pointer" : "";
       },
       getTooltip: (info) => {
-        if (hasCultureFacilityAt(map, info.x, info.y)) return null;
+        if (hasCultureFacilityAt(map, info.x, info.y) || hasSchoolAt(map, info.x, info.y))
+          return null;
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
         const feature = info.object as
           Feature<Polygon | MultiPolygon, RegionProperties> | undefined;
@@ -1020,7 +1029,11 @@ export default function NationalPlayback({
                       ? 0.65
                       : 1.3,
                   onClick: (info) => {
-                    if (info.index >= 0 && !hasCultureFacilityAt(map, info.x, info.y)) {
+                    if (
+                      info.index >= 0 &&
+                      !hasCultureFacilityAt(map, info.x, info.y) &&
+                      !hasSchoolAt(map, info.x, info.y)
+                    ) {
                       setPlaying(false);
                       const group = locations.get(
                         locationKey(points.pos[info.index * 2], points.pos[info.index * 2 + 1]),
@@ -1056,7 +1069,12 @@ export default function NationalPlayback({
           fontFamily: "Pretendard Variable, Pretendard, sans-serif",
           fontWeight: "bold",
           onClick: (info) => {
-            if (!info.object || hasCultureFacilityAt(map, info.x, info.y)) return false;
+            if (
+              !info.object ||
+              hasCultureFacilityAt(map, info.x, info.y) ||
+              hasSchoolAt(map, info.x, info.y)
+            )
+              return false;
             setPlaying(false);
             locationClick.current(info.object.ids, info.object.position, {
               x: info.x,

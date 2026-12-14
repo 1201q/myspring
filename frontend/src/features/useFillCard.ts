@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import type { CardPoint } from "../ui/MapCard";
 import { hasCultureFacilityAt } from "./culture/cultureLayers";
+import { hasSchoolAt } from "./schools/schoolLayers";
 import { hasRidershipAt } from "./subway/ridershipLayers";
 import { hasMarketAt } from "./areaLayers";
 
@@ -26,6 +27,7 @@ export function useFillCard(
         value == null ||
         map.isMoving() ||
         hasCultureFacilityAt(map, x, y) ||
+        hasSchoolAt(map, x, y) ||
         hasRidershipAt(map, x, y) ||
         hasMarketAt(map, x, y)
       ) {

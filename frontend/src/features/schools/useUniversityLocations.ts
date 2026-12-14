@@ -3,12 +3,34 @@ import type { Feature, Point } from "geojson";
 import { fetchJson } from "../../lib/fetchJson";
 import { formatDate } from "../../lib/format";
 
+export type UniversityEntry = {
+  code: string;
+  name: string;
+  campus: string;
+  level: string;
+  address: string;
+  foundation?: string;
+  founded?: string;
+  homepage?: string;
+  students?: number;
+  enrolled?: number;
+  quota?: number;
+  faculty?: number;
+};
+
 type UniversityData = {
   referenceDate: string;
-  locations: { coordinates: [number, number]; schools: { name: string; campus: string }[] }[];
+  statsYear?: number;
+  locations: { coordinates: [number, number]; schools: UniversityEntry[] }[];
 };
 
 const LOAD_ERROR = "대학교 위치를 불러오지 못했습니다.";
+
+export function formatUniversityName({ name, campus }: Pick<UniversityEntry, "name" | "campus">) {
+  return campus && campus !== "본교" && campus !== "분교" && !name.includes(campus)
+    ? `${name} ${campus}`
+    : name;
+}
 
 export function useUniversityLocations(
   enabled: boolean,
@@ -19,23 +41,23 @@ export function useUniversityLocations(
   const visibleLocations = useMemo(() => {
     if (!data || !locate) return null;
     const locations = data.locations.filter(({ coordinates: [lng, lat] }) => locate(lng, lat) >= 0);
-    const points = locations.map<Feature<Point>>(({ coordinates, schools }) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates },
-      properties: {
-        kind: "university",
-        level: "대학",
-        name: schools
-          .map(({ name, campus }) =>
-            campus && campus !== "본교" && campus !== "분교" && !name.includes(campus)
-              ? `${name} ${campus}`
-              : name,
-          )
-          .join("\n"),
-      },
-    }));
+    const byKey = new Map<string, UniversityEntry[]>();
+    const points = locations.map<Feature<Point>>(({ coordinates, schools }, index) => {
+      const cardKey = `univ:${schools[0]?.code ?? index}`;
+      byKey.set(cardKey, schools);
+      return {
+        type: "Feature",
+        geometry: { type: "Point", coordinates },
+        properties: {
+          cardKey,
+          kind: "university",
+          level: "대학",
+          name: schools.map(formatUniversityName).join("\n"),
+        },
+      };
+    });
     const count = locations.reduce((sum, location) => sum + location.schools.length, 0);
-    return { points, count };
+    return { points, byKey, count };
   }, [data, locate]);
 
   useEffect(() => {
@@ -61,7 +83,9 @@ export function useUniversityLocations(
 
   return {
     points: visibleLocations?.points,
+    byKey: visibleLocations?.byKey,
     referenceDate: formatDate(data?.referenceDate ?? null),
+    statsYear: data?.statsYear ?? null,
     count: visibleLocations?.count,
     error: failed ? LOAD_ERROR : "",
     retry: () => setFailed(false),
