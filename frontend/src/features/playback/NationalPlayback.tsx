@@ -54,9 +54,13 @@ import { formatCount, formatDelta } from "../../lib/format";
 import { createPortal } from "react-dom";
 import { hasRidershipAt } from "../subway/ridershipLayers";
 import SchoolOverlay from "../schools/SchoolOverlay";
+import HospitalOverlay from "../hospitals/HospitalOverlay";
+import TraditionalMarketOverlay from "../markets/TraditionalMarketOverlay";
 import CultureOverlay from "../culture/CultureOverlay";
 import { areaFillAnchor, hasMarketAt } from "../areaLayers";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
+import { hasHospitalAt } from "../hospitals/hospitalLayers";
+import { hasTraditionalMarketAt } from "../markets/marketLayers";
 import { hasSchoolAt } from "../schools/schoolLayers";
 
 import { usePopulation } from "../population/usePopulation";
@@ -89,6 +93,10 @@ type Props = {
   populationDock: HTMLElement | null;
   showSchools: boolean;
   schoolsDock: HTMLElement | null;
+  showHospitals: boolean;
+  hospitalsDock: HTMLElement | null;
+  showTraditionalMarkets: boolean;
+  traditionalMarketsDock: HTMLElement | null;
   showCulture: boolean;
   cultureDock: HTMLElement | null;
   /** 순위 패널 켜짐(레이어 시트에서). */
@@ -213,6 +221,10 @@ export default function NationalPlayback({
   populationDock,
   showSchools,
   schoolsDock,
+  showHospitals,
+  hospitalsDock,
+  showTraditionalMarkets,
+  traditionalMarketsDock,
   showCulture,
   cultureDock,
   showRanks,
@@ -805,6 +817,11 @@ export default function NationalPlayback({
         ? [...palette.closeInk, 255]
         : [...palette.close, 220];
     const openOutline: Color = [...MAP_PALETTE.dark.mapLand, 240];
+    const hasPointOverlayAt = (x: number, y: number) =>
+      hasCultureFacilityAt(map, x, y) ||
+      hasHospitalAt(map, x, y) ||
+      hasTraditionalMarketAt(map, x, y) ||
+      hasSchoolAt(map, x, y);
     const regionLayer = selectableBoundaries
       ? new GeoJsonLayer<RegionProperties>({
           id: "playback-region-selection",
@@ -815,11 +832,7 @@ export default function NationalPlayback({
           getFillColor: [0, 0, 0, 0],
           onClick: (info) => {
             if (hasMarketAt(map, info.x, info.y)) return false;
-            if (
-              info.object &&
-              !hasCultureFacilityAt(map, info.x, info.y) &&
-              !hasSchoolAt(map, info.x, info.y)
-            ) {
+            if (info.object && !hasPointOverlayAt(info.x, info.y)) {
               changeRegion(info.object.properties.id);
               return true;
             }
@@ -869,8 +882,7 @@ export default function NationalPlayback({
             onClick: (info) => {
               if (
                 !info.object ||
-                hasCultureFacilityAt(map, info.x, info.y) ||
-                hasSchoolAt(map, info.x, info.y) ||
+                hasPointOverlayAt(info.x, info.y) ||
                 hasMarketAt(map, info.x, info.y)
               )
                 return false;
@@ -898,8 +910,7 @@ export default function NationalPlayback({
             onClick: (info) => {
               if (
                 !info.object ||
-                hasCultureFacilityAt(map, info.x, info.y) ||
-                hasSchoolAt(map, info.x, info.y) ||
+                hasPointOverlayAt(info.x, info.y) ||
                 hasMarketAt(map, info.x, info.y) ||
                 (map && hasRidershipAt(map, info.x, info.y))
               )
@@ -918,8 +929,7 @@ export default function NationalPlayback({
         : null;
     overlay.current.setProps({
       onHover: (info) => {
-        const overOverlayPoint =
-          hasCultureFacilityAt(map, info.x, info.y) || hasSchoolAt(map, info.x, info.y);
+        const overOverlayPoint = hasPointOverlayAt(info.x, info.y);
         let group: LocationGroup | undefined;
         if (info.picked && info.layer?.id === "same-location-counts") {
           group = info.object as LocationGroup;
@@ -990,8 +1000,7 @@ export default function NationalPlayback({
         if (map) map.getCanvas().style.cursor = info.picked || overOverlayPoint ? "pointer" : "";
       },
       getTooltip: (info) => {
-        if (hasCultureFacilityAt(map, info.x, info.y) || hasSchoolAt(map, info.x, info.y))
-          return null;
+        if (hasPointOverlayAt(info.x, info.y)) return null;
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
         const feature = info.object as
           Feature<Polygon | MultiPolygon, RegionProperties> | undefined;
@@ -1054,11 +1063,7 @@ export default function NationalPlayback({
                       ? 0.65
                       : 1.3,
                   onClick: (info) => {
-                    if (
-                      info.index >= 0 &&
-                      !hasCultureFacilityAt(map, info.x, info.y) &&
-                      !hasSchoolAt(map, info.x, info.y)
-                    ) {
+                    if (info.index >= 0 && !hasPointOverlayAt(info.x, info.y)) {
                       setPlaying(false);
                       const group = locations.get(
                         locationKey(points.pos[info.index * 2], points.pos[info.index * 2 + 1]),
@@ -1094,12 +1099,7 @@ export default function NationalPlayback({
           fontFamily: "Pretendard Variable, Pretendard, sans-serif",
           fontWeight: "bold",
           onClick: (info) => {
-            if (
-              !info.object ||
-              hasCultureFacilityAt(map, info.x, info.y) ||
-              hasSchoolAt(map, info.x, info.y)
-            )
-              return false;
+            if (!info.object || hasPointOverlayAt(info.x, info.y)) return false;
             setPlaying(false);
             locationClick.current(info.object.ids, info.object.position, {
               x: info.x,
@@ -1432,6 +1432,26 @@ export default function NationalPlayback({
         muted={activeLayer !== null && activeLayer !== "schools"}
         enabled={showSchools}
         dock={schoolsDock}
+        map={map}
+        theme={theme}
+        zoom={zoom}
+        boundary={selectedGeometry}
+        areaName={areaName}
+      />
+      <HospitalOverlay
+        muted={activeLayer !== null && activeLayer !== "hospitals"}
+        enabled={showHospitals}
+        dock={hospitalsDock}
+        map={map}
+        theme={theme}
+        zoom={zoom}
+        boundary={selectedGeometry}
+        areaName={areaName}
+      />
+      <TraditionalMarketOverlay
+        muted={activeLayer !== null && activeLayer !== "markets"}
+        enabled={showTraditionalMarkets}
+        dock={traditionalMarketsDock}
         map={map}
         theme={theme}
         zoom={zoom}

@@ -24,6 +24,8 @@ const SECTIONS: { title?: string; rule?: string; radio: boolean; keys: LayerKey[
       "commercialRent",
       "subway",
       "schools",
+      "hospitals",
+      "markets",
       ...(import.meta.env.DEV ? (["culture"] as const) : []),
     ],
   },

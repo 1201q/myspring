@@ -43,3 +43,15 @@
 ## 문화시설
 
 [한국문화정보원 문화역세권](https://www.bigdata-culture.kr/bigdata/user/data_market/detail.do?id=f41966cf-a563-40da-875c-5c317faee505) CSV를 받은 뒤 저장소 루트에서 `python scripts/build-culture-facilities.py <CSV 경로>`를 실행합니다. 생성된 `data/culture-facilities.local.geojson`은 로컬 개발 서버에서 읽습니다. 레이어의 기준일은 CSV의 `BASE_DE`를 따릅니다.
+
+## 종합병원
+
+`hospitals.geojson`은 2026년 9월 기준 전국 상급종합병원 47곳과 종합병원 337곳(총 384곳, 좌표 유효율 100%)의 공개 좌표와 기본 정보를 담습니다. `1.병원정보서비스`와 `3.의료기관별상세정보서비스_01_시설정보` CSV를 `암호화요양기호`로 결합해 설립구분(`establishment`), 입원 병상 수(`beds`, 일반입원실·중환자실·정신과·격리·무균치료실 합계), 응급실 병상 수(`erBeds`), 총의사수(`doctors`), 전문의 수(`specialists`), 개설일(`opened`), 홈페이지(`homepage`)를 함께 수록합니다. 개폐업 재생 시점과 별개인 스냅샷이며 공공누리 제1유형(출처표시)을 따릅니다. [건강보험심사평가원 전국 병의원 및 약국 현황](https://www.data.go.kr/data/15051059/fileData.do)
+
+원본 ZIP 파일을 내려받은 뒤 저장소 루트에서 `python scripts/build-general-hospitals.py <ZIP 경로>`로 갱신합니다.
+
+## 전통시장
+
+`traditional-markets.geojson`은 2026-11-09 기준 전국 인정 전통시장 1,403곳 중 원천 WGS84 좌표가 제공된 1,382곳(좌표 미제공 21곳 제외)의 위치와 시장유형·개설주기·점포 수(`stores`)·취급품목·사용가능상품권·주차장/공중화장실 보유 여부·개설연도를 담습니다. 여기에 2026-08-04 기준 소상공인시장진흥공단 전통시장현황 CSV(1,377곳 매칭)를 결합해 아케이드(`arcade`)와 시장전용 고객주차장(`dedicatedParking`) 보유 여부를 보강했습니다. 개폐업 재생 시점과 별개인 스냅샷입니다. [소상공인시장진흥공단 전국전통시장표준데이터](https://www.data.go.kr/data/15012894/standard.do) · [소상공인시장진흥공단 전통시장현황](https://www.data.go.kr/data/15052837/fileData.do)
+
+표준데이터 JSON/CSV와 시설현황 CSV를 내려받은 뒤 저장소 루트에서 `python scripts/build-traditional-markets.py <표준데이터 경로> --facilities <전통시장현황 CSV 경로>`로 갱신합니다.

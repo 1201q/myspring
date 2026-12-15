@@ -14,6 +14,8 @@ import { DataDetails, MarkerRow, Note, Source, StatHead, When, ZoomHint } from "
 import parts from "../../ui/StatParts.module.css";
 import { Select } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
+import { hasHospitalAt } from "../hospitals/hospitalLayers";
+import { hasTraditionalMarketAt } from "../markets/marketLayers";
 import { SCHOOL_POINTS_ID } from "./schoolLayers";
 import {
   formatUniversityName,
@@ -277,7 +279,12 @@ export default function SchoolOverlay({
     const show = (event: MapLayerMouseEvent) => {
       const { x, y } = event.point;
       const pinned = event.type === "click";
-      if (map.isMoving() || hasCultureFacilityAt(map, x, y)) {
+      if (
+        map.isMoving() ||
+        hasCultureFacilityAt(map, x, y) ||
+        hasHospitalAt(map, x, y) ||
+        hasTraditionalMarketAt(map, x, y)
+      ) {
         if (!pinned) leave();
         return;
       }

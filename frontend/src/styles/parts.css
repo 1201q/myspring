@@ -489,7 +489,7 @@
 /* ---------- key / value pairs ---------- */
 .dn-kv {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr);
   row-gap: 5px;
   column-gap: 12px;
   margin: 0;
@@ -499,11 +499,13 @@
 .dn-kv dt {
   color: var(--ink-muted);
   font-weight: 500;
+  white-space: nowrap;
 }
 .dn-kv dd {
   margin: 0;
   text-align: right;
   font-weight: 600;
+  word-break: keep-all;
 }
 .dn-kv .na {
   color: var(--ink-subtle);

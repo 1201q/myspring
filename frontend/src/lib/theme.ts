@@ -28,6 +28,9 @@ export type MapPalette = {
   landPrice: ColorRamp;
   commercialRent: ColorRamp;
   cultureHex: string;
+  hospitalHex: string;
+  tertiaryHospitalHex: string;
+  marketHex: string;
   statDown: [RGB, RGB, RGB];
 };
 
@@ -79,6 +82,9 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [255, 223, 110],
     ],
     cultureHex: "#ff7999",
+    hospitalHex: "#ff6b6b",
+    tertiaryHospitalHex: "#ff3b5c",
+    marketHex: "#f5c542",
     statDown: [
       [42, 50, 56],
       [70, 83, 92],
@@ -132,6 +138,9 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [117, 68, 4],
     ],
     cultureHex: "#c52151",
+    hospitalHex: "#d93025",
+    tertiaryHospitalHex: "#9b111e",
+    marketHex: "#c27803",
     statDown: [
       [221, 226, 229],
       [179, 190, 197],

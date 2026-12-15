@@ -1,12 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import {
   CircleDollarSign,
+  Hospital,
   Landmark,
   ListOrdered,
   Map as MapIcon,
   Mountain,
   ScanLine,
   School,
+  ShoppingBasket,
   Store,
   TrainFront,
   Users,
@@ -21,6 +23,8 @@ export type LayerKey =
   | "commercialRent"
   | "subway"
   | "schools"
+  | "hospitals"
+  | "markets"
   | "culture"
   | "rank";
 /** Layers that bring a tab into the info dock when on. */
@@ -36,6 +40,8 @@ export const DEFAULT_LAYERS: LayerState = {
   commercialRent: false,
   subway: false,
   schools: false,
+  hospitals: false,
+  markets: false,
   culture: false,
   rank: true,
 };
@@ -59,6 +65,8 @@ export const DOCK_KEYS: DockKey[] = [
   "commercialRent",
   "subway",
   "schools",
+  "hospitals",
+  "markets",
   "culture",
 ];
 export const DOCK_LABEL: Record<DockKey, string> = {
@@ -70,6 +78,8 @@ export const DOCK_LABEL: Record<DockKey, string> = {
   commercialRent: "상가 임대료·공실률",
   subway: "지하철 노선",
   schools: "학교 위치",
+  hospitals: "종합병원",
+  markets: "전통시장",
   culture: "문화시설",
 };
 
@@ -84,6 +94,8 @@ export const LAYER_ICON: Record<LayerKey, LucideIcon> = {
   commercialRent: Store,
   subway: TrainFront,
   schools: School,
+  hospitals: Hospital,
+  markets: ShoppingBasket,
   culture: Landmark,
   rank: ListOrdered,
 };

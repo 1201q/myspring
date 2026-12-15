@@ -1,0 +1,22 @@
+.itemsBlock {
+  display: grid;
+  gap: 6px;
+}
+.items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.items li {
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-hover);
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 500;
+  word-break: keep-all;
+}

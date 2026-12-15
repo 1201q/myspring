@@ -79,7 +79,11 @@ export default function App() {
   const dockTabs = DOCK_KEYS.filter((key) => layers[key]);
   const activeDockTab = dockTab && dockTabs.includes(dockTab) ? dockTab : (dockTabs.at(-1) ?? null);
   const muteFill =
-    activeDockTab === "commercialRent" || activeDockTab === "schools" || activeDockTab === "culture";
+    activeDockTab === "commercialRent" ||
+    activeDockTab === "schools" ||
+    activeDockTab === "hospitals" ||
+    activeDockTab === "markets" ||
+    activeDockTab === "culture";
   // 오른쪽 열은 한 번에 하나만 펼칩니다: 레이어 시트가 열려 있으면 독은 알약으로 접힙니다.
   const dockCollapsed = dockFolded || sheetOpen;
   const dockOpen = activeDockTab !== null && !dockCollapsed;
@@ -473,6 +477,10 @@ export default function App() {
               populationDock={dockOpen && activeDockTab === "population" ? dockBody : null}
               showSchools={layers.schools}
               schoolsDock={dockOpen && activeDockTab === "schools" ? dockBody : null}
+              showHospitals={layers.hospitals}
+              hospitalsDock={dockOpen && activeDockTab === "hospitals" ? dockBody : null}
+              showTraditionalMarkets={layers.markets}
+              traditionalMarketsDock={dockOpen && activeDockTab === "markets" ? dockBody : null}
               showCulture={layers.culture}
               cultureDock={dockOpen && activeDockTab === "culture" ? dockBody : null}
               showRanks={layers.rank}
