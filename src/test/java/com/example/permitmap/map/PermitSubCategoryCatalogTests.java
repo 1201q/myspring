@@ -12,8 +12,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class PermitSubCategoryCatalogTests {
   @Test
   void resolves_known_food_business_types_and_falls_back_cleanly() {
-    assertEquals(14, PermitSubCategoryCatalog.SUB_CATEGORIES.size());
-    assertEquals(27, PermitSubCategoryCatalog.LEAF_CATEGORIES.size());
+    assertEquals(17, PermitSubCategoryCatalog.SUB_CATEGORIES.size());
+    assertEquals(30, PermitSubCategoryCatalog.LEAF_CATEGORIES.size());
     for (int i = 0; i < PermitSubCategoryCatalog.LEAF_CATEGORIES.size(); i++) {
       assertEquals(i, PermitSubCategoryCatalog.LEAF_CATEGORIES.get(i).code());
     }
@@ -22,8 +22,23 @@ class PermitSubCategoryCatalogTests {
         "general_restaurants_korean",
         PermitSubCategoryCatalog.resolveLeaf("general_restaurants", " 한식 ").id());
     assertEquals(
-        "general_restaurants_chicken_pub",
+        "general_restaurants_chicken_hof",
         PermitSubCategoryCatalog.resolveLeaf("general_restaurants", "호프/통닭").id());
+    assertEquals(
+        "general_restaurants_pub",
+        PermitSubCategoryCatalog.resolveLeaf("general_restaurants", "감성주점").id());
+    assertEquals(
+        "general_restaurants_fastfood",
+        PermitSubCategoryCatalog.resolveLeaf("general_restaurants", "패스트푸드").id());
+    assertEquals(
+        "general_restaurants_western",
+        PermitSubCategoryCatalog.resolveLeaf("general_restaurants", "경양식").id());
+    assertEquals(
+        "rest_cafes_dessert",
+        PermitSubCategoryCatalog.resolveLeaf("rest_cafes", "아이스크림").id());
+    assertEquals(
+        "rest_cafes_fastfood",
+        PermitSubCategoryCatalog.resolveLeaf("rest_cafes", "패스트푸드").id());
     assertEquals(
         "general_restaurants_snack",
         PermitSubCategoryCatalog.resolveLeaf("general_restaurants", "분식").id());
@@ -90,7 +105,7 @@ class PermitSubCategoryCatalogTests {
         .andExpect(jsonPath("$.length()").value(15));
     mvc.perform(get("/api/v1/map/subcategories"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(14))
+        .andExpect(jsonPath("$.length()").value(17))
         .andExpect(jsonPath("$[0].id").value("general_restaurants_korean"))
         .andExpect(jsonPath("$[0].parentId").value("general_restaurants"));
   }

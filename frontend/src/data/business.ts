@@ -1,4 +1,5 @@
 import { fetchJson } from "../lib/fetchJson.ts";
+import { displayCategoryForLeaf } from "./displayCategories.ts";
 
 export type PermitLifecycleTag = "NORMAL" | "TEMPORARY" | "SAME_DAY_CANCEL";
 
@@ -82,11 +83,17 @@ export function businessLifecycleLabel(tag: PermitLifecycleTag): string | null {
   return null;
 }
 
-/** Returns display category + raw permit origin (e.g. primary "편의점", origin "휴게음식점 · 기타 휴게음식점"). */
+/** Returns display group + raw permit origin (e.g. primary "카페·디저트", origin "휴게음식점 · 다방"). */
 export function businessCategoryDisplay(
   b: Pick<
     Business,
-    "categoryId" | "categoryName" | "subCategoryName" | "businessType" | "name" | "brandReclassified"
+    | "categoryId"
+    | "categoryName"
+    | "subCategoryId"
+    | "subCategoryName"
+    | "businessType"
+    | "name"
+    | "brandReclassified"
   >,
 ): { primary: string; origin: string | null; brandReclassified: boolean } {
   const catName = b.categoryName || CATEGORY_FALLBACK_NAMES[b.categoryId] || null;
@@ -94,6 +101,23 @@ export function businessCategoryDisplay(
   const originParts = [catName, rawType && rawType !== catName ? rawType : null].filter(Boolean);
   const origin = originParts.length ? originParts.join(" · ") : null;
 
+  if (b.subCategoryId) {
+    const groupName = displayCategoryForLeaf(b.subCategoryId)?.name ?? b.subCategoryName ?? null;
+    if (groupName) {
+      return {
+        primary: groupName,
+        origin: origin && origin !== groupName ? origin : null,
+        brandReclassified: !!b.brandReclassified,
+      };
+    }
+  }
+  if (b.categoryId === "rest_cafes" && b.name && CVS_BRAND_PREFIX.test(b.name.trim())) {
+    return {
+      primary: "편의점",
+      origin: origin && origin !== "편의점" ? origin : null,
+      brandReclassified: rawType !== "편의점",
+    };
+  }
   if (b.subCategoryName) {
     return {
       primary: b.subCategoryName,
@@ -101,16 +125,12 @@ export function businessCategoryDisplay(
       brandReclassified: !!b.brandReclassified,
     };
   }
-  if (
-    b.categoryId === "rest_cafes" &&
-    b.name &&
-    CVS_BRAND_PREFIX.test(b.name.trim())
-  ) {
-    const reclassified = rawType !== "편의점";
+  const directGroup = displayCategoryForLeaf(b.categoryId);
+  if (directGroup && directGroup.name !== catName) {
     return {
-      primary: "편의점",
-      origin: origin && origin !== "편의점" ? origin : null,
-      brandReclassified: reclassified,
+      primary: directGroup.name,
+      origin: origin && origin !== directGroup.name ? origin : null,
+      brandReclassified: false,
     };
   }
   if (rawType) {

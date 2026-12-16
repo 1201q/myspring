@@ -120,7 +120,7 @@ class NationalPlaybackTests {
     var summary = manifests.getFirst().exportSummary();
     assertEquals(new NationalPlaybackService.ExportSummary(16, 2, 2, 2, 10), summary);
     for (var manifest : manifests) {
-      assertEquals(27, manifest.categories().size());
+      assertEquals(30, manifest.categories().size());
       assertEquals("general_restaurants", manifest.categories().getFirst().parentId());
       assertEquals("general_restaurants_korean", manifest.categories().getFirst().id());
       assertEquals(sourceAsOf.toString(), manifest.sourceAsOf());

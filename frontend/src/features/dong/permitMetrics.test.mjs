@@ -41,10 +41,13 @@ const sampleLeaves = [
     parentId: "rest_cafes",
   },
   { code: 3, id: "pharmacies", name: "약국", categoryId: "pharmacies" },
+  { code: 4, id: "rest_cafes_dabang", name: "다방", categoryId: "rest_cafes", parentId: "rest_cafes" },
+  { code: 5, id: "bakeries", name: "제과점영업", categoryId: "bakeries" },
 ];
 
-test("leaf selection resolves all, parent category, and specific sub-category cleanly", () => {
-  assert.deepEqual(matchingLeafCodes(sampleLeaves, "", ""), [0, 1, 2, 3]);
+test("leaf selection resolves all, display group, parent category, and specific sub-category cleanly", () => {
+  assert.deepEqual(matchingLeafCodes(sampleLeaves, "", ""), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(matchingLeafCodes(sampleLeaves, "cafe_dessert"), [2, 4, 5]);
   assert.deepEqual(matchingLeafCodes(sampleLeaves, "general_restaurants", ""), [0, 1]);
   assert.deepEqual(
     matchingLeafCodes(sampleLeaves, "general_restaurants", "general_restaurants_snack"),
@@ -144,7 +147,26 @@ test("business lifecycle and origin formatting distinguish temporary permits and
     }),
     { primary: "편의점", origin: "휴게음식점 · 기타 휴게음식점", brandReclassified: true },
   );
-  // Client fallback when running against an older backend response without subCategoryName
+  assert.deepEqual(
+    businessCategoryDisplay({
+      categoryId: "rest_cafes",
+      categoryName: "휴게음식점",
+      subCategoryId: "rest_cafes_dabang",
+      subCategoryName: "다방",
+      businessType: "다방",
+      name: "옛다방",
+    }),
+    { primary: "카페·디저트", origin: "휴게음식점 · 다방", brandReclassified: false },
+  );
+  assert.deepEqual(
+    businessCategoryDisplay({
+      categoryId: "bakeries",
+      categoryName: "제과점영업",
+      businessType: "제과점영업",
+      name: "동네빵집",
+    }),
+    { primary: "카페·디저트", origin: "제과점영업", brandReclassified: false },
+  );
   assert.deepEqual(
     businessCategoryDisplay({
       categoryId: "rest_cafes",
@@ -161,7 +183,7 @@ test("all 16 published permit-metrics snapshots have intact SHA-256 provenance a
   );
   assert.equal(source.version, 1);
   assert.equal(source.assets.length, 16);
-  assert.equal(source.leafCount, 27);
+  assert.equal(source.leafCount, 30);
 
   for (const asset of source.assets) {
     const bytes = await readFile(

@@ -37,14 +37,13 @@ import { holdMobileSlot } from "../ui/mobileSlot";
 import { DEFAULT_LAYERS, DOCK_KEYS, FILL_KEYS, toggleLayerState } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
 import type { RankTab } from "../ui/RankPanel";
+import { DISPLAY_CATEGORIES } from "../data/displayCategories";
 import { MAP_PALETTE, mutedBasemapPaint } from "../lib/theme";
 import type { Theme } from "../lib/theme";
 
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
 maplibregl.setWorkerUrl(mapWorkerUrl);
 
-type Category = { id: string; name: string };
-type SubCategory = { id: string; parentId: string; name: string };
 /** 선택한 업소 표시 레이어에 테마 색을 칠합니다. */
 function applySelectedPaint(map: maplibregl.Map, palette: MapPalette) {
   map.setPaintProperty("selected-business-halo", "circle-color", palette.accentHex);
@@ -166,36 +165,7 @@ export default function App() {
     };
   }, [mapInstance, clearSelection]);
   const [mapError, setMapError] = useState("");
-  const [attempt, setAttempt] = useState(0);
   const [category, setCategory] = useState("");
-  const [subCategory, setSubCategory] = useState("");
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [subCategories, setSubCategories] = useState<SubCategory[]>([]);
-  const [categoryError, setCategoryError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function loadCategories() {
-      try {
-        const [catRes, subRes] = await Promise.all([
-          fetch("/api/v1/map/categories", { signal: controller.signal }),
-          fetch("/api/v1/map/subcategories", { signal: controller.signal }).catch(() => null),
-        ]);
-        if (!catRes.ok) throw new Error("업종 목록 조회 실패");
-        const result: Category[] = await catRes.json();
-        const subs: SubCategory[] = subRes?.ok ? await subRes.json() : [];
-        if (!controller.signal.aborted) {
-          setCategories(result);
-          setSubCategories(Array.isArray(subs) ? subs : []);
-          setCategoryError("");
-        }
-      } catch {
-        if (!controller.signal.aborted) setCategoryError("업종 목록을 불러오지 못했습니다.");
-      }
-    }
-    void loadCategories();
-    return () => controller.abort();
-  }, [attempt]);
 
   useEffect(() => {
     if (!container.current) return;
@@ -512,24 +482,13 @@ export default function App() {
               onMonthChange={setPlaybackMonth}
               zoom={zoom}
               category={category}
-              categories={categories}
-              subCategory={subCategory}
-              subCategories={subCategories}
-              categoryError={categoryError}
+              categories={DISPLAY_CATEGORIES}
+              categoryError=""
               onCategoryChange={(value) => {
                 clearSelection();
                 setCategory(value);
-                setSubCategory((current) =>
-                  value && subCategories.some((s) => s.id === current && s.parentId === value)
-                    ? current
-                    : "",
-                );
               }}
-              onSubCategoryChange={(value) => {
-                clearSelection();
-                setSubCategory(value);
-              }}
-              onRetryCategories={() => setAttempt((value) => value + 1)}
+              onRetryCategories={() => {}}
               onClearSelection={clearSelection}
               onSelectLocation={pinLocation}
               onHoverLocation={hoverLocation}

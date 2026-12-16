@@ -1,5 +1,6 @@
 // Rank tab 업종: totals for the filter, then every category by openings (design system: RankPanel).
 import { RankFoot, RankRows, RankScope, RankStats } from "../../ui/RankList";
+import { displayCategoryById } from "../../data/displayCategories";
 import { formatCount } from "../../lib/format";
 
 export type BizRow = { id: string; code: number; name: string; open: number; close: number };
@@ -28,12 +29,13 @@ export default function BizRank({
   note?: string;
 }) {
   const scale = Math.max(1, ...rows.map((r) => Math.max(r.open, r.close)));
-  const selected = rows.find((r) => r.id === category);
+  const selectedName =
+    rows.find((r) => r.id === category)?.name ?? (category ? displayCategoryById(category)?.name : null);
   return (
     <>
       <RankScope>
         <b>
-          {regionName} {selected ? `· ${selected.name}` : "전체"}
+          {regionName} {selectedName ? `· ${selectedName}` : "전체"}
         </b>{" "}
         · {period}
       </RankScope>
@@ -73,7 +75,8 @@ export default function BizRank({
         </span>
         <span style={{ marginLeft: "auto" }}>행을 누르면 업종 필터</span>
         <span style={{ flexBasis: "100%" }}>
-          {cumulative ? "누적" : "선택 기간"} 신고 건수 · 영업 중인 업소 수와 다를 수 있습니다.
+          {cumulative ? "누적" : "선택 기간"} 업태 재분류 기준 · 기타 일반·휴게음식점은 순위에서
+          제외(전체 합계 포함). 원천 인허가 종류별 공식 건수와 다를 수 있습니다.
           {note && ` ${note}`}
         </span>
       </RankFoot>

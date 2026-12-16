@@ -48,7 +48,12 @@ import { polygonsOf, ringBounds } from "../../lib/geo";
 import { rgb } from "../../lib/theme";
 import styles from "./NationalPlayback.module.css";
 import FilterCapsule from "../../ui/FilterCapsule";
-import type { SubCategoryOption } from "../../ui/FilterCapsule";
+import {
+  displayCategoryById,
+  displayCategoryForLeaf,
+  resolveManifestCodes,
+} from "../../data/displayCategories";
+import type { DisplayCategory } from "../../data/displayCategories";
 import {
   areaBounds,
   areaDongMask,
@@ -134,12 +139,9 @@ type Props = {
   map: LibreMap | null;
   zoom: number;
   category: string;
-  categories: { id: string; name: string }[];
-  subCategory: string;
-  subCategories: SubCategoryOption[];
+  categories: readonly DisplayCategory[];
   categoryError: string;
   onCategoryChange: (value: string) => void;
-  onSubCategoryChange: (value: string) => void;
   onRetryCategories: () => void;
   onSelectLocation: (
     ids: number[],
@@ -261,11 +263,8 @@ export default function NationalPlayback({
   zoom,
   category,
   categories,
-  subCategory,
-  subCategories,
   categoryError,
   onCategoryChange,
-  onSubCategoryChange,
   onRetryCategories,
   onSelectLocation,
   onClearSelection,
@@ -476,25 +475,20 @@ export default function NationalPlayback({
   const displayedMonth = data ? currentMonth : null;
   useEffect(() => onMonthChange(displayedMonth), [displayedMonth, onMonthChange]);
   const from = unit === 0 ? min : Math.max(min, currentMonth - unit + 1);
-  const codes = useMemo(() => {
-    const cats = data?.manifest.categories ?? [];
-    if (subCategory) {
-      const exact = cats.filter((c) => c.id === subCategory).map((c) => c.code);
-      if (exact.length) return exact;
-    }
-    if (category) {
-      return cats
-        .filter((c) => c.id === category || c.parentId === category)
-        .map((c) => c.code);
-    }
-    return cats.map((c) => c.code);
-  }, [data, category, subCategory]);
-  const playbackHasSubCategory =
-    !!subCategory && !!data?.manifest.categories.some((c) => c.id === subCategory);
-  const subCategoryFallbackNote =
-    subCategory && data && !playbackHasSubCategory
-      ? "세부 업태는 원장 지표(영업 점포·회전율·생존율)에 반영됩니다. 재생 점과 순증은 대분류 기준입니다."
-      : undefined;
+  const codes = useMemo(
+    () => resolveManifestCodes(data?.manifest.categories ?? [], category),
+    [data, category],
+  );
+  const subCategoryFallbackNote = useMemo(() => {
+    if (!category || !data) return undefined;
+    const group = displayCategoryById(category);
+    if (!group) return undefined;
+    const leafSet = new Set(group.leafIds);
+    const exactMatch = data.manifest.categories.some((c) => leafSet.has(c.id));
+    return exactMatch
+      ? undefined
+      : "세부 업태는 원장 지표(영업 점포·회전율·생존율)에 반영됩니다. 재생 점과 순증은 대분류 기준입니다.";
+  }, [category, data]);
   const sigunguData = sigungu?.regionId === regionId ? sigungu.data : null;
   const areaFeature =
     (area?.regionId === regionId &&
@@ -532,20 +526,10 @@ export default function NationalPlayback({
     includeTemporary,
   );
   const permitMetrics = usePermitMetrics(showDongs, regionId, dong.boundaries);
-  const effectiveSubCategories = useMemo<SubCategoryOption[]>(() => {
-    if (subCategories.length) return subCategories;
-    if (!permitMetrics.data) return [];
-    return permitMetrics.data.leaves
-      .filter((leaf): leaf is typeof leaf & { parentId: string } => !!leaf.parentId)
-      .map((leaf) => ({ id: leaf.id, parentId: leaf.parentId, name: leaf.name }));
-  }, [subCategories, permitMetrics.data]);
   const scopeLabel = useMemo(() => {
     if (!category) return "전체 업종";
-    const parent = categories.find((c) => c.id === category)?.name ?? category;
-    if (!subCategory) return parent;
-    const child = effectiveSubCategories.find((s) => s.id === subCategory)?.name;
-    return child ? `${parent} · ${child}` : parent;
-  }, [category, categories, subCategory, effectiveSubCategories]);
+    return displayCategoryById(category)?.name ?? category;
+  }, [category]);
   const population = usePopulation(showPopulation || showDongs, regionId);
   const populationMonth = formatMonth(currentMonth).replace(".", "-");
   const populationMonthIndex = population.data?.months.indexOf(populationMonth) ?? -1;
@@ -690,11 +674,8 @@ export default function NationalPlayback({
     return { month: dataset.months[idx]!.replace("-", "."), byDong };
   }, [population.data, permitMetrics.data]);
   const ledgerLeafCodes = useMemo(
-    () =>
-      permitMetrics.data
-        ? matchingLeafCodes(permitMetrics.data.leaves, category, subCategory)
-        : [],
-    [permitMetrics.data, category, subCategory],
+    () => (permitMetrics.data ? matchingLeafCodes(permitMetrics.data.leaves, category) : []),
+    [permitMetrics.data, category],
   );
   const dongFeatures = useMemo(
     () =>
@@ -1288,7 +1269,7 @@ export default function NationalPlayback({
   ]);
   useEffect(() => {
     onClearSelection();
-  }, [currentMonth, unit, category, subCategory, includeTemporary, regionId, areaCode, onClearSelection]);
+  }, [currentMonth, unit, category, includeTemporary, regionId, areaCode, onClearSelection]);
   // A pinned map card stays where it was pressed; moving the map closes it.
   useEffect(() => {
     if (!map) return;
@@ -1307,7 +1288,7 @@ export default function NationalPlayback({
     }, 700 / speed);
     return () => window.clearTimeout(timer);
   }, [playing, data, max, currentMonth, unit, speed]);
-  // 현재 기간의 업종 id별 개업 건수. 업종 시트에 씁니다.
+  // 현재 기간의 표시 그룹 id별 개업 건수. 업종 시트에 씁니다.
   const categoryCounts = useMemo(() => {
     if (!data || !monthlyCounts) return null;
     const m = data.manifest,
@@ -1315,8 +1296,8 @@ export default function NationalPlayback({
       counts = new Map<string, number>();
     for (const c of m.categories) {
       const open = sumRange(monthlyCounts, n, from - min, currentMonth - min, c.code).open;
-      counts.set(c.id, (counts.get(c.id) ?? 0) + open);
-      if (c.parentId) counts.set(c.parentId, (counts.get(c.parentId) ?? 0) + open);
+      const groupId = displayCategoryForLeaf(c.id)?.id ?? c.id;
+      counts.set(groupId, (counts.get(groupId) ?? 0) + open);
     }
     return counts;
   }, [data, monthlyCounts, from, currentMonth, min]);
@@ -1327,7 +1308,7 @@ export default function NationalPlayback({
         : null,
     [data, max, monthlyCounts, codes],
   );
-  // 순위 패널용 업종 행. 리프(세부 업태) 재생 매니페스트일 때도 대분류 15개로 합산해 보여 줍니다.
+  // 순위 패널용 업태 재분류 그룹. 기타 일반·휴게음식점은 순위에서 제외하되 전체 합계(opens/closes)에는 포함합니다.
   const leafRows = useMemo(() => {
     if (!data || !monthlyCounts) return [];
     const m = data.manifest,
@@ -1339,28 +1320,31 @@ export default function NationalPlayback({
   }, [data, monthlyCounts, from, currentMonth, min]);
   const allRows = useMemo(() => {
     if (!leafRows.length) return [];
-    const hasSubLeaves = leafRows.some((r) => !!r.parentId);
-    if (!hasSubLeaves) return [...leafRows].sort((a, b) => b.open - a.open);
-    const nameById = new Map(categories.map((c) => [c.id, c.name]));
-    const grouped = new Map<string, { id: string; code: number; name: string; open: number; close: number }>();
+    const grouped = new Map<
+      string,
+      { id: string; code: number; name: string; open: number; close: number }
+    >();
     for (const row of leafRows) {
-      const topId = row.parentId ?? row.id;
-      const existing = grouped.get(topId);
+      const group = displayCategoryForLeaf(row.id);
+      if (group?.excludeFromRank) continue;
+      const groupId = group?.id ?? row.id;
+      const groupName = group?.name ?? row.name;
+      const existing = grouped.get(groupId);
       if (existing) {
         existing.open += row.open;
         existing.close += row.close;
       } else {
-        grouped.set(topId, {
-          id: topId,
+        grouped.set(groupId, {
+          id: groupId,
           code: grouped.size,
-          name: nameById.get(topId) ?? row.name,
+          name: groupName,
           open: row.open,
           close: row.close,
         });
       }
     }
     return [...grouped.values()].sort((a, b) => b.open - a.open);
-  }, [leafRows, categories]);
+  }, [leafRows]);
   const rows = useMemo(() => leafRows.filter((row) => codes.includes(row.code)), [leafRows, codes]);
   const opens = rows.reduce((sum, row) => sum + row.open, 0),
     closes = rows.reduce((sum, row) => sum + row.close, 0);
@@ -1784,12 +1768,6 @@ export default function NationalPlayback({
         onCategoryChange={(value) => {
           setPlaying(false);
           onCategoryChange(value);
-        }}
-        subCategories={effectiveSubCategories}
-        subCategory={subCategory}
-        onSubCategoryChange={(value) => {
-          setPlaying(false);
-          onSubCategoryChange(value);
         }}
         categoryCounts={categoryCounts}
         categoryError={categoryError}

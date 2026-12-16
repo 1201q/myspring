@@ -1,6 +1,7 @@
 import type { DongBoundaries } from "./dongStatistics";
 import type { MapPalette } from "../../lib/theme";
 import { STAT_ALPHA } from "../../lib/theme.ts";
+import { displayCategoryById } from "../../data/displayCategories.ts";
 
 export type PermitLeaf = {
   code: number;
@@ -109,15 +110,22 @@ export type DongLedgerSummary = {
 
 export function matchingLeafCodes(
   leaves: PermitLeaf[],
-  category: string,
-  subCategory: string,
+  categoryOrGroup: string,
+  subCategory = "",
 ): number[] {
   if (subCategory) {
     const match = leaves.find((l) => l.id === subCategory);
     return match ? [match.code] : [];
   }
-  if (category) {
-    return leaves.filter((l) => l.categoryId === category).map((l) => l.code);
+  if (categoryOrGroup) {
+    const group = displayCategoryById(categoryOrGroup);
+    if (group) {
+      const leafSet = new Set(group.leafIds);
+      return leaves.filter((l) => leafSet.has(l.id)).map((l) => l.code);
+    }
+    return leaves
+      .filter((l) => l.categoryId === categoryOrGroup || l.id === categoryOrGroup)
+      .map((l) => l.code);
   }
   return leaves.map((l) => l.code);
 }

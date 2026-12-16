@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "subCategories": [
     {
       "id": "general_restaurants_korean",
@@ -9,17 +9,17 @@
       "fallback": false
     },
     {
-      "id": "general_restaurants_chicken_pub",
+      "id": "general_restaurants_chicken_hof",
       "parentId": "general_restaurants",
-      "name": "치킨·호프·주점",
-      "businessTypes": [
-        "호프/통닭",
-        "통닭(치킨)",
-        "정종/대포집/소주방",
-        "감성주점",
-        "라이브카페",
-        "간이주점"
-      ],
+      "name": "치킨·호프",
+      "businessTypes": ["호프/통닭", "통닭(치킨)"],
+      "fallback": false
+    },
+    {
+      "id": "general_restaurants_pub",
+      "parentId": "general_restaurants",
+      "name": "주점",
+      "businessTypes": ["정종/대포집/소주방", "감성주점", "라이브카페", "간이주점"],
       "fallback": false
     },
     {
@@ -32,14 +32,20 @@
     {
       "id": "general_restaurants_western",
       "parentId": "general_restaurants",
-      "name": "양식·패스트푸드",
+      "name": "양식·세계요리",
       "businessTypes": [
         "경양식",
-        "패스트푸드",
         "외국음식전문점(인도,태국등)",
         "뷔페식",
         "패밀리레스트랑"
       ],
+      "fallback": false
+    },
+    {
+      "id": "general_restaurants_fastfood",
+      "parentId": "general_restaurants",
+      "name": "패스트푸드",
+      "businessTypes": ["패스트푸드"],
       "fallback": false
     },
     {
@@ -78,10 +84,10 @@
       "fallback": false
     },
     {
-      "id": "rest_cafes_general_food",
+      "id": "rest_cafes_dessert",
       "parentId": "rest_cafes",
-      "name": "일반조리·푸드트럭",
-      "businessTypes": ["일반조리판매", "푸드트럭"],
+      "name": "과자점·아이스크림",
+      "businessTypes": ["과자점", "아이스크림"],
       "fallback": false
     },
     {
@@ -92,6 +98,13 @@
       "fallback": false
     },
     {
+      "id": "rest_cafes_fastfood",
+      "parentId": "rest_cafes",
+      "name": "패스트푸드",
+      "businessTypes": ["패스트푸드"],
+      "fallback": false
+    },
+    {
       "id": "rest_cafes_convenience",
       "parentId": "rest_cafes",
       "name": "편의점",
@@ -99,10 +112,10 @@
       "fallback": false
     },
     {
-      "id": "rest_cafes_fastfood_dessert",
+      "id": "rest_cafes_general_food",
       "parentId": "rest_cafes",
-      "name": "패스트푸드·디저트",
-      "businessTypes": ["패스트푸드", "과자점", "아이스크림"],
+      "name": "일반조리·푸드트럭",
+      "businessTypes": ["일반조리판매", "푸드트럭"],
       "fallback": false
     },
     {
