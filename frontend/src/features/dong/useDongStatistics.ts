@@ -13,6 +13,7 @@ export function useDongStatistics(
   codes: number[],
   /** Code of the dong whose 12 months the map card shows, or null. */
   detailCode: string | null = null,
+  includeTemporary = true,
 ) {
   const worker = useRef<Worker | null>(null),
     request = useRef(0);
@@ -36,7 +37,7 @@ export function useDongStatistics(
     attempt: number;
     message: string;
   } | null>(null);
-  const key = JSON.stringify([from, to, codes]);
+  const key = JSON.stringify([from, to, codes, includeTemporary]);
   const detailRequest = useRef(0);
   const [detail, setDetail] = useState<{
     datasetKey: string;
@@ -135,14 +136,15 @@ export function useDongStatistics(
       from,
       to,
       codes,
+      includeTemporary,
     });
-  }, [enabled, state, datasetKey, from, to, codes, key, attempt]);
+  }, [enabled, state, datasetKey, from, to, codes, includeTemporary, key, attempt]);
   const detailDong = useMemo(() => {
     if (!detailCode || !state) return null;
     const index = state.boundaries.features.findIndex((f) => f.properties.code === detailCode);
     return index < 0 ? null : index;
   }, [detailCode, state]);
-  const detailKey = JSON.stringify([detailDong, to, codes]);
+  const detailKey = JSON.stringify([detailDong, to, codes, includeTemporary]);
   useEffect(() => {
     if (
       detailDong === null ||
@@ -160,8 +162,9 @@ export function useDongStatistics(
       dong: detailDong,
       to,
       codes,
+      includeTemporary,
     });
-  }, [detailDong, detailKey, enabled, state, datasetKey, attempt, to, codes]);
+  }, [detailDong, detailKey, enabled, state, datasetKey, attempt, to, codes, includeTemporary]);
   const current =
     enabled &&
     state?.datasetKey === datasetKey &&

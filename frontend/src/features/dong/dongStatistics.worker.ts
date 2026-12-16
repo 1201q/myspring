@@ -13,7 +13,15 @@ self.onmessage = (
         max: number;
         categories: number;
       }
-    | { type: "query"; request: number; key: string; from: number; to: number; codes: number[] }
+    | {
+        type: "query";
+        request: number;
+        key: string;
+        from: number;
+        to: number;
+        codes: number[];
+        includeTemporary: boolean;
+      }
     | {
         type: "detail";
         request: number;
@@ -21,6 +29,7 @@ self.onmessage = (
         dong: number;
         to: number;
         codes: number[];
+        includeTemporary: boolean;
       }
   >,
 ) => {
@@ -46,14 +55,14 @@ self.onmessage = (
         type: "detail",
         request: data.request,
         key: data.key,
-        detail: query.detail(data.dong, data.to, data.codes),
+        detail: query.detail(data.dong, data.to, data.codes, data.includeTemporary),
       });
     } else if (query && data.type === "query") {
       self.postMessage({
         type: "result",
         request: data.request,
         key: data.key,
-        result: query(data.from, data.to, data.codes),
+        result: query(data.from, data.to, data.codes, data.includeTemporary),
       });
     }
   } catch {

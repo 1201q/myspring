@@ -29,7 +29,7 @@ const SECTIONS: { title?: string; rule?: string; radio: boolean; keys: LayerKey[
       ...(import.meta.env.DEV ? (["culture"] as const) : []),
     ],
   },
-  { radio: false, keys: ["rank"] },
+  { radio: false, keys: ["rank", "temporary"] },
 ];
 
 type Props = {

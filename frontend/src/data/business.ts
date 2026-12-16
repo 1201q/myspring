@@ -1,8 +1,15 @@
-import { fetchJson } from "../lib/fetchJson";
+import { fetchJson } from "../lib/fetchJson.ts";
+
+export type PermitLifecycleTag = "NORMAL" | "TEMPORARY" | "SAME_DAY_CANCEL";
 
 export type Business = {
   id: number;
   categoryId: string;
+  categoryName?: string | null;
+  subCategoryId?: string | null;
+  subCategoryName?: string | null;
+  brandReclassified?: boolean;
+  lifecycleTag?: PermitLifecycleTag;
   name: string;
   businessType: string | null;
   roadAddress: string | null;
@@ -15,7 +22,108 @@ export type Business = {
   sourceUrl: string | null;
 };
 
-/** 변환이 끝난 유효한 지도 좌표가 있는지??? */
+const CATEGORY_FALLBACK_NAMES: Record<string, string> = {
+  general_restaurants: "일반음식점",
+  rest_cafes: "휴게음식점",
+  bakeries: "제과점영업",
+  beauty_salons: "미용업",
+  barber_shops: "이용업",
+  laundries: "세탁업",
+  public_baths: "목욕장업",
+  hospitals: "병원",
+  clinics: "의원",
+  pharmacies: "약국",
+  optical_shops: "안경업",
+  karaoke_rooms: "노래연습장업",
+  fitness_centers: "체력단련장업",
+  billiard_halls: "당구장업",
+  lodgings: "숙박업",
+};
+
+const MAX_TEMPORARY_DAYS = 45;
+const MS_PER_DAY = 86_400_000;
+const CVS_BRAND_PREFIX =
+  /^(?:GS\s*25|지에스\s*25|(?:CU|씨유)(?![A-Za-z0-9])|세븐\s*일레븐|7-?ELEVEN|이마트\s*24|emart\s*24|미니스[톱탑]|MINISTOP|스토리웨이|STORYWAY|씨스페이스|C-?SPACE|바이더웨이|BUY\s*THE\s*WAY|위드미|WITH\s*ME)/i;
+
+function parseIsoDay(value: string | null): number | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Classifies lifecycle noise using the server tag when present, with identical client fallback
+ * (0-day cancel, 1–45d short closure, or explicit '한시적'/'(한시)' keyword).
+ */
+export function businessLifecycle(b: Pick<Business, "lifecycleTag" | "name" | "permittedAt" | "closedAt">): PermitLifecycleTag {
+  if (
+    b.lifecycleTag === "NORMAL" ||
+    b.lifecycleTag === "TEMPORARY" ||
+    b.lifecycleTag === "SAME_DAY_CANCEL"
+  ) {
+    return b.lifecycleTag;
+  }
+  const openMs = parseIsoDay(b.permittedAt);
+  const closeMs = parseIsoDay(b.closedAt);
+  if (openMs !== null && closeMs !== null && closeMs >= openMs) {
+    const days = Math.round((closeMs - openMs) / MS_PER_DAY);
+    if (days === 0) return "SAME_DAY_CANCEL";
+    if (days <= MAX_TEMPORARY_DAYS) return "TEMPORARY";
+  }
+  if (b.name && (b.name.includes("한시적") || b.name.includes("(한시)"))) {
+    return "TEMPORARY";
+  }
+  return "NORMAL";
+}
+
+export function businessLifecycleLabel(tag: PermitLifecycleTag): string | null {
+  if (tag === "TEMPORARY") return "한시·단기";
+  if (tag === "SAME_DAY_CANCEL") return "당일 폐업";
+  return null;
+}
+
+/** Returns display category + raw permit origin (e.g. primary "편의점", origin "휴게음식점 · 기타 휴게음식점"). */
+export function businessCategoryDisplay(
+  b: Pick<
+    Business,
+    "categoryId" | "categoryName" | "subCategoryName" | "businessType" | "name" | "brandReclassified"
+  >,
+): { primary: string; origin: string | null; brandReclassified: boolean } {
+  const catName = b.categoryName || CATEGORY_FALLBACK_NAMES[b.categoryId] || null;
+  const rawType = b.businessType?.trim() || null;
+  const originParts = [catName, rawType && rawType !== catName ? rawType : null].filter(Boolean);
+  const origin = originParts.length ? originParts.join(" · ") : null;
+
+  if (b.subCategoryName) {
+    return {
+      primary: b.subCategoryName,
+      origin: origin && origin !== b.subCategoryName ? origin : null,
+      brandReclassified: !!b.brandReclassified,
+    };
+  }
+  if (
+    b.categoryId === "rest_cafes" &&
+    b.name &&
+    CVS_BRAND_PREFIX.test(b.name.trim())
+  ) {
+    const reclassified = rawType !== "편의점";
+    return {
+      primary: "편의점",
+      origin: origin && origin !== "편의점" ? origin : null,
+      brandReclassified: reclassified,
+    };
+  }
+  if (rawType) {
+    return {
+      primary: rawType,
+      origin: catName && catName !== rawType ? catName : null,
+      brandReclassified: false,
+    };
+  }
+  return { primary: catName || "업종 정보 없음", origin: null, brandReclassified: false };
+}
+
+/** 변환이 끝난 유효한 지도 좌표가 있는지 여부 */
 export const located = (b: Business) =>
   b.coordinateStatus === "CONVERTED" &&
   b.longitude !== null &&

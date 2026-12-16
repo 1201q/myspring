@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { lastAvailableMonth, loadRegionDataset } from "./nationalPlaybackData.ts";
+import {
+  deriveShortTermFlags,
+  filterMonthlyCounts,
+  lastAvailableMonth,
+  loadRegionDataset,
+} from "./nationalPlaybackData.ts";
 
 const originalFetch = globalThis.fetch;
 const originalWindow = globalThis.window;
@@ -108,4 +113,43 @@ test("cancelling a region during preparation stops its retry loop", async () => 
     { name: "AbortError" },
   );
   assert.equal(calls, 1);
+});
+
+test("derives short-term flags from open/close month pairs and filters monthlyCounts accurately", () => {
+  const open = {
+    length: 2,
+    pos: new Float64Array([127, 37, 127.1, 37.1]),
+    month: new Float32Array([100, 100]),
+    cat: new Float32Array([0, 0]),
+    ids: new Uint32Array([1, 2]),
+  };
+  const close = {
+    length: 2,
+    pos: new Float64Array([127, 37, 127.1, 37.1]),
+    month: new Float32Array([101, 105]), // id 1: 1-month span (temp), id 2: 5-month span (normal)
+    cat: new Float32Array([0, 0]),
+    ids: new Uint32Array([1, 2]),
+  };
+  deriveShortTermFlags(open, close);
+  assert.deepEqual([...open.temp], [1, 0]);
+  assert.deepEqual([...close.temp], [1, 0]);
+
+  const normalCounts = filterMonthlyCounts([open, close], 100, 105, 1, true);
+  assert.equal(normalCounts[0], 1); // month 100 open: only id 2
+  assert.equal(normalCounts[3], 0); // month 101 close: id 1 excluded
+  assert.equal(normalCounts[11], 1); // month 105 close: id 2 kept
+});
+
+test("reads bit-1 exact temporary flag from binary kind byte without falling back to month span", async () => {
+  const { manifest, bytes } = fixture();
+  const copy = new Uint8Array(bytes);
+  const view = new DataView(copy.buffer);
+  // Set bit 1 on OPEN (0 | 2 = 2) and keep CLOSE normal (1) to prove exact bit takes precedence
+  view.setUint8(10, 2);
+  view.setUint8(26, 1);
+  serve(manifest, copy);
+  const data = await loadRegionDataset("busan", new AbortController().signal, () => {});
+  assert.equal(data.hasExactTempFlag, true);
+  assert.deepEqual([...data.open.temp], [1]);
+  assert.deepEqual([...data.close.temp], [0]);
 });

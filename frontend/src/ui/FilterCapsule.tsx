@@ -7,6 +7,8 @@ import { useDismiss } from "../lib/useDismiss";
 import { stackMapPanel } from "./mapPanelStack";
 
 type Option = { id: string; name: string };
+export type SubCategoryOption = { id: string; parentId: string; name: string };
+
 type Props = {
   regions: Option[];
   regionId: string;
@@ -21,6 +23,9 @@ type Props = {
   categories: Option[];
   category: string;
   onCategoryChange: (id: string) => void;
+  subCategories?: SubCategoryOption[];
+  subCategory?: string;
+  onSubCategoryChange?: (id: string) => void;
   /** 현재 재생 기간의 업종 id별 개업 건수. */
   categoryCounts: Map<string, number> | null;
   categoryError: string;
@@ -48,6 +53,9 @@ export default function FilterCapsule({
   categories,
   category,
   onCategoryChange,
+  subCategories = [],
+  subCategory = "",
+  onSubCategoryChange,
   categoryCounts,
   categoryError,
   onRetryCategories,
@@ -97,16 +105,40 @@ export default function FilterCapsule({
     if (!keepOpen) setOpen(null);
     onAreaChange(code);
   };
+
+  const selectedParent = categories.find((c) => c.id === category);
+  const activeSubCategories = useMemo(
+    () => (category ? subCategories.filter((s) => s.parentId === category) : []),
+    [category, subCategories],
+  );
+  const selectedSub = activeSubCategories.find((s) => s.id === subCategory);
   const categoryName = categoryError
     ? "업종 불러오기 실패"
-    : (categories.find((c) => c.id === category)?.name ?? "전체 업종");
+    : selectedParent
+      ? selectedSub
+        ? `${selectedParent.name} · ${selectedSub.name}`
+        : selectedParent.name
+      : "전체 업종";
+
+  const trimmedQuery = query.trim();
   const visible = useMemo(() => {
-    const q = query.trim();
-    const list = q ? categories.filter((c) => c.name.includes(q)) : categories;
+    const list = trimmedQuery
+      ? categories.filter((c) => c.name.includes(trimmedQuery))
+      : categories;
     return categoryCounts
       ? [...list].sort((a, b) => (categoryCounts.get(b.id) ?? 0) - (categoryCounts.get(a.id) ?? 0))
       : list;
-  }, [categories, categoryCounts, query]);
+  }, [categories, categoryCounts, trimmedQuery]);
+
+  const matchedSubs = useMemo(() => {
+    if (!trimmedQuery) return [];
+    return subCategories.filter((s) => s.name.includes(trimmedQuery));
+  }, [subCategories, trimmedQuery]);
+
+  const parentNameById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  );
 
   return (
     <div className={styles["fc"]} ref={root}>
@@ -252,14 +284,14 @@ export default function FilterCapsule({
             <Search className={styles["fc-ico"]} aria-hidden="true" />
             <input
               type="search"
-              placeholder="업종 이름으로 찾기"
+              placeholder="업종·세부 업태 찾기 (예: 카페, 치킨)"
               aria-label="업종 찾기"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
           <ul className={`${styles["fc-rows"]} dn-scroll`} role="listbox" aria-label="업종 목록">
-            {!query && (
+            {!trimmedQuery && (
               <Row
                 selected={!category}
                 name="전체 업종"
@@ -269,22 +301,72 @@ export default function FilterCapsule({
                 }}
               />
             )}
-            {visible.map((c) => (
+            {visible.map((c) => {
+              const hasSubs =
+                !!onSubCategoryChange && subCategories.some((s) => s.parentId === c.id);
+              return (
+                <Row
+                  key={c.id}
+                  selected={c.id === category && !subCategory}
+                  name={c.name}
+                  count={categoryCounts?.get(c.id)}
+                  onSelect={() => {
+                    onCategoryChange(c.id);
+                    if (!hasSubs) setOpen(null);
+                  }}
+                />
+              );
+            })}
+            {matchedSubs.map((s) => (
               <Row
-                key={c.id}
-                selected={c.id === category}
-                name={c.name}
-                count={categoryCounts?.get(c.id)}
+                key={s.id}
+                selected={s.id === subCategory}
+                name={`${parentNameById.get(s.parentId) ?? ""} · ${s.name}`}
+                count={categoryCounts?.get(s.id)}
                 onSelect={() => {
+                  onCategoryChange(s.parentId);
+                  onSubCategoryChange?.(s.id);
                   setOpen(null);
-                  onCategoryChange(c.id);
                 }}
               />
             ))}
-            {!visible.length && (
+            {!visible.length && !matchedSubs.length && (
               <li className={styles["fc-empty"]}>'{query}'에 맞는 업종이 없습니다.</li>
             )}
           </ul>
+          {!trimmedQuery && selectedParent && activeSubCategories.length > 0 && onSubCategoryChange && (
+            <div className={styles["fc-tier"]}>
+              <h3>{selectedParent.name} 세부 업태</h3>
+              <div className={styles["fc-chips"]} style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+                <button
+                  type="button"
+                  className={styles["fc-chip"]}
+                  aria-pressed={!subCategory}
+                  onClick={() => {
+                    onSubCategoryChange("");
+                    setOpen(null);
+                  }}
+                >
+                  전체
+                </button>
+                {activeSubCategories.map((sub) => (
+                  <button
+                    type="button"
+                    key={sub.id}
+                    className={styles["fc-chip"]}
+                    aria-pressed={sub.id === subCategory}
+                    title={sub.name}
+                    onClick={() => {
+                      onSubCategoryChange(sub.id);
+                      setOpen(null);
+                    }}
+                  >
+                    {sub.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

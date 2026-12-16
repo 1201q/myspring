@@ -120,22 +120,7 @@ public class MapQueryService {
             JOIN permit_import_run r ON r.id=p.run_id AND r.status='COMPLETED'
             WHERE p.id=? AND l.source_crs=COALESCE(p.source_crs,c.source_crs)
             """,
-            (rs, n) ->
-                new Item(
-                    rs.getLong("id"),
-                    rs.getString("category_id"),
-                    rs.getString("name"),
-                    rs.getString("business_type"),
-                    rs.getString("road_address"),
-                    rs.getString("lot_address"),
-                    rs.getObject("permitted_on", LocalDate.class),
-                    rs.getObject("closed_on", LocalDate.class),
-                    rs.getDouble("longitude"),
-                    rs.getDouble("latitude"),
-                    "CONVERTED",
-                    "https://sample.localdata.go.kr/public/"
-                        + rs.getString("category_id")
-                        + "/info"),
+            (rs, n) -> mapItem(rs),
             id);
     if (items.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "인허가를 찾을 수 없습니다.");
     return items.getFirst();
@@ -192,22 +177,7 @@ public class MapQueryService {
               for (int i = 0; i < args.size(); i++) prepared.setObject(i + 1, args.get(i));
               return prepared;
             },
-            (rs, n) ->
-                new Item(
-                    rs.getLong("id"),
-                    rs.getString("category_id"),
-                    rs.getString("name"),
-                    rs.getString("business_type"),
-                    rs.getString("road_address"),
-                    rs.getString("lot_address"),
-                    rs.getObject("permitted_on", LocalDate.class),
-                    rs.getObject("closed_on", LocalDate.class),
-                    rs.getDouble("longitude"),
-                    rs.getDouble("latitude"),
-                    "CONVERTED",
-                    "https://sample.localdata.go.kr/public/"
-                        + rs.getString("category_id")
-                        + "/info"));
+            (rs, n) -> mapItem(rs));
     return new Result(
         List.copyOf(items.subList(0, Math.min(limit, items.size()))),
         limit,
@@ -216,11 +186,37 @@ public class MapQueryService {
         "LATEST_KNOWN_SOURCE");
   }
 
+  private static Item mapItem(java.sql.ResultSet rs) throws java.sql.SQLException {
+    String categoryId = rs.getString("category_id");
+    String name = rs.getString("name");
+    String businessType = rs.getString("business_type");
+    LocalDate permittedAt = rs.getObject("permitted_on", LocalDate.class);
+    LocalDate closedAt = rs.getObject("closed_on", LocalDate.class);
+    return new Item(
+        rs.getLong("id"),
+        categoryId,
+        name,
+        businessType,
+        rs.getString("road_address"),
+        rs.getString("lot_address"),
+        permittedAt,
+        closedAt,
+        rs.getDouble("longitude"),
+        rs.getDouble("latitude"),
+        "CONVERTED",
+        "https://sample.localdata.go.kr/public/" + categoryId + "/info");
+  }
+
   public record Category(String id, String name) {}
 
   public record Item(
       long id,
       String categoryId,
+      String categoryName,
+      String subCategoryId,
+      String subCategoryName,
+      boolean brandReclassified,
+      String lifecycleTag,
       String name,
       String businessType,
       String roadAddress,
@@ -230,7 +226,55 @@ public class MapQueryService {
       double longitude,
       double latitude,
       String coordinateStatus,
-      String sourceUrl) {}
+      String sourceUrl) {
+    public Item(
+        long id,
+        String categoryId,
+        String name,
+        String businessType,
+        String roadAddress,
+        String lotAddress,
+        LocalDate permittedAt,
+        LocalDate closedAt,
+        double longitude,
+        double latitude,
+        String coordinateStatus,
+        String sourceUrl) {
+      this(
+          id,
+          categoryId,
+          PermitSubCategoryCatalog.categoryName(categoryId),
+          resolveSubId(categoryId, businessType, name),
+          resolveSubName(categoryId, businessType, name),
+          isBrandReclassified(categoryId, businessType, name),
+          PermitLifecycleClassifier.classify(name, permittedAt, closedAt).name(),
+          name,
+          businessType,
+          roadAddress,
+          lotAddress,
+          permittedAt,
+          closedAt,
+          longitude,
+          latitude,
+          coordinateStatus,
+          sourceUrl);
+    }
+
+    private static String resolveSubId(String categoryId, String businessType, String name) {
+      var res = PermitSubCategoryCatalog.resolve(categoryId, businessType, name);
+      return res != null && res.leaf().parentId() != null ? res.leaf().id() : null;
+    }
+
+    private static String resolveSubName(String categoryId, String businessType, String name) {
+      var res = PermitSubCategoryCatalog.resolve(categoryId, businessType, name);
+      return res != null && res.leaf().parentId() != null ? res.leaf().name() : null;
+    }
+
+    private static boolean isBrandReclassified(String categoryId, String businessType, String name) {
+      var res = PermitSubCategoryCatalog.resolve(categoryId, businessType, name);
+      return res != null && res.brandReclassified();
+    }
+  }
 
   public record Result(
       List<Item> items, int limit, boolean truncated, LocalDate date, String locationBasis) {}

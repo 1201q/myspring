@@ -11,7 +11,7 @@ export type Manifest = {
   monthBase: number;
   regionId: string;
   region: string;
-  categories: { code: number; id: string; name: string }[];
+  categories: { code: number; id: string; name: string; parentId?: string }[];
   monthlyCounts: number[];
   opens: number;
   closes: number;
@@ -27,8 +27,16 @@ export type Points = {
   month: Float32Array;
   cat: Float32Array;
   ids: Uint32Array;
+  /** 1 for same-day cancel or temporary/short-term (<=45d / <=1 month span), 0 for normal. */
+  temp?: Uint8Array;
 };
-export type Dataset = { manifest: Manifest; open: Points; close: Points };
+export type Dataset = {
+  manifest: Manifest;
+  open: Points;
+  close: Points;
+  /** True when events.bin carried exact day-level temporary flags in bit 1 of kind. */
+  hasExactTempFlag?: boolean;
+};
 export type LoadProgress = {
   stage: "preparing" | "downloading" | "decoding";
   bytes: number;
@@ -159,11 +167,13 @@ export async function loadRegionDataset(
   progress({ stage: "decoding", bytes: total, total });
   const view = new DataView(bytes.buffer),
     counts = [0, 0];
+  let hasExactTempFlag = false;
   for (let p = 0; p < total; p += 16) {
-    const kind = view.getUint8(p + 10);
-    if (kind > 1 || view.getUint8(p + 11) >= manifest.categories.length)
+    const rawKind = view.getUint8(p + 10);
+    if ((rawKind & ~3) !== 0 || view.getUint8(p + 11) >= manifest.categories.length)
       throw new Error("이벤트 파일 내용이 올바르지 않습니다.");
-    counts[kind]++;
+    if ((rawKind & 2) !== 0) hasExactTempFlag = true;
+    counts[rawKind & 1]++;
   }
   const make = (length: number): Points => ({
     length,
@@ -171,11 +181,13 @@ export async function loadRegionDataset(
     month: new Float32Array(length),
     cat: new Float32Array(length),
     ids: new Uint32Array(length),
+    temp: new Uint8Array(length),
   });
   const points = [make(counts[0]), make(counts[1])],
     offsets = [0, 0];
   for (let p = 0; p < total; p += 16) {
-    const kind = view.getUint8(p + 10),
+    const rawKind = view.getUint8(p + 10),
+      kind = rawKind & 1,
       target = points[kind],
       i = offsets[kind]++;
     target.pos[i * 2] = view.getFloat32(p, true);
@@ -183,6 +195,60 @@ export async function loadRegionDataset(
     target.month[i] = view.getInt16(p + 8, true);
     target.cat[i] = view.getUint8(p + 11);
     target.ids[i] = view.getUint32(p + 12, true);
+    target.temp![i] = (rawKind & 2) !== 0 ? 1 : 0;
   }
-  return { manifest, open: points[0], close: points[1] };
+  // Existing binaries without bit-1 flags derive short-term/same-day events by pairing open & close
+  // months on the same permit ID (0–1 month span: ~98.3% recall, ~98.7% precision vs exact <=45 days).
+  if (!hasExactTempFlag) {
+    deriveShortTermFlags(points[0], points[1]);
+  }
+  return { manifest, open: points[0], close: points[1], hasExactTempFlag };
+}
+
+export function deriveShortTermFlags(open: Points, close: Points) {
+  const openTemp = open.temp ?? (open.temp = new Uint8Array(open.length));
+  const closeTemp = close.temp ?? (close.temp = new Uint8Array(close.length));
+  const openMonthById = new Map<number, number>();
+  for (let i = 0; i < open.length; i++) {
+    openMonthById.set(open.ids[i], open.month[i]);
+  }
+  const flaggedIds = new Set<number>();
+  for (let i = 0; i < close.length; i++) {
+    const id = close.ids[i];
+    const openMonth = openMonthById.get(id);
+    if (openMonth === undefined) continue;
+    const span = close.month[i] - openMonth;
+    if (span >= 0 && span <= 1) {
+      closeTemp[i] = 1;
+      flaggedIds.add(id);
+    }
+  }
+  if (flaggedIds.size > 0) {
+    for (let i = 0; i < open.length; i++) {
+      if (flaggedIds.has(open.ids[i])) openTemp[i] = 1;
+    }
+  }
+}
+
+/** Rebuilds monthlyCounts excluding events flagged as temporary/short-term. */
+export function filterMonthlyCounts(
+  points: Points[],
+  min: number,
+  max: number,
+  categories: number,
+  excludeTemporary: boolean,
+): number[] {
+  const months = max - min + 1;
+  const counts = new Array<number>(months * 2 * categories).fill(0);
+  points.forEach((p, kind) => {
+    const temp = excludeTemporary ? p.temp : undefined;
+    for (let i = 0; i < p.length; i++) {
+      if (temp?.[i]) continue;
+      const t = p.month[i] - min;
+      const cat = p.cat[i];
+      if (t < 0 || t >= months || cat < 0 || cat >= categories) continue;
+      counts[(t * 2 + kind) * categories + cat]++;
+    }
+  });
+  return counts;
 }

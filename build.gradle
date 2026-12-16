@@ -55,6 +55,17 @@ tasks.register('exportNationalPlayback', JavaExec) {
     args '--spring.profiles.active=postgres'
 }
 
+tasks.register('exportPermitMetrics', JavaExec) {
+    group = 'application'
+    description = 'Pre-aggregate nationwide dong × sub-category stock, turnover, and 1/3/5y survival metrics.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.permitmap.map.NationalPermitMetricsExporter'
+    maxHeapSize = '2g'
+    ['source', 'csv-dir', 'dong-dir', 'out-dir'].each { key ->
+        if (project.hasProperty(key)) args "--${key}=${project.property(key)}"
+    }
+}
+
 tasks.register('auditRestaurantSample', JavaExec) {
 	group = 'verification'
 	description = 'Validate the local Seoul restaurant sample without starting Spring or a database.'

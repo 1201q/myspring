@@ -8,6 +8,7 @@ import { DataFilterExtension, PathStyleExtension } from "@deck.gl/extensions";
 import type { PathStyleExtensionProps } from "@deck.gl/extensions";
 import type { GeoJSONSource, Map as LibreMap } from "maplibre-gl";
 import {
+  filterMonthlyCounts,
   lastAvailableMonth,
   loadRegionDataset,
   loadRegions,
@@ -22,6 +23,17 @@ import { dongClass, dongColor } from "../dong/dongStatistics";
 import { DongCard, DongLegend, DongRank } from "../dong/DongParts";
 import type { DongRow } from "../dong/DongParts";
 import type { DongProperties } from "../dong/dongStatistics";
+import { usePermitMetrics } from "../dong/usePermitMetrics";
+import {
+  aggregatePermitMetrics,
+  dongLedgerClass,
+  dongLedgerColor,
+  dongLedgerMapValue,
+  dongLedgerScale,
+  formatLedgerMetric,
+  matchingLeafCodes,
+} from "../dong/permitMetrics";
+import type { DongLedgerSummary, DongMetric } from "../dong/permitMetrics";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import RankPanel from "../../ui/RankPanel";
@@ -36,6 +48,7 @@ import { polygonsOf, ringBounds } from "../../lib/geo";
 import { rgb } from "../../lib/theme";
 import styles from "./NationalPlayback.module.css";
 import FilterCapsule from "../../ui/FilterCapsule";
+import type { SubCategoryOption } from "../../ui/FilterCapsule";
 import {
   areaBounds,
   areaDongMask,
@@ -101,6 +114,8 @@ type Props = {
   cultureDock: HTMLElement | null;
   /** 순위 패널 켜짐(레이어 시트에서). */
   showRanks: boolean;
+  /** 한시·단기(축제·행사 등) 기록을 지도·집계에 포함할지 여부. */
+  includeTemporary: boolean;
   /** 순위 패널 탭: 업종은 늘, 동·역·상권은 그 레이어가 켜졌을 때. */
   rankTabs: RankTab[];
   rankTab: RankTab;
@@ -120,8 +135,11 @@ type Props = {
   zoom: number;
   category: string;
   categories: { id: string; name: string }[];
+  subCategory: string;
+  subCategories: SubCategoryOption[];
   categoryError: string;
   onCategoryChange: (value: string) => void;
+  onSubCategoryChange: (value: string) => void;
   onRetryCategories: () => void;
   onSelectLocation: (
     ids: number[],
@@ -228,6 +246,7 @@ export default function NationalPlayback({
   showCulture,
   cultureDock,
   showRanks,
+  includeTemporary,
   rankTabs,
   rankTab,
   onRankTab,
@@ -242,8 +261,11 @@ export default function NationalPlayback({
   zoom,
   category,
   categories,
+  subCategory,
+  subCategories,
   categoryError,
   onCategoryChange,
+  onSubCategoryChange,
   onRetryCategories,
   onSelectLocation,
   onClearSelection,
@@ -265,6 +287,7 @@ export default function NationalPlayback({
   const [unit, setUnit] = useState(1);
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
+  const [dongMetric, setDongMetric] = useState<DongMetric>("net");
   const [populationMetric, setPopulationMetric] = useState<PopulationMetric>("population");
   // 지도 카드(MapCard): 동·읍면동·격자를 가리키면 미리보기, 누르면 고정.
   const [card, setCard] = useState<PlaceCard | null>(null);
@@ -453,12 +476,25 @@ export default function NationalPlayback({
   const displayedMonth = data ? currentMonth : null;
   useEffect(() => onMonthChange(displayedMonth), [displayedMonth, onMonthChange]);
   const from = unit === 0 ? min : Math.max(min, currentMonth - unit + 1);
-  const codes = useMemo(
-    () =>
-      data?.manifest.categories.filter((c) => !category || c.id === category).map((c) => c.code) ??
-      [],
-    [data, category],
-  );
+  const codes = useMemo(() => {
+    const cats = data?.manifest.categories ?? [];
+    if (subCategory) {
+      const exact = cats.filter((c) => c.id === subCategory).map((c) => c.code);
+      if (exact.length) return exact;
+    }
+    if (category) {
+      return cats
+        .filter((c) => c.id === category || c.parentId === category)
+        .map((c) => c.code);
+    }
+    return cats.map((c) => c.code);
+  }, [data, category, subCategory]);
+  const playbackHasSubCategory =
+    !!subCategory && !!data?.manifest.categories.some((c) => c.id === subCategory);
+  const subCategoryFallbackNote =
+    subCategory && data && !playbackHasSubCategory
+      ? "세부 업태는 원장 지표(영업 점포·회전율·생존율)에 반영됩니다. 재생 점과 순증은 대분류 기준입니다."
+      : undefined;
   const sigunguData = sigungu?.regionId === regionId ? sigungu.data : null;
   const areaFeature =
     (area?.regionId === regionId &&
@@ -493,8 +529,24 @@ export default function NationalPlayback({
     currentMonth,
     codes,
     dongCardCode,
+    includeTemporary,
   );
-  const population = usePopulation(showPopulation, regionId);
+  const permitMetrics = usePermitMetrics(showDongs, regionId, dong.boundaries);
+  const effectiveSubCategories = useMemo<SubCategoryOption[]>(() => {
+    if (subCategories.length) return subCategories;
+    if (!permitMetrics.data) return [];
+    return permitMetrics.data.leaves
+      .filter((leaf): leaf is typeof leaf & { parentId: string } => !!leaf.parentId)
+      .map((leaf) => ({ id: leaf.id, parentId: leaf.parentId, name: leaf.name }));
+  }, [subCategories, permitMetrics.data]);
+  const scopeLabel = useMemo(() => {
+    if (!category) return "전체 업종";
+    const parent = categories.find((c) => c.id === category)?.name ?? category;
+    if (!subCategory) return parent;
+    const child = effectiveSubCategories.find((s) => s.id === subCategory)?.name;
+    return child ? `${parent} · ${child}` : parent;
+  }, [category, categories, subCategory, effectiveSubCategories]);
+  const population = usePopulation(showPopulation || showDongs, regionId);
   const populationMonth = formatMonth(currentMonth).replace(".", "-");
   const populationMonthIndex = population.data?.months.indexOf(populationMonth) ?? -1;
   const populationFeatures = useMemo(() => {
@@ -572,13 +624,29 @@ export default function NationalPlayback({
             data.manifest.minMonth,
             data.manifest.maxMonth,
             data.manifest.categories.length,
+            !includeTemporary,
           )
         : null,
-    [data, areaMask, dong.assignments],
+    [data, areaMask, dong.assignments, includeTemporary],
+  );
+  const normalMonthlyCounts = useMemo(
+    () =>
+      data
+        ? filterMonthlyCounts(
+            [data.open, data.close],
+            data.manifest.minMonth,
+            data.manifest.maxMonth,
+            data.manifest.categories.length,
+            true,
+          )
+        : null,
+    [data],
   );
   const areaPending = !!areaCode && !areaCounts;
-  // manifest의 monthlyCounts와 같은 배치. 시군구를 골랐으면 그 시군구로 좁힌 값입니다.
-  const monthlyCounts = areaCode ? areaCounts : (data?.manifest.monthlyCounts ?? null);
+  // manifest의 monthlyCounts와 같은 배치. 시군구·한시 제외 설정을 반영합니다.
+  const monthlyCounts = areaCode
+    ? areaCounts
+    : ((includeTemporary ? data?.manifest.monthlyCounts : normalMonthlyCounts) ?? null);
   const areaName = areaFeature ? `${name} ${areaFeature.properties.label}` : name;
   const changeArea = useCallback(
     (code: string | null) => {
@@ -607,23 +675,66 @@ export default function NationalPlayback({
       { padding: 60, duration: 600, maxZoom: areaFeature ? 14 : 11 },
     );
   }, [map, selectedRegion, areaFeature, onRegionBoundsChange]);
+  const ledgerPopulation = useMemo(() => {
+    const dataset = population.data;
+    if (!dataset || !dataset.months.length) {
+      return { month: null as string | null, byDong: new Map<string, number | null>() };
+    }
+    const targetMonth = permitMetrics.data?.sourceAsOf.slice(0, 7);
+    let idx = targetMonth ? dataset.months.indexOf(targetMonth) : -1;
+    if (idx < 0) idx = dataset.months.length - 1;
+    const byDong = new Map<string, number | null>();
+    for (const [code, rows] of Object.entries(dataset.rows)) {
+      byDong.set(code, rows?.[idx]?.population ?? null);
+    }
+    return { month: dataset.months[idx]!.replace("-", "."), byDong };
+  }, [population.data, permitMetrics.data]);
+  const ledgerLeafCodes = useMemo(
+    () =>
+      permitMetrics.data
+        ? matchingLeafCodes(permitMetrics.data.leaves, category, subCategory)
+        : [],
+    [permitMetrics.data, category, subCategory],
+  );
   const dongFeatures = useMemo(
     () =>
       dong.boundaries && dong.result
         ? {
             ...dong.boundaries,
             features: dong.boundaries.features
-              .map((feature, index) => ({
-                ...feature,
-                properties: {
-                  ...feature.properties,
-                  ...dong.result!.counts[index],
-                },
-              }))
+              .map((feature, index) => {
+                const code = feature.properties.code;
+                const ledger: DongLedgerSummary | null = permitMetrics.data
+                  ? aggregatePermitMetrics(permitMetrics.data.dongs[code], ledgerLeafCodes)
+                  : null;
+                const pop = ledgerPopulation.byDong.get(code) ?? null;
+                const metricValue =
+                  dongMetric === "net"
+                    ? null
+                    : dongLedgerMapValue(dongMetric, ledger, pop);
+                return {
+                  ...feature,
+                  properties: {
+                    ...feature.properties,
+                    ...dong.result!.counts[index],
+                    ledger,
+                    population: pop,
+                    metricValue,
+                  },
+                };
+              })
               .filter((_, index) => !areaMask || areaMask[index]),
           }
         : null,
-    [dong.boundaries, dong.result, areaMask],
+    [
+      dong.boundaries,
+      dong.result,
+      areaMask,
+      permitMetrics.data,
+      ledgerLeafCodes,
+      ledgerPopulation,
+      dongMetric,
+    ],
   );
   const palette = MAP_PALETTE[theme];
   const dongScale = useMemo(
@@ -637,6 +748,16 @@ export default function NationalPlayback({
           )
         : 1,
     [dong.result, areaMask],
+  );
+  const dongLedgerScaleValue = useMemo(
+    () =>
+      dongMetric === "net" || !dongFeatures
+        ? 1
+        : dongLedgerScale(
+            dongMetric,
+            dongFeatures.features.map((f) => f.properties.metricValue),
+          ),
+    [dongMetric, dongFeatures],
   );
   const dongSelection =
     card?.kind === "dong" && card.regionId === regionId
@@ -685,7 +806,13 @@ export default function NationalPlayback({
         ? dongFeatures?.features.map(({ geometry, properties }) => ({
             type: "Feature" as const,
             geometry,
-            properties: { color: rgba(dongColor(properties, dongScale, palette)) },
+            properties: {
+              color: rgba(
+                dongMetric === "net"
+                  ? dongColor(properties, dongScale, palette)
+                  : dongLedgerColor(properties.metricValue, dongLedgerScaleValue, palette),
+              ),
+            },
           }))
         : null;
     map.getSource<GeoJSONSource>(DONG_BACKGROUND)?.setData({
@@ -697,7 +824,9 @@ export default function NationalPlayback({
     map,
     showDongs,
     dongFeatures,
+    dongMetric,
     dongScale,
+    dongLedgerScaleValue,
     showPopulation,
     populationFeatures,
     populationScale,
@@ -733,12 +862,25 @@ export default function NationalPlayback({
       });
     map.getSource<GeoJSONSource>(AREA_HIGHLIGHTS)?.setData(highlights);
   }, [map, selectableBoundaries, hoveredRegionId, sigunguData, previewArea, areaFeature, palette]);
+  const visibleFlags = useMemo(() => {
+    if (!data) return null;
+    if (!areaFlags && includeTemporary) return null;
+    return [data.open, data.close].map((points, kind) => {
+      const areaF = areaFlags?.[kind];
+      const temp = !includeTemporary ? points.temp : undefined;
+      const flags = new Float32Array(points.length);
+      for (let i = 0; i < points.length; i++) {
+        flags[i] = (!areaF || areaF[i]) && !temp?.[i] ? 1 : 0;
+      }
+      return flags;
+    });
+  }, [data, areaFlags, includeTemporary]);
   const locations = useMemo(
     () =>
       data
-        ? groupLocations([data.open, data.close], from, currentMonth, codes, areaFlags)
+        ? groupLocations([data.open, data.close], from, currentMonth, codes, visibleFlags)
         : new Map<string, LocationGroup>(),
-    [data, from, currentMonth, codes, areaFlags],
+    [data, from, currentMonth, codes, visibleFlags],
   );
   const overlappingLocations = useMemo(
     () => [...locations.values()].filter((group) => group.ids.length > 1),
@@ -748,8 +890,8 @@ export default function NationalPlayback({
     () =>
       data &&
       [data.open, data.close].map((points, kind) => {
-        // 점별 필터 카테고리: [업종 코드, 고른 시군구 안(1) 여부(0)].
-        const flags = areaFlags?.[kind];
+        // 점별 필터 카테고리: [업종 코드, 표시 가능 여부(시군구 + 한시 제외 반영)].
+        const flags = visibleFlags?.[kind];
         const category = new Float32Array(points.length * 2);
         for (let i = 0; i < points.length; i++) {
           category[i * 2] = points.cat[i];
@@ -764,7 +906,7 @@ export default function NationalPlayback({
           },
         };
       }),
-    [data, areaFlags],
+    [data, visibleFlags],
   );
   const selectedGeometry = areaFeature?.geometry ?? regionFeature?.geometry;
   const gridGeometry = populationEnabled && populationTab === "grid" ? selectedGeometry : undefined;
@@ -1146,7 +1288,7 @@ export default function NationalPlayback({
   ]);
   useEffect(() => {
     onClearSelection();
-  }, [currentMonth, unit, category, regionId, areaCode, onClearSelection]);
+  }, [currentMonth, unit, category, subCategory, includeTemporary, regionId, areaCode, onClearSelection]);
   // A pinned map card stays where it was pressed; moving the map closes it.
   useEffect(() => {
     if (!map) return;
@@ -1171,8 +1313,11 @@ export default function NationalPlayback({
     const m = data.manifest,
       n = m.categories.length,
       counts = new Map<string, number>();
-    for (const c of m.categories)
-      counts.set(c.id, sumRange(monthlyCounts, n, from - min, currentMonth - min, c.code).open);
+    for (const c of m.categories) {
+      const open = sumRange(monthlyCounts, n, from - min, currentMonth - min, c.code).open;
+      counts.set(c.id, (counts.get(c.id) ?? 0) + open);
+      if (c.parentId) counts.set(c.parentId, (counts.get(c.parentId) ?? 0) + open);
+    }
     return counts;
   }, [data, monthlyCounts, from, currentMonth, min]);
   const series = useMemo(
@@ -1182,16 +1327,41 @@ export default function NationalPlayback({
         : null,
     [data, max, monthlyCounts, codes],
   );
-  // 순위 패널용 모든 업종. 아래 합계는 업종 필터를 따릅니다.
-  const allRows = useMemo(() => {
+  // 순위 패널용 업종 행. 리프(세부 업태) 재생 매니페스트일 때도 대분류 15개로 합산해 보여 줍니다.
+  const leafRows = useMemo(() => {
     if (!data || !monthlyCounts) return [];
     const m = data.manifest,
       n = m.categories.length;
-    return m.categories
-      .map((c) => ({ ...c, ...sumRange(monthlyCounts, n, from - min, currentMonth - min, c.code) }))
-      .sort((a, b) => b.open - a.open);
+    return m.categories.map((c) => ({
+      ...c,
+      ...sumRange(monthlyCounts, n, from - min, currentMonth - min, c.code),
+    }));
   }, [data, monthlyCounts, from, currentMonth, min]);
-  const rows = useMemo(() => allRows.filter((row) => codes.includes(row.code)), [allRows, codes]);
+  const allRows = useMemo(() => {
+    if (!leafRows.length) return [];
+    const hasSubLeaves = leafRows.some((r) => !!r.parentId);
+    if (!hasSubLeaves) return [...leafRows].sort((a, b) => b.open - a.open);
+    const nameById = new Map(categories.map((c) => [c.id, c.name]));
+    const grouped = new Map<string, { id: string; code: number; name: string; open: number; close: number }>();
+    for (const row of leafRows) {
+      const topId = row.parentId ?? row.id;
+      const existing = grouped.get(topId);
+      if (existing) {
+        existing.open += row.open;
+        existing.close += row.close;
+      } else {
+        grouped.set(topId, {
+          id: topId,
+          code: grouped.size,
+          name: nameById.get(topId) ?? row.name,
+          open: row.open,
+          close: row.close,
+        });
+      }
+    }
+    return [...grouped.values()].sort((a, b) => b.open - a.open);
+  }, [leafRows, categories]);
+  const rows = useMemo(() => leafRows.filter((row) => codes.includes(row.code)), [leafRows, codes]);
   const opens = rows.reduce((sum, row) => sum + row.open, 0),
     closes = rows.reduce((sum, row) => sum + row.close, 0);
   const period =
@@ -1209,15 +1379,29 @@ export default function NationalPlayback({
               fullName: p.fullName,
               open: p.open,
               close: p.close,
+              ledger: p.ledger,
+              population: p.population,
+              metricValue: p.metricValue,
             }))
-            .sort((a, b) => b.open - b.close - (a.open - a.close) || b.open - a.open)
+            .sort((a, b) => {
+              if (dongMetric === "net") {
+                return b.open - b.close - (a.open - a.close) || b.open - a.open;
+              }
+              const av = a.metricValue;
+              const bv = b.metricValue;
+              if (av === null && bv === null) return (b.ledger?.active ?? 0) - (a.ledger?.active ?? 0);
+              if (av === null) return 1;
+              if (bv === null) return -1;
+              return bv - av || (b.ledger?.active ?? 0) - (a.ledger?.active ?? 0);
+            })
         : [],
-    [dongFeatures],
+    [dongFeatures, dongMetric],
   );
-  // 시군구(코드 앞 5자리) 안에서의 순증 순위. 지도 카드의 '구 안 n위'.
+  // 시군구(코드 앞 5자리) 안에서의 현재 지표 순위. 지도 카드의 '구 안 n위'.
   const districtRank = useMemo(() => {
     const groups = new Map<string, string[]>();
     for (const row of dongRows) {
+      if (dongMetric !== "net" && row.metricValue === null) continue;
       const key = row.code.slice(0, 5);
       const list = groups.get(key);
       if (list) list.push(row.code);
@@ -1227,7 +1411,14 @@ export default function NationalPlayback({
     for (const list of groups.values())
       list.forEach((code, index) => ranks.set(code, { at: index + 1, of: list.length }));
     return ranks;
-  }, [dongRows]);
+  }, [dongRows, dongMetric]);
+  const dongMatched = useMemo(
+    () =>
+      dongMetric === "net"
+        ? dongRows.filter((r) => r.open + r.close > 0).length
+        : dongRows.filter((r) => r.metricValue !== null).length,
+    [dongRows, dongMetric],
+  );
   const dongClasses = useMemo(() => {
     const classes = [0, 0, 0, 0, 0, 0, 0];
     let empty = 0;
@@ -1293,10 +1484,15 @@ export default function NationalPlayback({
       return (
         <DongRank
           rows={dongRows}
+          metric={dongMetric}
+          includeTemporary={includeTemporary}
           period={period}
+          asOf={permitMetrics.data?.sourceAsOf ?? null}
+          scopeLabel={scopeLabel}
           selected={pinnedDong}
           onPick={pickDong}
-          ready={!!dong.result}
+          ready={dongMetric === "net" ? !!dong.result : !!dong.result && !!permitMetrics.data}
+          barColor={rgb(palette.stat[3])}
         />
       );
     return undefined;
@@ -1312,21 +1508,39 @@ export default function NationalPlayback({
     changeCategory,
     unit,
     dongRows,
+    dongMetric,
+    includeTemporary,
+    permitMetrics.data,
+    scopeLabel,
     pinnedDong,
     pickDong,
     dong.result,
+    palette,
   ]);
+  const topRankedDong =
+    dongMetric === "net" ? dongRows[0] : dongRows.find((r) => r.metricValue !== null);
   const rankTop =
     rankTab === "biz" && allRows[0]
       ? { name: allRows[0].name, value: formatCount(allRows[0].open) }
-      : rankTab === "dong" && dongRows[0]
-        ? { name: dongRows[0].name, value: formatDelta(dongRows[0].open - dongRows[0].close) }
+      : rankTab === "dong" && topRankedDong
+        ? {
+            name: topRankedDong.name,
+            value:
+              dongMetric === "net"
+                ? formatDelta(topRankedDong.open - topRankedDong.close)
+                : formatLedgerMetric(dongMetric, topRankedDong.metricValue!),
+          }
         : null;
   const statColors = palette.stat.map(rgb);
   const placeCard =
     card?.kind === "dong" && dongSelection && showDongs ? (
       <DongCard
         row={dongSelection}
+        metric={dongMetric}
+        asOf={permitMetrics.data?.sourceAsOf ?? null}
+        scopeLabel={scopeLabel}
+        ledgerScale={dongLedgerScaleValue}
+        statColors={statColors}
         currentMonth={currentMonth}
         period={period}
         rank={districtRank.get(dongSelection.code) ?? null}
@@ -1571,6 +1785,12 @@ export default function NationalPlayback({
           setPlaying(false);
           onCategoryChange(value);
         }}
+        subCategories={effectiveSubCategories}
+        subCategory={subCategory}
+        onSubCategoryChange={(value) => {
+          setPlaying(false);
+          onSubCategoryChange(value);
+        }}
         categoryCounts={categoryCounts}
         categoryError={categoryError}
         onRetryCategories={onRetryCategories}
@@ -1629,11 +1849,30 @@ export default function NationalPlayback({
       {dongDock &&
         createPortal(
           <DongLegend
+            metric={dongMetric}
+            onMetric={setDongMetric}
             period={period}
+            asOf={permitMetrics.data?.sourceAsOf ?? null}
+            populationMonth={ledgerPopulation.month}
+            scopeLabel={scopeLabel}
             classes={dongClasses.classes}
             empty={dongClasses.empty}
             total={dongFeatures?.features.length ?? 0}
-            hover={dongSelection ? dongClass(dongSelection, dongScale) : null}
+            matched={dongMatched}
+            ledgerScale={dongLedgerScaleValue}
+            ledgerLoaded={!!permitMetrics.data}
+            ledgerError={permitMetrics.error}
+            onRetryLedger={permitMetrics.retry}
+            populationLoaded={!!population.data}
+            populationError={population.error}
+            onRetryPopulation={population.retry}
+            hover={
+              dongSelection
+                ? dongMetric === "net"
+                  ? dongClass(dongSelection, dongScale)
+                  : dongLedgerClass(dongSelection.metricValue, dongLedgerScaleValue)
+                : null
+            }
             result={dong.result}
             loading={
               data
@@ -1642,6 +1881,8 @@ export default function NationalPlayback({
             }
             error={dong.error}
             retry={dong.retry}
+            palette={palette}
+            subCategoryFallbackNote={subCategoryFallbackNote}
           />,
           dongDock,
         )}

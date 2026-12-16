@@ -53,19 +53,33 @@ export function buildDongIndex(
   const months = max - min + 2,
     dongs = boundaries.features.length;
   // 마지막 동 칸에는 알려진 폴리곤 밖의 이벤트를 모읍니다.
-  const histogram = new Uint32Array((dongs + 1) * categories * 2 * months);
+  // 전체(all)와 한시·단기 제외(normal) 두 prefix-sum 테이블을 만들어 토글 전환이 1ms 이내로 동작합니다.
+  const size = (dongs + 1) * categories * 2 * months;
+  const histogramAll = new Uint32Array(size);
+  const histogramNormal = new Uint32Array(size);
   points.forEach((p, kind) => {
+    const temp = p.temp;
     for (let i = 0; i < p.length; i++) {
       const dong = assignments[kind][i];
       const month = p.month[i] - min,
         cat = p.cat[i];
       if (month < 0 || month >= months - 1 || cat < 0 || cat >= categories) continue;
-      histogram[(((dong < 0 ? dongs : dong) * categories + cat) * 2 + kind) * months + month + 1]++;
+      const idx = (((dong < 0 ? dongs : dong) * categories + cat) * 2 + kind) * months + month + 1;
+      histogramAll[idx]++;
+      if (!temp?.[i]) histogramNormal[idx]++;
     }
   });
-  for (let base = 0; base < histogram.length; base += months)
-    for (let m = 1; m < months; m++) histogram[base + m] += histogram[base + m - 1];
-  const run = (from: number, to: number, codes: number[]): DongResult => {
+  for (const histogram of [histogramAll, histogramNormal]) {
+    for (let base = 0; base < histogram.length; base += months)
+      for (let m = 1; m < months; m++) histogram[base + m] += histogram[base + m - 1];
+  }
+  const run = (
+    from: number,
+    to: number,
+    codes: number[],
+    includeTemporary = true,
+  ): DongResult => {
+    const histogram = includeTemporary ? histogramAll : histogramNormal;
     const start = Math.max(0, from - min),
       end = Math.min(months - 1, to - min + 1);
     const counts = Array.from({ length: dongs + 1 }, (_, dong) => {
@@ -81,22 +95,35 @@ export function buildDongIndex(
     });
     return { counts: counts.slice(0, dongs), unassigned: counts[dongs] };
   };
-  const range = (dong: number, cat: number, kind: number, from: number, to: number) => {
+  const range = (
+    histogram: Uint32Array,
+    dong: number,
+    cat: number,
+    kind: number,
+    from: number,
+    to: number,
+  ) => {
     const start = Math.max(0, from - min),
       end = Math.min(months - 1, to - min + 1);
     if (end <= start) return 0;
     const base = ((dong * categories + cat) * 2 + kind) * months;
     return histogram[base + end] - histogram[base + start];
   };
-  const detail = (dong: number, to: number, codes: number[]): DongDetail => {
+  const detail = (
+    dong: number,
+    to: number,
+    codes: number[],
+    includeTemporary = true,
+  ): DongDetail => {
+    const histogram = includeTemporary ? histogramAll : histogramNormal;
     const valid = codes.filter((cat) => Number.isInteger(cat) && cat >= 0 && cat < categories);
     const series: [number, number][] = [];
     for (let month = Math.max(min, to - 11); month <= to; month++) {
       let open = 0,
         close = 0;
       for (const cat of valid) {
-        open += range(dong, cat, 0, month, month);
-        close += range(dong, cat, 1, month, month);
+        open += range(histogram, dong, cat, 0, month, month);
+        close += range(histogram, dong, cat, 1, month, month);
       }
       series.push([open, close]);
     }

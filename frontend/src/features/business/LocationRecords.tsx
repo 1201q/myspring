@@ -3,7 +3,12 @@ import cardStyles from "../../ui/MapCard.module.css";
 import statusStyles from "./BusinessStatus.module.css";
 import { useEffect, useState } from "react";
 import { ChevronRight, MapPin, X } from "lucide-react";
-import { fetchBusiness } from "../../data/business";
+import {
+  businessCategoryDisplay,
+  businessLifecycle,
+  businessLifecycleLabel,
+  fetchBusiness,
+} from "../../data/business";
 import type { Business } from "../../data/business";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 
@@ -90,9 +95,19 @@ export default function LocationRecords({
                     <span className={popupStyles["result-body"]}>
                       <span className={popupStyles["result-name"]}>{business.name}</span>
                       <span className="dn-num">
-                        {business.businessType || "업종 정보 없음"} ·{" "}
-                        {formatDate(business.permittedAt) ?? "인허가일 없음"}
-                        {business.closedAt && ` – ${formatDate(business.closedAt)}`}
+                        {(() => {
+                          const cat = businessCategoryDisplay(business);
+                          const tag = businessLifecycleLabel(businessLifecycle(business));
+                          return (
+                            <>
+                              {cat.primary}
+                              {cat.origin ? ` (${cat.origin})` : ""} ·{" "}
+                              {formatDate(business.permittedAt) ?? "인허가일 없음"}
+                              {business.closedAt && ` – ${formatDate(business.closedAt)}`}
+                              {tag && ` · ${tag}`}
+                            </>
+                          );
+                        })()}
                       </span>
                     </span>
                     <ChevronRight aria-hidden="true" />

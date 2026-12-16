@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  CalendarClock,
   CircleDollarSign,
   Hospital,
   Landmark,
@@ -26,9 +27,10 @@ export type LayerKey =
   | "hospitals"
   | "markets"
   | "culture"
-  | "rank";
+  | "rank"
+  | "temporary";
 /** Layers that bring a tab into the info dock when on. */
-export type DockKey = Exclude<LayerKey, "rank">;
+export type DockKey = Exclude<LayerKey, "rank" | "temporary">;
 export type LayerState = Record<LayerKey, boolean>;
 
 export const DEFAULT_LAYERS: LayerState = {
@@ -44,6 +46,7 @@ export const DEFAULT_LAYERS: LayerState = {
   markets: false,
   culture: false,
   rank: true,
+  temporary: false,
 };
 /** Mutually exclusive background layers in the layer sheet. */
 export const FILL_KEYS: LayerKey[] = ["dong", "population", "elevation", "landZones", "landPrice"];
@@ -70,7 +73,7 @@ export const DOCK_KEYS: DockKey[] = [
   "culture",
 ];
 export const DOCK_LABEL: Record<DockKey, string> = {
-  dong: "동별 증감",
+  dong: "동별 분석",
   population: "인구",
   elevation: "고도",
   landZones: "용도지역",
@@ -83,7 +86,11 @@ export const DOCK_LABEL: Record<DockKey, string> = {
   culture: "문화시설",
 };
 
-export const LAYER_LABEL: Record<LayerKey, string> = { ...DOCK_LABEL, rank: "순위 패널" };
+export const LAYER_LABEL: Record<LayerKey, string> = {
+  ...DOCK_LABEL,
+  rank: "순위 패널",
+  temporary: "한시·단기 포함",
+};
 /** One icon per layer, shared by the layer sheet, the legend dock and map cards. */
 export const LAYER_ICON: Record<LayerKey, LucideIcon> = {
   dong: MapIcon,
@@ -98,4 +105,5 @@ export const LAYER_ICON: Record<LayerKey, LucideIcon> = {
   markets: ShoppingBasket,
   culture: Landmark,
   rank: ListOrdered,
+  temporary: CalendarClock,
 };

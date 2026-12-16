@@ -13,7 +13,13 @@ import type { LocationGroup } from "../features/business/locationGroups";
 import LocationRecords from "../features/business/LocationRecords";
 import BusinessStatus from "../features/business/BusinessStatus";
 import { formatAddress, formatDate } from "../lib/format";
-import { fetchBusiness, located } from "../data/business";
+import {
+  businessCategoryDisplay,
+  businessLifecycle,
+  businessLifecycleLabel,
+  fetchBusiness,
+  located,
+} from "../data/business";
 import type { Business } from "../data/business";
 import type { MapPalette } from "../lib/theme";
 import { ArrowUpRight, ChevronLeft, X } from "lucide-react";
@@ -38,6 +44,7 @@ const NationalPlayback = lazy(() => import("../features/playback/NationalPlaybac
 maplibregl.setWorkerUrl(mapWorkerUrl);
 
 type Category = { id: string; name: string };
+type SubCategory = { id: string; parentId: string; name: string };
 /** 선택한 업소 표시 레이어에 테마 색을 칠합니다. */
 function applySelectedPaint(map: maplibregl.Map, palette: MapPalette) {
   map.setPaintProperty("selected-business-halo", "circle-color", palette.accentHex);
@@ -102,7 +109,7 @@ export default function App() {
   const toggleLayer = (key: LayerKey) => {
     const on = !layers[key];
     setLayers((current) => toggleLayerState(current, key));
-    if (on && key !== "rank") {
+    if (on && key !== "rank" && key !== "temporary") {
       setDockTab(key);
       if (!window.matchMedia("(max-width: 760px)").matches) setDockFolded(false);
     }
@@ -161,18 +168,25 @@ export default function App() {
   const [mapError, setMapError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [category, setCategory] = useState("");
+  const [subCategory, setSubCategory] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
+  const [subCategories, setSubCategories] = useState<SubCategory[]>([]);
   const [categoryError, setCategoryError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
     async function loadCategories() {
       try {
-        const response = await fetch("/api/v1/map/categories", { signal: controller.signal });
-        if (!response.ok) throw new Error("업종 목록 조회 실패");
-        const result: Category[] = await response.json();
+        const [catRes, subRes] = await Promise.all([
+          fetch("/api/v1/map/categories", { signal: controller.signal }),
+          fetch("/api/v1/map/subcategories", { signal: controller.signal }).catch(() => null),
+        ]);
+        if (!catRes.ok) throw new Error("업종 목록 조회 실패");
+        const result: Category[] = await catRes.json();
+        const subs: SubCategory[] = subRes?.ok ? await subRes.json() : [];
         if (!controller.signal.aborted) {
           setCategories(result);
+          setSubCategories(Array.isArray(subs) ? subs : []);
           setCategoryError("");
         }
       } catch {
@@ -484,6 +498,7 @@ export default function App() {
               showCulture={layers.culture}
               cultureDock={dockOpen && activeDockTab === "culture" ? dockBody : null}
               showRanks={layers.rank}
+              includeTemporary={layers.temporary}
               rankTabs={rankTabs}
               rankTab={activeRankTab}
               onRankTab={setRankTab}
@@ -498,10 +513,21 @@ export default function App() {
               zoom={zoom}
               category={category}
               categories={categories}
+              subCategory={subCategory}
+              subCategories={subCategories}
               categoryError={categoryError}
               onCategoryChange={(value) => {
                 clearSelection();
                 setCategory(value);
+                setSubCategory((current) =>
+                  value && subCategories.some((s) => s.id === current && s.parentId === value)
+                    ? current
+                    : "",
+                );
+              }}
+              onSubCategoryChange={(value) => {
+                clearSelection();
+                setSubCategory(value);
               }}
               onRetryCategories={() => setAttempt((value) => value + 1)}
               onClearSelection={clearSelection}
@@ -583,18 +609,35 @@ export default function App() {
                 >
                   <X aria-hidden="true" />
                 </button>
-                <div className={popupStyles["detail-top"]}>
-                  <BusinessStatus closedAt={selected.closedAt} />
-                  <span className={popupStyles.eyebrow}>
-                    {selected.businessType || "업종 정보 없음"}
-                  </span>
-                </div>
+                {(() => {
+                  const cat = businessCategoryDisplay(selected);
+                  const life = businessLifecycle(selected);
+                  const lifeLabel = businessLifecycleLabel(life);
+                  return (
+                    <div className={popupStyles["detail-top"]}>
+                      <BusinessStatus closedAt={selected.closedAt} />
+                      <span className={popupStyles.eyebrow} title={cat.origin ?? undefined}>
+                        {cat.primary}
+                      </span>
+                      {lifeLabel && <span className="dn-tag is-flat">{lifeLabel}</span>}
+                    </div>
+                  );
+                })()}
               </div>
               <h2>{selected.name}</h2>
               <p className={cardStyles.address}>
                 {formatAddress(selected.roadAddress || selected.lotAddress || "주소 정보 없음")}
               </p>
               <dl className="dn-num">
+                {(() => {
+                  const cat = businessCategoryDisplay(selected);
+                  return cat.origin ? (
+                    <div>
+                      <dt>원천 신고</dt>
+                      <dd>{cat.origin}</dd>
+                    </div>
+                  ) : null;
+                })()}
                 <div>
                   <dt>인허가일</dt>
                   <dd className={selected.permittedAt ? undefined : popupStyles["is-missing"]}>
@@ -608,6 +651,29 @@ export default function App() {
                   </dd>
                 </div>
               </dl>
+              {businessCategoryDisplay(selected).brandReclassified && (
+                <p className={popupStyles["detail-note"]}>
+                  상호 브랜드 기준으로 편의점으로 분류했으며, 원천 신고 업태를 함께 표기합니다.
+                </p>
+              )}
+              {(() => {
+                const life = businessLifecycle(selected);
+                if (life === "TEMPORARY")
+                  return (
+                    <p className={popupStyles["detail-note"]}>
+                      45일 이하 단기 폐업 또는 한시적 영업 표기 기록입니다. 동별 회전율·생존율
+                      집계에서는 제외됩니다.
+                    </p>
+                  );
+                if (life === "SAME_DAY_CANCEL")
+                  return (
+                    <p className={popupStyles["detail-note"]}>
+                      인허가일과 같은 날 폐업(서류 정정·취소 추정) 기록으로 동별 집계에서
+                      제외됩니다.
+                    </p>
+                  );
+                return null;
+              })()}
               {!located(selected) && (
                 <p className={popupStyles["detail-note"]}>
                   좌표가 없어 지도 위치를 표시할 수 없습니다.

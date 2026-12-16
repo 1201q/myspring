@@ -82,12 +82,15 @@ export function areaMonthlyCounts(
   min: number,
   max: number,
   categories: number,
+  excludeTemporary = false,
 ) {
   const months = max - min + 1;
   const counts = new Array<number>(months * 2 * categories).fill(0);
   points.forEach((p, kind) => {
     const owners = assignments[kind];
+    const temp = excludeTemporary ? p.temp : undefined;
     for (let i = 0; i < p.length; i++) {
+      if (temp?.[i]) continue;
       const dong = owners[i];
       if (dong < 0 || !mask[dong]) continue;
       const t = p.month[i] - min,

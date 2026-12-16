@@ -30,6 +30,31 @@ const points = (rows) => ({
   month: new Float32Array(rows.map((r) => r[2])),
   cat: new Float32Array(rows.map((r) => r[3])),
   ids: new Uint32Array(rows.map((r) => r[4])),
+  temp: new Uint8Array(rows.map((r) => r[5] ?? 0)),
+});
+
+test("dong index switches instantly between including and excluding temporary events", () => {
+  const index = buildDongIndex(
+    boundaries,
+    [
+      points([
+        [0.1, 0.1, 10, 0, 1, 0], // normal
+        [0.1, 0.1, 10, 0, 2, 1], // temporary festival booth
+      ]),
+      points([
+        [0.1, 0.1, 11, 0, 2, 1], // temporary booth closes next month
+      ]),
+    ],
+    10,
+    11,
+    1,
+  );
+  assert.deepEqual(index(10, 11, [0], true).counts[0], { open: 2, close: 1 });
+  assert.deepEqual(index(10, 11, [0], false).counts[0], { open: 1, close: 0 });
+  assert.deepEqual(index.detail(0, 11, [0], false).months, [
+    [1, 0],
+    [0, 0],
+  ]);
 });
 
 test("card history starts at the first available month and rolls over after 12 months", () => {

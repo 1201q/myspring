@@ -1,0 +1,144 @@
+{
+  "version" : 1,
+  "rulesVersion" : "2026-12-16.v1",
+  "sourceKind" : "csv",
+  "sourceAsOf" : "2026-11-04",
+  "boundaryVersion" : "20261001",
+  "windowMonths" : 12,
+  "cohortWindowYears" : 5,
+  "leafCount" : 27,
+  "globalAudit" : {
+    "unknownAddressRows" : 6965,
+    "missingCoordRows" : 290364,
+    "invalidCoordRows" : 10
+  },
+  "assets" : [ {
+    "regionId" : "seoul",
+    "filename" : "seoul.json",
+    "dongCount" : 427,
+    "activeTotal" : 244066,
+    "assignedRows" : 879749,
+    "unassignedRows" : 65100,
+    "sha256" : "6d7808966e9d0af4f781cdefbd66a68c073f74bacc341fa202f02e1fcb1dd51f"
+  }, {
+    "regionId" : "busan",
+    "filename" : "busan.json",
+    "dongCount" : 206,
+    "activeTotal" : 84462,
+    "assignedRows" : 236621,
+    "unassignedRows" : 12885,
+    "sha256" : "97ba8ba653f8d3904747cd7cf780db59e2ae035d7dfe89942f4dbc0df692765c"
+  }, {
+    "regionId" : "daegu",
+    "filename" : "daegu.json",
+    "dongCount" : 150,
+    "activeTotal" : 61684,
+    "assignedRows" : 177136,
+    "unassignedRows" : 6981,
+    "sha256" : "095a260f7a7fabb142d6c7fdfe399e2990c4851f42d2acc80962746604ce566f"
+  }, {
+    "regionId" : "incheon",
+    "filename" : "incheon.json",
+    "dongCount" : 158,
+    "activeTotal" : 66746,
+    "assignedRows" : 141009,
+    "unassignedRows" : 56308,
+    "sha256" : "e5d1119451e01e7d6959277d52c636b298a8c58842fe7a4a98d933b97bcc01bc"
+  }, {
+    "regionId" : "jeonnamgwangju",
+    "filename" : "jeonnamgwangju.json",
+    "dongCount" : 393,
+    "activeTotal" : 90391,
+    "assignedRows" : 245156,
+    "unassignedRows" : 23610,
+    "sha256" : "88d8234c9118f6ac58b50a8e5222b0b6a2e52fb58e167245bbe197548abd71a1"
+  }, {
+    "regionId" : "daejeon",
+    "filename" : "daejeon.json",
+    "dongCount" : 82,
+    "activeTotal" : 38517,
+    "assignedRows" : 112154,
+    "unassignedRows" : 3499,
+    "sha256" : "df0f9cd93412c66144b1ffcfda4fbd29381b09787e14c6cdfb242a8b9af7a1b1"
+  }, {
+    "regionId" : "ulsan",
+    "filename" : "ulsan.json",
+    "dongCount" : 55,
+    "activeTotal" : 29118,
+    "assignedRows" : 86065,
+    "unassignedRows" : 5178,
+    "sha256" : "5f37363ea881fac5caa1fe96d8f5cc05d090edacd86ea7a3b3da8df8c2c6b5cf"
+  }, {
+    "regionId" : "sejong",
+    "filename" : "sejong.json",
+    "dongCount" : 25,
+    "activeTotal" : 7535,
+    "assignedRows" : 16137,
+    "unassignedRows" : 824,
+    "sha256" : "fb800aac7bee357e14f261532a1a34d25f2edc95dc86befa0e7953886ffe13a9"
+  }, {
+    "regionId" : "gyeonggi",
+    "filename" : "gyeonggi.json",
+    "dongCount" : 602,
+    "activeTotal" : 298243,
+    "assignedRows" : 813790,
+    "unassignedRows" : 59692,
+    "sha256" : "39c363969fd93bf86b1783de5c4d5660e90ccf80dbb92304a6d0180a6079de09"
+  }, {
+    "regionId" : "gangwon",
+    "filename" : "gangwon.json",
+    "dongCount" : 188,
+    "activeTotal" : 55489,
+    "assignedRows" : 149479,
+    "unassignedRows" : 10133,
+    "sha256" : "754a42e19191085995b2fc1fe66c4f3a88cf92d5c81f31e2b6df29069cda54fe"
+  }, {
+    "regionId" : "chungbuk",
+    "filename" : "chungbuk.json",
+    "dongCount" : 153,
+    "activeTotal" : 46742,
+    "assignedRows" : 126681,
+    "unassignedRows" : 7091,
+    "sha256" : "cc65f295c74bbcd68e566ac2a9cb4d5c531eda5865a83c3ae073be1c8c288de8"
+  }, {
+    "regionId" : "chungnam",
+    "filename" : "chungnam.json",
+    "dongCount" : 208,
+    "activeTotal" : 61873,
+    "assignedRows" : 150074,
+    "unassignedRows" : 9364,
+    "sha256" : "443ce832d6880a7999acef6b327569c34d363033f8fe23f136019ea80c993685"
+  }, {
+    "regionId" : "jeonbuk",
+    "filename" : "jeonbuk.json",
+    "dongCount" : 243,
+    "activeTotal" : 50771,
+    "assignedRows" : 131734,
+    "unassignedRows" : 7467,
+    "sha256" : "e0151b0b7de9a2ee996e126328a397b7a2552732c8e219a3c97b6fb6869f9415"
+  }, {
+    "regionId" : "gyeongbuk",
+    "filename" : "gyeongbuk.json",
+    "dongCount" : 321,
+    "activeTotal" : 78708,
+    "assignedRows" : 203793,
+    "unassignedRows" : 10288,
+    "sha256" : "4b084dd19d7c9f7da7f03f058a4ec9886554ac6a3796a33c1c6002b06c2d75ff"
+  }, {
+    "regionId" : "gyeongnam",
+    "filename" : "gyeongnam.json",
+    "dongCount" : 305,
+    "activeTotal" : 93141,
+    "assignedRows" : 242941,
+    "unassignedRows" : 12469,
+    "sha256" : "16fd23c6d4ead10ebe26b2010e9d0a869ece342755480955cc159915155e42bb"
+  }, {
+    "regionId" : "jeju",
+    "filename" : "jeju.json",
+    "dongCount" : 43,
+    "activeTotal" : 29042,
+    "assignedRows" : 67344,
+    "unassignedRows" : 2082,
+    "sha256" : "edc855b8c7c7479cab4ec3954c482e59f55f9527a25c4f4925469fad857d4792"
+  } ]
+}
