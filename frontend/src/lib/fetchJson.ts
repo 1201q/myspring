@@ -9,11 +9,13 @@ export async function fetchJson<T>(
     timeout,
     error,
     cache,
+    gzip,
   }: {
     signal: AbortSignal;
     timeout?: number;
     error: string;
     cache?: RequestCache;
+    gzip?: boolean;
   },
 ): Promise<T> {
   const response = await fetch(url, {
@@ -21,5 +23,13 @@ export async function fetchJson<T>(
     signal: timeout ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : signal,
   });
   if (!response.ok) throw new Error(error);
-  return response.json();
+  if (!gzip) return response.json();
+
+  const buffer = await response.arrayBuffer();
+  const signature = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 2));
+  // HTTP may already have decoded the file using Content-Encoding.
+  const data = signature[0] === 0x1f && signature[1] === 0x8b
+    ? new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"))
+    : buffer;
+  return new Response(data).json();
 }

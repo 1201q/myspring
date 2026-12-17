@@ -66,6 +66,14 @@ public class MapController {
     return MapQueryService.CATEGORIES;
   }
 
+  @Operation(
+      summary = "세부 업태 목록 조회",
+      description = "일반음식점·휴게음식점의 business_type 기준 세부 업태 정의를 반환합니다.")
+  @GetMapping("/subcategories")
+  public List<PermitSubCategoryCatalog.SubCategory> subCategories() {
+    return PermitSubCategoryCatalog.SUB_CATEGORIES;
+  }
+
   @ExceptionHandler(QueryTimeoutException.class)
   public ResponseEntity<Map<String, String>> timeout() {
     return ResponseEntity.status(503)

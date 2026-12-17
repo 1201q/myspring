@@ -76,6 +76,9 @@ class NationalPlaybackTests {
   void partitions_one_cursor_into_matching_histograms_and_persists_exclusion_audit()
       throws Exception {
     var jdbc = mock(JdbcTemplate.class);
+    var sourceAsOf = LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).minusMonths(2).withDayOfMonth(5);
+    when(jdbc.queryForObject(anyString(), eq(LocalDate.class), any(Object[].class)))
+        .thenReturn(sourceAsOf);
     var rs = mock(ResultSet.class);
     when(rs.next()).thenReturn(true, true, true, true, true, true, true, true, false);
     when(rs.getLong("id")).thenReturn(1L, 2L, 3L, 4L, 5L);
@@ -97,10 +100,12 @@ class NationalPlaybackTests {
             "unsupported",
             "general_restaurants",
             "general_restaurants");
+    when(rs.getString("business_type"))
+        .thenReturn("한식", "한식", "한식", "기타", "한식", "한식");
     when(rs.getDouble("longitude")).thenReturn(127d, 129.05, 127.7, 140d, 127d, 126.85, 126.77);
     when(rs.getDouble("latitude")).thenReturn(37.5, 35.1, 37.9, 37.5, 37.5, 35.15, 34.65);
     when(rs.getObject("permitted_on", LocalDate.class)).thenReturn(LocalDate.of(2000, 1, 1));
-    when(rs.getObject("closed_on", LocalDate.class)).thenReturn(LocalDate.of(2000, 2, 1));
+    when(rs.getObject("closed_on", LocalDate.class)).thenReturn(LocalDate.of(2000, 6, 1));
     doAnswer(
             call -> {
               ((ResultSetExtractor<?>) call.getArgument(1)).extractData(rs);
@@ -115,6 +120,11 @@ class NationalPlaybackTests {
     var summary = manifests.getFirst().exportSummary();
     assertEquals(new NationalPlaybackService.ExportSummary(16, 2, 2, 2, 10), summary);
     for (var manifest : manifests) {
+      assertEquals(30, manifest.categories().size());
+      assertEquals("general_restaurants", manifest.categories().getFirst().parentId());
+      assertEquals("general_restaurants_korean", manifest.categories().getFirst().id());
+      assertEquals(sourceAsOf.toString(), manifest.sourceAsOf());
+      assertEquals(manifest.maxMonth() - 3, manifest.completeThroughMonth());
       assertEquals(summary, manifest.exportSummary());
       assertEquals(manifest.count(), Arrays.stream(manifest.monthlyCounts()).sum());
       if (Set.of("seoul", "busan", "gangwon").contains(manifest.regionId())) {
@@ -123,7 +133,7 @@ class NationalPlaybackTests {
         assertEquals(1, manifest.closes());
         int stride = manifest.categories().size();
         assertEquals(1, manifest.monthlyCounts()[120 * 2 * stride]);
-        assertEquals(1, manifest.monthlyCounts()[(121 * 2 + 1) * stride]);
+        assertEquals(1, manifest.monthlyCounts()[(125 * 2 + 1) * stride]);
         var bytes =
             ByteBuffer.wrap(
                     Files.readAllBytes(service.binaryPath(manifest.regionId(), manifest.version())))
@@ -134,7 +144,7 @@ class NationalPlaybackTests {
         assertEquals(0, bytes.get());
         assertEquals(0, bytes.get());
         bytes.position(24);
-        assertEquals(121, bytes.getShort());
+        assertEquals(125, bytes.getShort());
         assertEquals(1, bytes.get());
       } else if (manifest.regionId().equals("jeonnamgwangju")) {
         assertEquals(4, manifest.count());
@@ -142,7 +152,7 @@ class NationalPlaybackTests {
         assertEquals(2, manifest.closes());
         int stride = manifest.categories().size();
         assertEquals(2, manifest.monthlyCounts()[120 * 2 * stride]);
-        assertEquals(2, manifest.monthlyCounts()[(121 * 2 + 1) * stride]);
+        assertEquals(2, manifest.monthlyCounts()[(125 * 2 + 1) * stride]);
       } else assertEquals(0, manifest.count());
     }
     verify(jdbc, times(1))
@@ -154,6 +164,18 @@ class NationalPlaybackTests {
     verifyNoInteractions(noDatabase);
     assertThrows(
         IllegalArgumentException.class, () -> service.binaryPath("seoul", "../manifest.json"));
+  }
+
+  @Test
+  void sets_bit1_temporary_flag_in_binary_for_short_term_permits() throws Exception {
+    var out = new java.io.ByteArrayOutputStream();
+    SeoulPlaybackService.writeEvent(out, 10L, 127f, 37.5f, 120, 0, 3, true);
+    SeoulPlaybackService.writeEvent(out, 10L, 127f, 37.5f, 121, 1, 3, true);
+    var buf = ByteBuffer.wrap(out.toByteArray()).order(ByteOrder.LITTLE_ENDIAN);
+    assertEquals(32, buf.remaining());
+    assertEquals(2, buf.get(10)); // OPEN | TEMP
+    assertEquals(3, buf.get(11));
+    assertEquals(3, buf.get(26)); // CLOSE | TEMP
   }
 
   @Test

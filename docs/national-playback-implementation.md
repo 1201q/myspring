@@ -46,11 +46,22 @@ manifest에는 기존 서울 재생과 동일한 규격 필드 외에 `regionId`
 
 ## 수집 후 갱신
 
+기존 15개 업종을 갱신할 때는 직전 DB 반영에 사용한 CSV와 새로 수집한 CSV를 별도 폴더에 둡니다. PostgreSQL 연결 후 같은 인자로 `-PcheckOnly`를 붙여 읽기 전용 대조를 실행합니다.
+
+```powershell
+.\gradlew.bat refreshNationalPermits '-Pdatabase=permit_map_dev' '-PpreviousDir=data/national-audit' '-PsnapshotDir=data/snapshots/2026-12-09' '-Psnapshot=2026-12-09' '-PcheckOnly'
+```
+
+결과를 확인한 뒤 `-PcheckOnly`를 빼면 업종별 트랜잭션으로 신규·변경 기록과 위치를 반영합니다. 새 파일에서 빠진 관리번호의 기존 행은 보존합니다. 내용을 바꾸는 경우 반영 직전 값을 이력에 저장합니다. 동일 파일과 기준일로 완료된 업종은 재실행 시 건너뜁니다.
+
 수집 및 지도 위치 스냅샷 갱신을 마친 뒤 명시적으로 전국 재생 파일을 다시 발행한다.
 
 ```powershell
+.\scripts\refresh-map-tiles.ps1 -Database permit_map_dev
 .\scripts\export-national-playback.ps1
 ```
+
+새 manifest의 `sourceAsOf`는 업종별 마지막 원본 수집일 중 가장 이른 날입니다. `completeThroughMonth`는 그 날짜의 직전 달이며, 재생 UI에서 선택 가능한 마지막 달로 사용합니다. 나중에 접수되거나 정정된 기록은 다음 발행에 반영됩니다.
 
 발행은 원본 DB를 수정하는 작업이 아니다. `.env.postgres`의 연결 설정을 사용하며 비밀번호를 로그에 출력하면 안 된다. 새 버전의 파일과 manifest를 발행한 뒤 서버는 새 manifest를 제공한다. 기존 브라우저는 이미 받은 배열을 계속 사용할 수 있으므로 최신 발행을 보려면 페이지를 새로고침한다. 구버전 파일은 이미 열린 클라이언트의 버전 URL을 위해 보존한다. 파일 존재만으로 원본 변경을 자동 감지하거나 실시간 반영하는 것은 아니다.
 

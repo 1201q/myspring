@@ -29,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class NationalPermitBatchImporter {
-  private static final String COLUMNS =
+  static final String COLUMNS =
       "name,lot_address,road_address,business_type,permitted_on,closed_on,"
           + "raw_status_code,raw_status_name,raw_detail_status_code,raw_detail_status_name,"
           + "source_x,source_y,source_crs,raw_json,issues_json,content_hash";
@@ -55,6 +55,25 @@ public class NationalPermitBatchImporter {
     }
   }
 
+  static void verifySource(NationalCategory category, Path input, String sha) throws IOException {
+    var metadata =
+        JsonMapper.builder()
+            .build()
+            .readTree(
+                input
+                    .resolveSibling(
+                        input.getFileName().toString().replaceFirst("\\.csv$", ".download.json"))
+                    .toFile());
+    var expectedSha = metadata.path("sha256").asString("");
+    if (expectedSha.isEmpty()) expectedSha = category.auditedCsvSha256();
+    if (!metadata
+            .path("url")
+            .asString()
+            .equals("https://file.localdata.go.kr/file/download/" + category.id() + "/info")
+        || metadata.path("bytes").asLong() != Files.size(input)
+        || !sha.equals(expectedSha)) throw new IllegalArgumentException("CSV provenance mismatch");
+  }
+
   public Result importCsv(
       NationalCategory category, Path input, LocalDate snapshot, String resume, int chunkSize)
       throws IOException {
@@ -72,22 +91,7 @@ public class NationalPermitBatchImporter {
                     + "|"
                     + category.closeDateSupported())
                 .getBytes(StandardCharsets.UTF_8));
-    var metadata =
-        JsonMapper.builder()
-            .build()
-            .readTree(
-                input
-                    .resolveSibling(
-                        input.getFileName().toString().replaceFirst("\\.csv$", ".download.json"))
-                    .toFile());
-    var expectedSha = metadata.path("sha256").asString("");
-    if (expectedSha.isEmpty()) expectedSha = category.auditedCsvSha256();
-    if (!metadata
-            .path("url")
-            .asString()
-            .equals("https://file.localdata.go.kr/file/download/" + category.id() + "/info")
-        || metadata.path("bytes").asLong() != Files.size(input)
-        || !sha.equals(expectedSha)) throw new IllegalArgumentException("CSV provenance mismatch");
+    verifySource(category, input, sha);
     String run = resume == null ? UUID.randomUUID().toString() : resume;
     // Acquisition and run creation are one transaction; no orphaned lock on setup
     // failure.
@@ -204,6 +208,25 @@ public class NationalPermitBatchImporter {
       long checkpoint,
       int chunkSize)
       throws IOException {
+    var batch = new ArrayList<Object[]>(chunkSize);
+    long count = readRows(category, input, row -> {
+      long number = row.getRecordNumber();
+      if (number <= checkpoint) return;
+      batch.add(NationalRowNormalizer.normalize(category, row.toMap(), snapshot, run, number));
+      if (batch.size() == chunkSize) {
+        saveChunk(run, number, batch);
+        batch.clear();
+      }
+    });
+    if (!batch.isEmpty()) saveChunk(run, count, batch);
+    if (count == 0 || count < checkpoint)
+      throw new IllegalArgumentException("Empty CSV or invalid checkpoint");
+  }
+
+  static long readRows(
+      NationalCategory category, Path input,
+      java.util.function.Consumer<org.apache.commons.csv.CSVRecord> visitor)
+      throws IOException {
     Charset charset;
     try (var stream = Files.newInputStream(input)) {
       var header = stream.readNBytes(8192);
@@ -240,22 +263,14 @@ public class NationalPermitBatchImporter {
           if (label != null && !parser.getHeaderMap().containsKey(label))
             throw new IllegalArgumentException("CSV missing declared header: " + label);
         }
-        var batch = new ArrayList<Object[]>(chunkSize);
         long count = 0;
         for (var row : parser) {
           count = row.getRecordNumber();
-          if (count <= checkpoint) continue;
           if (!row.isConsistent())
             throw new IllegalArgumentException("Ragged CSV record: " + count);
-          batch.add(NationalRowNormalizer.normalize(category, row.toMap(), snapshot, run, count));
-          if (batch.size() == chunkSize) {
-            saveChunk(run, count, batch);
-            batch.clear();
-          }
+          visitor.accept(row);
         }
-        if (!batch.isEmpty()) saveChunk(run, count, batch);
-        if (count == 0 || count < checkpoint)
-          throw new IllegalArgumentException("Empty CSV or invalid checkpoint");
+        return count;
       }
     }
   }

@@ -1,0 +1,751 @@
+/*
+ * Shared parts (design system: Primitives, DataViz). Panels are built from these, so a tab, a
+ * button or a list row looks the same everywhere. Heights: 28 (control-sm), 36 (control-md),
+ * 44 (control-lg). Choice = inverse (selected / on-selected); on = accent.
+ */
+
+/* ---------- icon button ---------- */
+.dn-iconbtn {
+  flex: none;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-muted);
+}
+.dn-iconbtn svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+}
+.dn-iconbtn:hover {
+  background: var(--fill-hover);
+  color: var(--ink);
+}
+.dn-iconbtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+}
+
+/* ---------- buttons: one family, three looks, two sizes ---------- */
+.dn-btn {
+  height: var(--control-md);
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--fill-pressed);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dn-btn:hover {
+  background: var(--fill-hover);
+  box-shadow: inset 0 0 0 1px var(--fill-pressed);
+}
+.dn-btn.is-ghost {
+  background: transparent;
+  color: var(--ink-muted);
+}
+.dn-btn.is-ghost:hover {
+  background: var(--fill-hover);
+  color: var(--ink);
+  box-shadow: none;
+}
+.dn-btn.is-sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 650;
+}
+.dn-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.75;
+}
+.dn-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ---------- segmented: tabs and one-of choices share the track ---------- */
+.dn-seg {
+  display: inline-flex;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-hover);
+}
+.dn-seg button {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dn-seg button:hover {
+  color: var(--ink);
+}
+.dn-seg button[aria-pressed="true"],
+.dn-seg button[aria-selected="true"] {
+  background: var(--selected);
+  color: var(--on-selected);
+}
+.dn-seg.is-full {
+  display: flex;
+}
+.dn-seg.is-full button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+}
+/* Icon tabs: icons only, the selected tab adds its name. */
+.dn-seg.is-icons {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dn-seg.is-icons button {
+  min-width: var(--control-sm);
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.dn-seg.is-icons button svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke-width: 1.75;
+}
+.dn-seg.is-icons button span {
+  display: none;
+}
+.dn-seg.is-icons button[aria-selected="true"] {
+  padding: 0 11px 0 9px;
+}
+.dn-seg.is-icons button[aria-selected="true"] span {
+  display: inline;
+}
+
+/* ---------- select: a pill that opens a menu (never a native select) ---------- */
+.dn-select {
+  height: var(--control-sm);
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 8px 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--fill-hover);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dn-select > span:not(.k) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dn-select:hover,
+.dn-select[aria-expanded="true"] {
+  background: var(--fill-pressed);
+}
+.dn-select .k {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.dn-select svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: var(--ink-subtle);
+  stroke-width: 1.75;
+}
+.dn-menu {
+  position: absolute;
+  z-index: 3;
+  min-width: 180px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--radius-md);
+}
+.dn-menu [role="menuitemradio"] {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  text-align: left;
+}
+.dn-menu [role="menuitemradio"]:hover,
+.dn-menu [role="menuitemradio"]:focus-visible {
+  background: var(--fill-hover);
+}
+.dn-menu [role="menuitemradio"][aria-checked="true"] {
+  font-weight: 650;
+}
+.dn-menu [role="menuitemradio"][aria-checked="true"]::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.dn-menu [role="menuitemradio"] i {
+  flex: none;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+/* ---------- stepper: ‹ value › ---------- */
+.dn-stepper {
+  height: var(--control-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-hover);
+  font-size: 12px;
+  font-weight: 650;
+}
+.dn-stepper b {
+  min-width: 64px;
+  text-align: center;
+  font-weight: 650;
+}
+.dn-stepper button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-muted);
+}
+.dn-stepper button:hover:not(:disabled) {
+  background: var(--fill-pressed);
+  color: var(--ink);
+}
+.dn-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.dn-stepper svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.75;
+}
+
+/* ---------- search field ---------- */
+.dn-search {
+  height: var(--control-sm);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-hover);
+  color: var(--ink-subtle);
+}
+.dn-search svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.75;
+}
+.dn-search input {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.dn-search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- tags: 20px pills — delta, rank, status ---------- */
+.dn-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-hover);
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.dn-tag.is-up {
+  background: var(--open-soft);
+  color: var(--open-ink);
+}
+.dn-tag.is-down {
+  background: var(--close-soft);
+  color: var(--close-ink);
+}
+.dn-tag.is-flat {
+  color: var(--ink-muted);
+}
+
+/* ---------- section head inside cards and panels ---------- */
+.dn-sechead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.dn-sechead small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+
+/* ---------- open / close marks (dot = 개업, ring = 폐업) ---------- */
+.dn-mark-open,
+.dn-mark-close {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.dn-mark-open {
+  background: var(--open);
+}
+.dn-mark-close {
+  border: 1.5px solid var(--close);
+}
+
+/* ---------- list row: lead · label/sub · value, optional bar under the label ---------- */
+.dn-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+.dn-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+  min-height: var(--control-md);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+}
+.dn-item:hover {
+  background: var(--fill-hover);
+}
+.dn-item[aria-current="true"],
+.dn-item[aria-pressed="true"] {
+  background: var(--fill-pressed);
+}
+.dn-item .no {
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+  text-align: right;
+}
+.dn-item .nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.dn-item .nm small {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--ink-subtle);
+  font-weight: 500;
+}
+.dn-item .v {
+  font-size: 12px;
+  font-weight: 650;
+  text-align: right;
+  white-space: nowrap;
+}
+.dn-item .v em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--ink-subtle);
+}
+.dn-item .bar {
+  grid-column: 2 / 4;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--fill-hover);
+  position: relative;
+  overflow: hidden;
+}
+.dn-item .bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 2px;
+}
+/* Two bars (개업 4px over 폐업 2px). */
+.dn-item .bar.is-pair {
+  height: auto;
+  display: grid;
+  gap: 2px;
+  background: none;
+  overflow: visible;
+}
+.dn-item .bar.is-pair i {
+  position: static;
+  display: block;
+}
+.dn-item .bar.is-pair .o {
+  height: 4px;
+  background: var(--open);
+}
+.dn-item .bar.is-pair .c {
+  height: 2px;
+  background: var(--close);
+}
+/* Diverging bar: centre line = 0, open to the right, close to the left. */
+.dn-item .bar.is-div {
+  overflow: visible;
+}
+.dn-item .bar.is-div::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--ink-subtle);
+  opacity: 0.6;
+}
+.dn-item .lead-line {
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  justify-self: end;
+}
+
+/* ---------- key / value pairs ---------- */
+.dn-kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: 5px;
+  column-gap: 12px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+.dn-kv dt {
+  color: var(--ink-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dn-kv dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  word-break: keep-all;
+}
+.dn-kv .na {
+  color: var(--ink-subtle);
+  font-weight: 500;
+}
+
+/* ---------- legends ---------- */
+.dn-legend {
+  display: grid;
+  gap: 6px;
+}
+.dn-legend-cap {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-muted);
+}
+.dn-legend-cap b {
+  color: var(--ink);
+  font-weight: 650;
+}
+/* Histogram legend: one column per class, bar height = places in view in that class. */
+.dn-hist {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  align-items: end;
+  height: 46px;
+}
+.dn-hist > div {
+  display: grid;
+  grid-template-rows: 1fr 10px;
+  gap: 3px;
+  height: 100%;
+  position: relative;
+}
+.dn-hist .b {
+  align-self: end;
+  border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.dn-hist .s {
+  border-radius: 2px;
+}
+.dn-hist > .is-hover .b {
+  background: var(--ink-muted);
+}
+.dn-hist > .is-hover::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 2px);
+  transform: translateX(-50%);
+  border-inline: var(--space-1) solid transparent;
+  border-bottom: var(--space-1) solid var(--ink);
+}
+.dn-hist-at {
+  position: relative;
+  height: 13px;
+  /* Keep the indicator clear of all three labels, including the outer bins. */
+  margin-top: calc(var(--space-2) + 2px);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+.dn-hist-at span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.dn-hist-at span:first-child {
+  transform: none;
+}
+.dn-hist-at span:last-child {
+  transform: translateX(-100%);
+}
+/* Continuous strip with a caret. */
+.dn-strip {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+}
+.dn-strip .caret {
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 18px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--glass-strong);
+}
+.dn-strip.is-thin {
+  height: 5px;
+}
+.dn-strip.is-thin .caret {
+  top: -4px;
+  height: 13px;
+}
+.dn-legend-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-muted);
+}
+.dn-legend-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Swatch for "no data / no records". */
+.dn-sw-empty {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(135deg, var(--ink-subtle) 0 1px, transparent 1px 4px);
+  opacity: 0.7;
+}
+
+/* ---------- small charts (map cards, list rows) ---------- */
+.dn-mini {
+  display: block;
+  width: 100%;
+  height: 40px;
+}
+.dn-mini .o {
+  fill: var(--open);
+}
+.dn-mini .c {
+  fill: var(--close);
+}
+.dn-mini .past {
+  opacity: 0.58;
+}
+.dn-mini .base {
+  stroke: var(--divider);
+  stroke-width: 1;
+}
+.dn-mini-at {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 3px;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+.dn-trend {
+  display: block;
+  width: 100%;
+  height: 36px;
+  overflow: visible;
+}
+.dn-trend .ln {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.dn-trend .pt {
+  stroke: var(--ink);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.dn-agebars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  align-items: end;
+  height: 34px;
+}
+.dn-agebars i {
+  border-radius: 2px 2px 0 0;
+  background: var(--stat-4);
+}
+.dn-agebars i.is-peak {
+  background: var(--stat-5);
+}
+/* 개업 : 폐업 split bar. */
+.dn-split {
+  display: flex;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  gap: 2px;
+}
+.dn-split .o {
+  background: var(--open);
+}
+.dn-split .c {
+  background: var(--close);
+}
+.dn-split-nums {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 650;
+}
+.dn-split-nums .o {
+  color: var(--open-ink);
+}
+.dn-split-nums .c {
+  color: var(--close-ink);
+}
+/* One big value with its unit. */
+.dn-big {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.dn-big b {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.dn-big small {
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.dn-big .is-up {
+  color: var(--open-ink);
+}
+.dn-big .is-down {
+  color: var(--close-ink);
+}

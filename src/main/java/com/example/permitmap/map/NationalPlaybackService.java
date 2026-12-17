@@ -221,16 +221,31 @@ public class NationalPlaybackService {
 
   private List<Manifest> refreshLocked() throws IOException {
     var categories = new ArrayList<SeoulPlaybackService.Category>();
-    var codes = new HashMap<String, Integer>();
-    for (var category : MapQueryService.CATEGORIES) {
-      codes.put(category.id(), categories.size());
+    for (var leaf : PermitSubCategoryCatalog.LEAF_CATEGORIES) {
       categories.add(
-          new SeoulPlaybackService.Category(categories.size(), category.id(), category.name()));
+          new SeoulPlaybackService.Category(leaf.code(), leaf.id(), leaf.name(), leaf.parentId()));
     }
+    var parentIds = MapQueryService.CATEGORIES.stream().map(MapQueryService.Category::id).toList();
     LocalDate now = LocalDate.now(ZoneId.of("Asia/Seoul")),
         start = LocalDate.of(1990, 1, 1),
         end = now.withDayOfMonth(1).plusMonths(1);
     int maxMonth = (now.getYear() - 1990) * 12 + now.getMonthValue() - 1;
+    var coverageArgs = new ArrayList<Object>(parentIds);
+    String placeholders = String.join(",", java.util.Collections.nCopies(parentIds.size(), "?"));
+    coverageArgs.addFirst(parentIds.size());
+    LocalDate sourceAsOf =
+        jdbc.queryForObject(
+            "SELECT CASE WHEN count(*)=? THEN min(source_as_of) END FROM ("
+                + "SELECT max(source_as_of) AS source_as_of FROM permit_import_run"
+                + " WHERE status='COMPLETED' AND category_id IN (" + placeholders + ")"
+                + " GROUP BY category_id) latest",
+            LocalDate.class,
+            coverageArgs.toArray());
+    int completeThroughMonth = maxMonth - 1;
+    if (sourceAsOf != null) {
+      completeThroughMonth = Math.min(completeThroughMonth,
+          (sourceAsOf.getYear() - 1990) * 12 + sourceAsOf.getMonthValue() - 2);
+    }
     var partitions = new LinkedHashMap<String, Partition>();
     long[] audit = new long[5];
     try {
@@ -245,7 +260,7 @@ public class NationalPlaybackService {
             var statement =
                 connection.prepareStatement(
                     """
-                    SELECT t.id,t.category_id,t.permitted_on,t.closed_on,p.road_address,p.lot_address,
+                    SELECT t.id,t.category_id,p.name,p.business_type,t.permitted_on,t.closed_on,p.road_address,p.lot_address,
                         ST_X(ST_Transform(t.geom,4326)) AS longitude,ST_Y(ST_Transform(t.geom,4326)) AS latitude
                     FROM national_permit_map_tile_point t JOIN national_permit_current p ON p.id=t.id
                     WHERE (t.permitted_on>=? AND t.permitted_on<?) OR (t.closed_on>=? AND t.closed_on<?)
@@ -282,11 +297,20 @@ public class NationalPlaybackService {
                     audit[2] += eligible;
                     continue;
                   }
-                  Integer category = codes.get(rs.getString("category_id"));
-                  if (category == null) {
+                  String name = rs.getString("name");
+                  var leaf =
+                      PermitSubCategoryCatalog.resolveLeaf(
+                          rs.getString("category_id"),
+                          rs.getString("business_type"),
+                          name);
+                  if (leaf == null) {
                     audit[3] += eligible;
                     continue;
                   }
+                  int category = leaf.code();
+                  boolean temporary =
+                      PermitLifecycleClassifier.classify(name, dates[0], dates[1])
+                          != PermitLifecycleClassifier.LifecycleClass.NORMAL;
                   for (int kind = 0; kind < 2; kind++) {
                     LocalDate date = dates[kind];
                     if (date == null || date.isBefore(start) || !date.isBefore(end)) continue;
@@ -299,7 +323,8 @@ public class NationalPlaybackService {
                           (float) latitude,
                           month,
                           kind,
-                          category);
+                          category,
+                          temporary);
                     } catch (IOException error) {
                       throw new UncheckedIOException(error);
                     }
@@ -342,7 +367,9 @@ public class NationalPlaybackService {
                 "현재 도로명주소 우선, 비어 있으면 지번주소의 시도명 기준; 광주·전남 및 전남광주통합특별시는 현재 통합 범위로 합산; 좌표 범위 검사; 과거 주소 복원 아님",
                 sha,
                 id,
-                summary);
+                summary,
+                sourceAsOf == null ? null : sourceAsOf.toString(),
+                Math.max(0, completeThroughMonth));
         Path pending = Files.createTempFile(regionDirectory(id), "manifest-", ".tmp");
         try {
           mapper.writeValue(pending.toFile(), manifest);
@@ -400,7 +427,9 @@ public class NationalPlaybackService {
       String regionBasis,
       String sha256,
       String regionId,
-      ExportSummary exportSummary) {}
+      ExportSummary exportSummary,
+      String sourceAsOf,
+      Integer completeThroughMonth) {}
 
   public static class ExportAlreadyRunningException extends IllegalStateException {
     ExportAlreadyRunningException() {

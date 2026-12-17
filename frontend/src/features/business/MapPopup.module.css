@@ -1,0 +1,287 @@
+.eyebrow {
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+/* ---------- map popup (detail + same-location list). See the design system's MapPopup. ---------- */
+.detail {
+  position: absolute;
+  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  top: 84px;
+  right: 60px;
+  max-height: calc(100dvh - 330px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.detail-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.detail-header > :global(.dn-iconbtn) {
+  grid-area: 1 / 2;
+}
+.detail-header .location-back {
+  grid-area: 1 / 1;
+  justify-self: start;
+  margin-block: calc((var(--header-line) - var(--control-sm)) / 2);
+}
+.detail-header .location-back ~ .detail-top {
+  grid-area: 2 / 1 / auto / -1;
+}
+.detail-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+}
+.detail-top > :first-child {
+  /* Optically align the rounded badge with the title without shifting the category. */
+  translate: -0.4px 0;
+}
+.detail h2 {
+  margin: 7px 0 var(--space-1);
+}
+.detail p {
+  margin: 0;
+  color: var(--ink-muted);
+}
+.detail .detail-note {
+  margin-top: var(--space-2);
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-subtle);
+}
+.detail dl {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--divider);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.detail dl div {
+  display: contents;
+}
+.detail dt {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.detail dd {
+  text-align: right;
+  margin: 0;
+  font-weight: 600;
+}
+.detail dd.is-missing {
+  color: var(--ink-subtle);
+  font-weight: 500;
+}
+.detail a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: var(--space-3);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.detail a svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+.detail a:hover {
+  text-decoration: underline;
+}
+/* Same-location list */
+.location-pages button,
+.location-records > button {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--fill-hover);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.location-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-sm);
+  margin-left: calc(-1 * var(--space-1));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.location-back svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+}
+.location-back:hover,
+.location-back:focus-visible {
+  color: var(--ink);
+}
+.location-pages button:hover:not(:disabled) {
+  background: var(--fill-pressed);
+}
+.location-pages button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.location-pages {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* The frame stays put; only the list scrolls, out to the panel's edge (see styles/scroll.css). */
+.location-records {
+  --scroll-pad: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.location-records > :not(.location-record-list) {
+  flex: none;
+}
+.location-records[hidden] {
+  display: none;
+}
+.location-label {
+  font-size: 12px;
+}
+.location-records .location-address {
+  margin: var(--space-2) 0 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 700;
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+.location-records .location-address + .detail-note {
+  margin-top: var(--space-1);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--divider);
+}
+.location-record-list {
+  list-style: none;
+  margin-block: calc(var(--space-2) - var(--scroll-edge))
+    calc(-1 * (var(--space-2) + var(--scroll-edge)));
+  padding-inline: var(--space-2) max(0px, calc(var(--space-2) - var(--scrollbar-w)));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+.result {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.result:hover,
+.result:focus-visible {
+  background: var(--fill-hover);
+}
+.result > svg {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-left: auto;
+  color: var(--ink-subtle);
+  stroke-width: 1.75;
+}
+.result:is(:hover, :focus-visible) > svg {
+  color: var(--ink);
+}
+.result-body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.result-name {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.result-body > span:not(.result-name) {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Positioning next to the pointer */
+.selection-popup:not(.is-positioned) {
+  display: contents;
+}
+.selection-popup.is-positioned {
+  position: absolute;
+  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  display: flex;
+  flex-direction: column;
+  max-height: min(420px, calc(100% - 32px));
+}
+.selection-popup.is-positioned .detail {
+  position: static;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  margin: 0;
+}
+.selection-popup.is-hover {
+  pointer-events: none;
+}
+.detail-top .eyebrow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phones: no hover; a pinned popup sits in the slot above the playback bar (ScreenMobile). */
+@media (max-width: 760px) {
+  .selection-popup.is-hover {
+    display: none;
+  }
+  .detail,
+  .selection-popup.is-positioned {
+    top: auto !important;
+    right: var(--space-3);
+    left: var(--space-3) !important;
+    bottom: calc(var(--space-3) + 118px + var(--space-2));
+    width: auto !important;
+    max-height: calc(100dvh - 72px - 118px - 24px) !important;
+    transform: none !important;
+  }
+  .selection-popup.is-positioned .detail {
+    position: static;
+  }
+}

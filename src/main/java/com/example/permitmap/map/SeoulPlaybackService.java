@@ -41,6 +41,19 @@ public class SeoulPlaybackService {
       int kind,
       int category)
       throws IOException {
+    writeEvent(output, id, longitude, latitude, month, kind, category, false);
+  }
+
+  static void writeEvent(
+      OutputStream output,
+      long id,
+      float longitude,
+      float latitude,
+      int month,
+      int kind,
+      int category,
+      boolean temporary)
+      throws IOException {
     if (id < 0
         || id > 0xffffffffL
         || month < 0
@@ -52,13 +65,14 @@ public class SeoulPlaybackService {
         || !Float.isFinite(longitude)
         || !Float.isFinite(latitude))
       throw new IllegalArgumentException("Playback value exceeds binary format");
+    int encodedKind = kind | (temporary ? 2 : 0);
     output.write(
         ByteBuffer.allocate(16)
             .order(ByteOrder.LITTLE_ENDIAN)
             .putFloat(longitude)
             .putFloat(latitude)
             .putShort((short) month)
-            .put((byte) kind)
+            .put((byte) encodedKind)
             .put((byte) category)
             .putInt((int) id)
             .array());
@@ -229,7 +243,13 @@ public class SeoulPlaybackService {
     }
   }
 
-  public record Category(int code, String id, String name) {}
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+  public record Category(int code, String id, String name, String parentId) {
+    public Category(int code, String id, String name) {
+      this(code, id, name, null);
+    }
+  }
 
   @io.swagger.v3.oas.annotations.media.Schema(name = "SeoulPlaybackManifest", description = "재생 파일 메타데이터. binaryUrl로 파일을 내려받은 후 FE에서 필터링합니다.")
   public record Manifest(

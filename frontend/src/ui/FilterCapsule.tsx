@@ -1,11 +1,15 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, MapPin, Search, Store } from "lucide-react";
 import type { AreaOption, SigunguProperties } from "../data/sigungu";
-import "./FilterCapsule.css";
+import { matchesDisplayCategoryQuery } from "../data/displayCategories";
+import type { DisplayCategory } from "../data/displayCategories";
+import styles from "./FilterCapsule.module.css";
 import { formatCount } from "../lib/format";
 import { useDismiss } from "../lib/useDismiss";
+import { stackMapPanel } from "./mapPanelStack";
 
 type Option = { id: string; name: string };
+
 type Props = {
   regions: Option[];
   regionId: string;
@@ -17,10 +21,10 @@ type Props = {
   onAreaChange: (code: string | null) => void;
   /** 시트에서 포인터나 포커스가 있는 시군구(없으면 null). 지도에 윤곽을 그립니다. */
   onAreaPreview: (code: string | null) => void;
-  categories: Option[];
+  categories: readonly DisplayCategory[];
   category: string;
   onCategoryChange: (id: string) => void;
-  /** 현재 재생 기간의 업종 id별 개업 건수. */
+  /** 현재 재생 기간의 표시 그룹 id별 개업 건수. */
   categoryCounts: Map<string, number> | null;
   categoryError: string;
   onRetryCategories: () => void;
@@ -28,9 +32,9 @@ type Props = {
 type Open = "region" | "category" | null;
 
 const LOGO = (
-  <svg className="fc-logo" viewBox="0 0 18 18" aria-hidden="true">
-    <circle className="a" cx="6.5" cy="9" r="4.5" />
-    <circle className="b" cx="11.5" cy="9" r="4.5" />
+  <svg className={styles["fc-logo"]} viewBox="0 0 18 18" aria-hidden="true">
+    <circle className={styles["a"]} cx="6.5" cy="9" r="4.5" />
+    <circle className={styles["b"]} cx="11.5" cy="9" r="4.5" />
   </svg>
 );
 
@@ -56,6 +60,10 @@ export default function FilterCapsule({
   const root = useRef<HTMLDivElement>(null);
   const sheetId = useId();
 
+  useLayoutEffect(() => {
+    if (open) return stackMapPanel(root.current);
+  }, [open]);
+
   useDismiss(root, () => setOpen(null), { active: !!open });
 
   useEffect(() => {
@@ -66,7 +74,9 @@ export default function FilterCapsule({
   useEffect(() => {
     if (!open) return;
     const el = root.current?.querySelector<HTMLElement>(
-      open === "region" ? ".fc-chip[aria-pressed=true]" : ".fc-search input",
+      open === "region"
+        ? `.${styles["fc-chip"]}[aria-pressed=true]`
+        : `.${styles["fc-search"]} input`,
     );
     el?.focus();
   }, [open]);
@@ -90,28 +100,37 @@ export default function FilterCapsule({
     if (!keepOpen) setOpen(null);
     onAreaChange(code);
   };
+
   const categoryName = categoryError
     ? "업종 불러오기 실패"
     : (categories.find((c) => c.id === category)?.name ?? "전체 업종");
-  const visible = useMemo(() => {
-    const q = query.trim();
-    const list = q ? categories.filter((c) => c.name.includes(q)) : categories;
-    return categoryCounts
-      ? [...list].sort((a, b) => (categoryCounts.get(b.id) ?? 0) - (categoryCounts.get(a.id) ?? 0))
-      : list;
-  }, [categories, categoryCounts, query]);
+
+  const trimmedQuery = query.trim();
+  const { mainVisible, otherVisible } = useMemo(() => {
+    const matched = trimmedQuery
+      ? categories.filter((c) => matchesDisplayCategoryQuery(c, trimmedQuery))
+      : [...categories];
+    const sortByCount = (list: DisplayCategory[]) =>
+      categoryCounts
+        ? [...list].sort((a, b) => (categoryCounts.get(b.id) ?? 0) - (categoryCounts.get(a.id) ?? 0))
+        : list;
+    return {
+      mainVisible: sortByCount(matched.filter((c) => !c.excludeFromRank)),
+      otherVisible: sortByCount(matched.filter((c) => !!c.excludeFromRank)),
+    };
+  }, [categories, categoryCounts, trimmedQuery]);
 
   return (
-    <div className="fc" ref={root}>
-      <div className="fc-capsule dn-glass" role="group" aria-label="지역과 업종">
-        <span className="fc-brand">
+    <div className={styles["fc"]} ref={root}>
+      <div className={`${styles["fc-capsule"]} dn-glass`} role="group" aria-label="지역과 업종">
+        <span className={styles["fc-brand"]}>
           {LOGO}
-          <span className="fc-brand-name">동네의 기록</span>
+          <span className={styles["fc-brand-name"]}>동네의 기록</span>
         </span>
-        <span className="fc-div" aria-hidden="true" />
+        <span className={styles["fc-div"]} aria-hidden="true" />
         <button
           type="button"
-          className="fc-seg"
+          className={styles["fc-seg"]}
           aria-haspopup="dialog"
           aria-expanded={open === "region"}
           aria-controls={open === "region" ? sheetId : undefined}
@@ -119,14 +138,14 @@ export default function FilterCapsule({
           disabled={!regions.length}
           onClick={() => toggle("region")}
         >
-          <MapPin className="fc-ico" aria-hidden="true" />
+          <MapPin className={styles["fc-ico"]} aria-hidden="true" />
           <span>{placeName}</span>
-          <ChevronDown className="fc-chev" aria-hidden="true" />
+          <ChevronDown className={styles["fc-chev"]} aria-hidden="true" />
         </button>
-        <span className="fc-div" aria-hidden="true" />
+        <span className={styles["fc-div"]} aria-hidden="true" />
         <button
           type="button"
-          className="fc-seg"
+          className={styles["fc-seg"]}
           aria-haspopup="dialog"
           aria-expanded={open === "category"}
           aria-controls={open === "category" ? sheetId : undefined}
@@ -134,27 +153,32 @@ export default function FilterCapsule({
           disabled={!categories.length && !categoryError}
           onClick={() => (categoryError ? onRetryCategories() : toggle("category"))}
         >
-          <Store className="fc-ico" aria-hidden="true" />
-          <span className={categoryError ? "fc-error" : undefined}>
+          <Store className={styles["fc-ico"]} aria-hidden="true" />
+          <span className={categoryError ? styles["fc-error"] : undefined}>
             {categories.length || categoryError ? categoryName : "업종 불러오는 중"}
           </span>
-          <ChevronDown className="fc-chev" aria-hidden="true" />
+          <ChevronDown className={styles["fc-chev"]} aria-hidden="true" />
         </button>
       </div>
 
       {open === "region" && (
-        <div id={sheetId} className="fc-sheet dn-glass-strong" role="dialog" aria-label="재생 지역">
-          <div className="fc-sheet-head">
+        <div
+          id={sheetId}
+          className={`${styles["fc-sheet"]} dn-glass-strong`}
+          role="dialog"
+          aria-label="재생 지역"
+        >
+          <div className={styles["fc-sheet-head"]}>
             <h2>재생 지역</h2>
             <small>다른 시도는 지도에서 눌러도 바뀝니다</small>
           </div>
-          <div className="fc-sheet-body dn-scroll">
-            <div className="fc-chips">
+          <div className="dn-scroll">
+            <div className={styles["fc-chips"]}>
               {regions.map((r) => (
                 <button
                   type="button"
                   key={r.id}
-                  className="fc-chip"
+                  className={styles["fc-chip"]}
                   aria-pressed={r.id === regionId}
                   // 지역을 바꾼 뒤에도 열어 두어 이어서 시군구를 고를 수 있게 합니다.
                   onClick={() => onRegionChange(r.id)}
@@ -164,12 +188,12 @@ export default function FilterCapsule({
               ))}
             </div>
             {areas.length > 1 && (
-              <div className="fc-tier">
+              <div className={styles["fc-tier"]}>
                 <h3>{regionName} 안에서</h3>
-                <div className="fc-chips">
+                <div className={styles["fc-chips"]}>
                   <button
                     type="button"
-                    className="fc-chip"
+                    className={styles["fc-chip"]}
                     aria-pressed={!area}
                     onClick={() => pickArea(null)}
                   >
@@ -179,7 +203,7 @@ export default function FilterCapsule({
                     <button
                       type="button"
                       key={o.code}
-                      className="fc-chip"
+                      className={styles["fc-chip"]}
                       aria-pressed={o.code === topCode}
                       title={o.label}
                       {...preview(o.code)}
@@ -193,12 +217,12 @@ export default function FilterCapsule({
               </div>
             )}
             {city && (
-              <div className="fc-tier">
+              <div className={styles["fc-tier"]}>
                 <h3>{city.name} 안에서</h3>
-                <div className="fc-chips">
+                <div className={styles["fc-chips"]}>
                   <button
                     type="button"
-                    className="fc-chip"
+                    className={styles["fc-chip"]}
                     aria-pressed={area?.code === city.code}
                     {...preview(city.code)}
                     onClick={() => pickArea(city.code)}
@@ -209,7 +233,7 @@ export default function FilterCapsule({
                     <button
                       type="button"
                       key={o.code}
-                      className="fc-chip"
+                      className={styles["fc-chip"]}
                       aria-pressed={o.code === area?.code}
                       title={o.label}
                       {...preview(o.code)}
@@ -226,23 +250,28 @@ export default function FilterCapsule({
       )}
 
       {open === "category" && (
-        <div id={sheetId} className="fc-sheet dn-glass-strong" role="dialog" aria-label="업종">
-          <div className="fc-sheet-head">
+        <div
+          id={sheetId}
+          className={`${styles["fc-sheet"]} dn-glass-strong`}
+          role="dialog"
+          aria-label="업종"
+        >
+          <div className={styles["fc-sheet-head"]}>
             <h2>업종</h2>
-            {categoryCounts && <small>이 기간 개업 수</small>}
+            {categoryCounts && <small>이 기간 개업 수 · 업태 재분류</small>}
           </div>
-          <label className="fc-search">
-            <Search className="fc-ico" aria-hidden="true" />
+          <label className={styles["fc-search"]}>
+            <Search className={styles["fc-ico"]} aria-hidden="true" />
             <input
               type="search"
-              placeholder="업종 이름으로 찾기"
+              placeholder="업종 찾기 (예: 카페, 치킨, 편의점)"
               aria-label="업종 찾기"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          <ul className="fc-rows dn-scroll" role="listbox" aria-label="업종 목록">
-            {!query && (
+          <ul className={`${styles["fc-rows"]} dn-scroll`} role="listbox" aria-label="업종 목록">
+            {!trimmedQuery && (
               <Row
                 selected={!category}
                 name="전체 업종"
@@ -252,7 +281,7 @@ export default function FilterCapsule({
                 }}
               />
             )}
-            {visible.map((c) => (
+            {mainVisible.map((c) => (
               <Row
                 key={c.id}
                 selected={c.id === category}
@@ -264,7 +293,26 @@ export default function FilterCapsule({
                 }}
               />
             ))}
-            {!visible.length && <li className="fc-empty">'{query}'에 맞는 업종이 없습니다.</li>}
+            {otherVisible.length > 0 && (
+              <li className={styles["fc-empty"]} role="presentation">
+                기타 외식 (순위 제외 · 전체 합계 포함)
+              </li>
+            )}
+            {otherVisible.map((c) => (
+              <Row
+                key={c.id}
+                selected={c.id === category}
+                name={c.name}
+                count={categoryCounts?.get(c.id)}
+                onSelect={() => {
+                  setOpen(null);
+                  onCategoryChange(c.id);
+                }}
+              />
+            ))}
+            {!mainVisible.length && !otherVisible.length && (
+              <li className={styles["fc-empty"]}>'{query}'에 맞는 업종이 없습니다.</li>
+            )}
           </ul>
         </div>
       )}
@@ -285,7 +333,7 @@ function Row({
 }) {
   return (
     <li
-      className="fc-row"
+      className={styles["fc-row"]}
       role="option"
       aria-selected={selected}
       tabIndex={0}
@@ -297,9 +345,11 @@ function Row({
         }
       }}
     >
-      <Check className="fc-check" aria-hidden="true" />
-      <span className="fc-row-name">{name}</span>
-      {count !== undefined && <span className="fc-row-n dn-num">{formatCount(count)}</span>}
+      <Check className={styles["fc-check"]} aria-hidden="true" />
+      <span className={styles["fc-row-name"]}>{name}</span>
+      {count !== undefined && (
+        <span className={`${styles["fc-row-n"]} dn-num`}>{formatCount(count)}</span>
+      )}
     </li>
   );
 }
