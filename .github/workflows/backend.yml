@@ -35,6 +35,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Test blue-green deployment with mocked Docker
+        run: bash ops/deploy/test-deploy.sh
       - name: Test and build
         run: bash gradlew --no-daemon test bootJar
       - name: Build ARM64 runtime image

@@ -30,9 +30,57 @@ old=none
 if [[ -f "$state" ]]; then old=$(cat "$state"); fi
 case "$old" in blue) next=green ;; green|none) next=blue ;; *) exit 2 ;; esac
 candidate=dongne-$next
-if docker container inspect "$candidate" >/dev/null 2>&1; then
-  echo "Inactive container $candidate still exists; inspect/remove it before deploying." >&2
-  exit 1
+
+check_route() {
+  curl --fail --silent --show-error --max-time 20 --retry 3 --retry-delay 2 \
+    --resolve "$domain:443:127.0.0.1" "https://$domain/api/v1/map/categories" >/dev/null
+}
+
+worker_pids() {
+  docker top "$nginx" -eo pid,args | awk '$2 == "nginx:" && $3 == "worker" && $4 == "process" {print $1}'
+}
+
+wait_for_drain() {
+  local previous=$1 current pid pending i
+  for ((i=0; i<60; i++)); do
+    current=$(worker_pids) || return 1
+    [[ -n "$current" ]] || return 1
+    pending=false
+    for pid in $previous; do
+      if grep -Fxq "$pid" <<< "$current"; then pending=true; break; fi
+    done
+    if [[ "$pending" == false ]]; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+stale=$(docker ps -aq --no-trunc --filter "name=^/${candidate}$")
+if [[ -n "$stale" ]]; then
+  # nginx -T reads disk. Reload and drain to also account for a failed rollback.
+  expected="upstream dongne_backend {
+    server dongne-$old:8080;
+    keepalive 16;
+}"
+  if [[ "$old" == none || "$nginx_config" == *"$candidate"* ||
+        "$nginx_config" != *"$expected"* || "$(<"$active")" != "$expected"* ]]; then
+    echo "Cannot confirm active-color against Nginx; retaining $candidate." >&2
+    exit 1
+  fi
+  if [[ $(docker inspect "dongne-$old" --format '{{.State.Health.Status}}') != healthy ]]; then
+    echo "Cannot verify dongne-$old health; retaining $candidate." >&2
+    exit 1
+  fi
+  workers=$(worker_pids)
+  test -n "$workers"
+  docker exec "$nginx" nginx -s reload
+  if ! wait_for_drain "$workers" || ! check_route; then
+    echo "Could not verify drain and active route; retaining $candidate." >&2
+    exit 1
+  fi
+  echo "Removing inactive $candidate after Nginx drain."
+  docker stop --time 40 "$stale" >/dev/null
+  docker rm "$stale" >/dev/null
 fi
 docker pull "$image"
 test "$(docker image inspect "$image" --format '{{.Architecture}}')" = arm64
@@ -40,6 +88,7 @@ backup=$(mktemp "$shared/previous.XXXXXX")
 cp "$active" "$backup"
 switched=false
 keep_candidate=false
+candidate_id=
 cleanup() {
   result=$?
   trap - EXIT
@@ -55,18 +104,20 @@ cleanup() {
         echo 'Nginx rollback failed; containers retained. Inspect Nginx immediately.' >&2
       fi
     fi
-    if [[ "$keep_candidate" == false ]]; then docker rm -f "$candidate" >/dev/null 2>&1 || true; fi
+    if [[ "$keep_candidate" == false && -n "$candidate_id" ]]; then
+      docker rm -f "$candidate_id" >/dev/null 2>&1 || true
+    fi
   fi
   rm -f "$backup"
   exit "$result"
 }
 trap cleanup EXIT
 
-docker run -d --name "$candidate" --restart unless-stopped \
+candidate_id=$(docker run -d --name "$candidate" --restart unless-stopped \
   --network "$network" --memory 1g --memory-swap 1g --cpus 1 \
   --env-file "$base/backend.env" \
   --mount "type=bind,src=$base/playback,dst=/app/data/playback,readonly" \
-  --log-opt max-size=10m --log-opt max-file=3 "$image" >/dev/null
+  --log-opt max-size=10m --log-opt max-file=3 "$image")
 healthy=false
 for ((i=0; i<60; i++)); do
   status=$(docker inspect "$candidate" --format '{{.State.Health.Status}}')
@@ -80,7 +131,7 @@ if [[ "$healthy" != true ]]; then
 fi
 
 # Capture current workers so old requests can finish after a graceful reload.
-workers=$(docker exec "$nginx" sh -c 'ps | grep "[n]ginx: worker process" | awk "{print \$1}"')
+workers=$(worker_pids)
 test -n "$workers"
 cat > "$active" <<EOF
 upstream dongne_backend {
@@ -115,8 +166,7 @@ EOF
 switched=true
 docker exec "$nginx" nginx -t
 docker exec "$nginx" nginx -s reload
-curl --fail --silent --show-error --max-time 20 --retry 3 --retry-delay 2 \
-  --resolve "$domain:443:127.0.0.1" "https://$domain/api/v1/map/categories" >/dev/null
+check_route
 printf '%s\n' "$next" > "$state.tmp"
 mv "$state.tmp" "$state"
 switched=false
@@ -125,19 +175,10 @@ printf 'Activated %s (%s)\n' "$candidate" "$image"
 
 if [[ "$old" != none ]]; then
   # Do not kill requests still handled by workers from before the reload.
-  drained=false
-  for ((i=0; i<60; i++)); do
-    pending=false
-    for pid in $workers; do
-      if docker exec "$nginx" test -d "/proc/$pid"; then pending=true; break; fi
-    done
-    if [[ "$pending" == false ]]; then drained=true; break; fi
-    sleep 2
-  done
-  if [[ "$drained" == true ]]; then
+  if wait_for_drain "$workers"; then
     docker stop --time 40 "dongne-$old" >/dev/null
     docker rm "dongne-$old" >/dev/null
   else
-    echo "Old Nginx workers are still draining; dongne-$old retained. Remove after requests finish."
+    echo "Drain not confirmed; dongne-$old retained. The next deployment will retry cleanup."
   fi
 fi
