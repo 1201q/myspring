@@ -1,7 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronLeft, Search } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, ChevronLeft } from "lucide-react";
 import type { AreaOption, SigunguProperties } from "../data/sigungu";
-import { matchesDisplayCategoryQuery } from "../data/displayCategories";
 import type { DisplayCategory } from "../data/displayCategories";
 import type { DongBoundaries } from "../features/dong/dongStatistics";
 import { fetchJson } from "../lib/fetchJson";
@@ -10,7 +9,6 @@ import { formatCount } from "../lib/format";
 import { useDismiss } from "../lib/useDismiss";
 import BottomSheet from "./BottomSheet";
 import styles from "./FilterCapsule.module.css";
-import { stackMapPanel } from "./mapPanelStack";
 import { useIsMobile } from "./useIsMobile";
 
 type Option = { id: string; name: string };
@@ -69,17 +67,12 @@ export default function FilterCapsule({
 }: Props) {
   const mobile = useIsMobile();
   const [open, setOpen] = useState<Open>(null);
-  const [query, setQuery] = useState("");
   const [dongQuery, setDongQuery] = useState("");
   const [drilledCode, setDrilledCode] = useState<string | null>(null);
   const [dongCache, setDongCache] = useState<Record<string, DongBoundaries>>({});
   const root = useRef<HTMLDivElement>(null);
   const sheetId = useId();
   const dongInputRef = useRef<HTMLInputElement>(null);
-
-  useLayoutEffect(() => {
-    if (open) return stackMapPanel(root.current);
-  }, [open]);
 
   useDismiss(root, () => setOpen(null), { active: !!open && !mobile });
 
@@ -112,15 +105,7 @@ export default function FilterCapsule({
     return () => controller.abort();
   }, [open, dongQuery, activeDongs, regionId]);
 
-  // 시트가 열리면 검색 입력으로 포커스 이동.
-  useEffect(() => {
-    if (open === "category") {
-      root.current?.querySelector<HTMLInputElement>(`.${styles["sb-cat-menu"]} input`)?.focus();
-    }
-  }, [open]);
-
   const toggle = (next: Open) => {
-    setQuery("");
     if (next === "region") {
       const top = area?.kind === "gu" ? area.parent : (area?.code ?? null);
       const hasChildren = !!areas.find((o) => o.code === top && o.children.length);
@@ -150,20 +135,16 @@ export default function FilterCapsule({
     ? "업종 불러오기 실패"
     : (categories.find((c) => c.id === category)?.name ?? "전체 업종");
 
-  const trimmedQuery = query.trim();
   const { mainVisible, otherVisible } = useMemo(() => {
-    const matched = trimmedQuery
-      ? categories.filter((c) => matchesDisplayCategoryQuery(c, trimmedQuery))
-      : [...categories];
     const sortByCount = (list: DisplayCategory[]) =>
       categoryCounts
         ? [...list].sort((a, b) => (categoryCounts.get(b.id) ?? 0) - (categoryCounts.get(a.id) ?? 0))
         : list;
     return {
-      mainVisible: sortByCount(matched.filter((c) => !c.excludeFromRank)),
-      otherVisible: sortByCount(matched.filter((c) => !!c.excludeFromRank)),
+      mainVisible: sortByCount(categories.filter((c) => !c.excludeFromRank)),
+      otherVisible: sortByCount(categories.filter((c) => !!c.excludeFromRank)),
     };
-  }, [categories, categoryCounts, trimmedQuery]);
+  }, [categories, categoryCounts]);
 
   const trimmedDong = dongQuery.trim();
   const dongMatches = useMemo(() => {
@@ -187,16 +168,14 @@ export default function FilterCapsule({
 
   const categoryRows = (
     <>
-      {!trimmedQuery && (
-        <CategoryRow
-          selected={!category}
-          name="전체 업종"
-          onSelect={() => {
-            setOpen(null);
-            onCategoryChange("");
-          }}
-        />
-      )}
+      <CategoryRow
+        selected={!category}
+        name="전체 업종"
+        onSelect={() => {
+          setOpen(null);
+          onCategoryChange("");
+        }}
+      />
       {mainVisible.map((c) => (
         <CategoryRow
           key={c.id}
@@ -226,14 +205,11 @@ export default function FilterCapsule({
           }}
         />
       ))}
-      {!mainVisible.length && !otherVisible.length && (
-        <p className="dn-menu-note">'{query}'에 맞는 업종이 없습니다.</p>
-      )}
     </>
   );
 
   return (
-    <div className={styles["sb-wrap"]} ref={root}>
+    <div className={styles["sb-wrap"]} data-open={open ? "true" : undefined} ref={root}>
       <div className={styles["dn-searchbar"]} role="group" aria-label="지역, 업종, 동 검색">
         <span className={styles["sb-brand"]}>
           {LOGO}
@@ -368,7 +344,7 @@ export default function FilterCapsule({
                   </>
                 )}
               </div>
-              <div className={`${styles["dn-region-cells"]} dn-scroll`}>
+              <div key={`${regionId}:${activeDrillCode ?? ""}`} className={`${styles["dn-region-cells"]} dn-scroll`}>
                 {city ? (
                   <>
                     <button
@@ -522,16 +498,6 @@ export default function FilterCapsule({
           role="dialog"
           aria-label="업종"
         >
-          <label className="dn-search">
-            <Search aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="업종 찾기 (예: 카페, 치킨, 편의점)"
-              aria-label="업종 찾기"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
           <div className={`${styles["sb-cat-rows"]} dn-scroll`} role="listbox" aria-label="업종 목록">
             {categoryRows}
           </div>
@@ -541,16 +507,6 @@ export default function FilterCapsule({
       {open === "category" && mobile && (
         <BottomSheet id={sheetId} title="업종" onClose={() => setOpen(null)}>
           <div className={styles["sb-mobile-cat"]}>
-            <label className="dn-search">
-              <Search aria-hidden="true" />
-              <input
-                type="search"
-                placeholder="업종 찾기 (예: 카페, 치킨, 편의점)"
-                aria-label="업종 찾기"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </label>
             <div role="listbox" aria-label="업종 목록">
               {categoryRows}
             </div>

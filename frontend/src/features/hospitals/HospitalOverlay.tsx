@@ -9,7 +9,6 @@ import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
-import { ZoomHint } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 import { HOSPITAL_POINTS_ID } from "./hospitalLayers";
@@ -92,7 +91,6 @@ type Props = {
   menuSlot?: HTMLElement | null;
   map: LibreMap | null;
   theme: Theme;
-  zoom: number;
   boundary?: Polygon | MultiPolygon;
   areaName: string;
 };
@@ -103,7 +101,6 @@ export default function HospitalOverlay({
   menuSlot,
   map,
   theme,
-  zoom,
   boundary,
   areaName,
 }: Props) {
@@ -466,11 +463,6 @@ export default function HospitalOverlay({
                 {areaName} ·{" "}
                 {visibleHospitals ? `${formatCount(visibleHospitals.length)}곳` : "불러오는 중…"}
               </p>
-            )}
-            {visiblePoints.features.length > 0 && zoom < POINT_ZOOM && (
-              <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM }) : undefined}>
-                줌 {POINT_ZOOM}부터 보입니다
-              </ZoomHint>
             )}
           </>,
           menuSlot,

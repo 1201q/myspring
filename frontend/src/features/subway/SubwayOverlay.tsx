@@ -6,15 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection, LineString, Point } from "geojson";
 import type { Map as LibreMap } from "maplibre-gl";
 import { createPortal } from "react-dom";
-import { Scan } from "lucide-react";
-import styles from "./SubwayOverlay.module.css";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import { fetchJson } from "../../lib/fetchJson";
 import SubwayRidership from "./SubwayRidership";
 import { RIDERSHIP_SOURCE_ID } from "./ridershipLayers";
 import { hasRidership } from "./ridershipFeeds";
-import { formatMonth } from "../playback/playbackSeries";
 
 type Line = { id: string; name: string; color: string; region: string };
 type Manifest = { osmBaseTimestamp: string; lines: Line[] };
@@ -253,32 +250,6 @@ export default function SubwayOverlay({
 
   const visibleLines =
     dataset?.manifest.lines.filter((line) => !region || line.region === region) ?? [];
-  const fitTransit = () => {
-    if (!map || !dataset) return;
-    const ids = new Set(
-      visibleLines.filter((l) => !selected || l.id === selected).map((l) => l.id),
-    );
-    const coordinates = dataset.routes.features
-      .filter((f) => ids.has(f.properties?.routeId))
-      .flatMap((f) => f.geometry.coordinates);
-    if (!coordinates.length) return;
-    const bounds = coordinates.reduce(
-      (b, p) => [
-        Math.min(b[0], p[0]),
-        Math.min(b[1], p[1]),
-        Math.max(b[2], p[0]),
-        Math.max(b[3], p[1]),
-      ],
-      [180, 90, -180, -90],
-    );
-    map.fitBounds(
-      [
-        [bounds[0], bounds[1]],
-        [bounds[2], bounds[3]],
-      ],
-      { padding: 80, duration: 600, maxZoom: 12 },
-    );
-  };
   const regionName = regions.find((r) => r.id === region)?.name;
   const ridershipView = hasRidership(region);
   const [ridershipOn, setRidershipOn] = useState(true);
@@ -289,7 +260,7 @@ export default function SubwayOverlay({
     ? createPortal(
         <>
           {dataset && visibleLines.length > 0 && (
-            <div className={styles.routeControls}>
+            <div className={parts.ctl}>
               <Select<string>
                 label={`${regionName ?? ""} 노선`}
                 prefix="노선"
@@ -304,15 +275,6 @@ export default function SubwayOverlay({
                 value={selected}
                 onChange={(id) => setSelection({ id, version: playbackRegionVersion })}
               />
-              <button
-                type="button"
-                className="dn-btn is-sm"
-                disabled={!dataset || !visibleLines.length}
-                onClick={fitTransit}
-              >
-                <Scan aria-hidden="true" />
-                범위 보기
-              </button>
             </div>
           )}
           {dataset && !visibleLines.length && (
@@ -340,29 +302,19 @@ export default function SubwayOverlay({
   const panel = dock
     ? createPortal(
         <div className={parts.stack}>
-          <StatHead
-            title={ridershipView && ridershipOn ? "지하철 · 승하차" : "지하철 노선"}
-            when={
-              ridershipView ? (
-                <When
-                  label="재생 월"
-                  value={playbackMonth === null ? "—" : formatMonth(playbackMonth)}
-                  linked
-                />
-              ) : (
-                <When label="" value="현재 노선" />
-              )
-            }
-            details={
-              !ridershipView ? (
+          {!ridershipView && (
+            <StatHead
+              title="지하철 노선"
+              when={<When label="" value="현재 노선" />}
+              details={
                 <Note>
                   {selected ? "고른 노선만 표시 중 · " : ""}현재 노선 기준 · 과거 월에도 바뀌지 않음 ·
                   확대하면 역과 역명이 나옵니다 · OSM{" "}
                   {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
                 </Note>
-              ) : undefined
-            }
-          />
+              }
+            />
+          )}
           {!dataset && !error && (
             <p className={dockStyles["dock-hint"]} role="status">
               노선을 불러오는 중…

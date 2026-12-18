@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { ActivitySeries } from "./playbackSeries";
 import { formatMonth, monthIndex, monthNumber, monthYear } from "./playbackSeries";
 import styles from "./PlaybackBar.module.css";
 import { formatCount } from "../../lib/format";
 import { useDismiss } from "../../lib/useDismiss";
-import { stackMapPanel } from "../../ui/mapPanelStack";
 import { Stepper } from "../../ui/parts";
 
 const UNITS = [
@@ -46,43 +45,33 @@ export default function PlaybackBar(props: Props) {
   const { min, max, current, from, unit, speed, playing, opens, closes, series, rankOpen } = props;
   const [picker, setPicker] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (picker) return stackMapPanel(root.current);
-  }, [picker]);
 
   const unitLabel = UNITS.find((u) => u.value === unit)?.label ?? "1개월";
   const nextSpeed = SPEEDS[(SPEEDS.indexOf(speed as (typeof SPEEDS)[number]) + 1) % SPEEDS.length];
   const nextUnit = UNITS[(UNITS.findIndex((u) => u.value === unit) + 1) % UNITS.length];
-  const periodLabel =
-    unit === 1 || from === current
-      ? formatMonth(current)
-      : `${formatMonth(from)} – ${formatMonth(current)}`;
+  const periodLabel = formatMonth(current);
 
   const ticks = [2000, 2010, 2020]
     .map((y) => ({ y, at: pct(monthIndex(y, 1), min, max) }))
     .filter((t) => t.at > 6 && t.at < 94);
-  const covidMonth = monthIndex(2020, 3);
-  const showCovid = covidMonth >= min && covidMonth <= max;
 
   const scrub = (
     <div className={styles["tl-scrub"]}>
       <div className={styles["tl-track"]}>
-        <Spark series={series} current={current} />
         <div
           className={styles["tl-win"]}
           style={{
             left: `${pct(from, min, max)}%`,
-            width: `${Math.max(0.6, pct(current, min, max) - pct(from, min, max))}%`,
+            width: `${Math.max(0.4, pct(current, min, max) - pct(from, min, max))}%`,
           }}
           aria-hidden="true"
         />
-        {showCovid && (
-          <div
-            className={styles["tl-mark"]}
-            style={{ left: `${pct(covidMonth, min, max)}%` }}
-            aria-hidden="true"
-          />
-        )}
+        <Spark series={series} current={current} />
+        <div
+          className={styles["tl-head"]}
+          style={{ left: `${pct(current, min, max)}%` }}
+          aria-hidden="true"
+        />
       </div>
       <input
         className={styles["pb-range"]}
@@ -109,6 +98,7 @@ export default function PlaybackBar(props: Props) {
     <div
       className={styles["pb-wrap"]}
       data-rank-open={rankOpen ? "true" : undefined}
+      data-open={picker ? "true" : undefined}
       ref={root}
     >
       <section className={`${styles["dn-tl"]} dn-docked`} aria-label="시간 재생">
@@ -314,7 +304,7 @@ function Spark({ series, current }: { series: ActivitySeries | null; current: nu
   const paths = useMemo(() => {
     if (!series || !series.max) return null;
     const H = 13,
-      mid = 16,
+      mid = 15,
       gap = 0.18;
     const d = { op: "", of: "", cp: "", cf: "" };
     series.opens.forEach((o, i) => {
@@ -332,11 +322,11 @@ function Spark({ series, current }: { series: ActivitySeries | null; current: nu
   return (
     <svg
       className={styles["dn-spark"]}
-      viewBox={`0 0 ${series?.opens.length || 1} 32`}
+      viewBox={`0 0 ${series?.opens.length || 1} 30`}
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      <line className={styles.base} x1="0" x2={series?.opens.length || 1} y1="16" y2="16" />
+      <line className={styles.base} x1="0" x2={series?.opens.length || 1} y1="15" y2="15" />
       {paths && (
         <>
           <path className={styles.o} d={paths.op} />

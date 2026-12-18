@@ -1,7 +1,7 @@
 /* Docked bottom PlaybackBar (design system v2: PlaybackBar). */
 .pb-wrap {
   position: absolute;
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  z-index: var(--z-chrome);
   bottom: 0;
   left: 64px;
   right: 64px;
@@ -10,6 +10,9 @@
   pointer-events: none;
   container-type: inline-size;
   transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pb-wrap[data-open="true"] {
+  z-index: calc(var(--z-tooltip) + 2);
 }
 .pb-wrap[data-rank-open="true"] {
   left: 340px;
@@ -20,15 +23,15 @@
   position: relative;
   width: min(var(--playbar-max), 100%);
   height: var(--playbar-h);
-  padding: 2px 14px 4px 10px;
+  padding: 0 14px 0 12px;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
 .dn-tl button {
   border: 0;
-  font: inherit;
+  font-family: inherit;
 }
 
 .tl-play {
@@ -56,8 +59,8 @@
 
 .tl-step {
   display: flex;
-  gap: 1px;
-  margin-left: -6px;
+  gap: 2px;
+  margin-left: -4px;
   flex: none;
 }
 .tl-step button {
@@ -86,8 +89,8 @@
 .tl-date {
   flex: none;
   text-align: left;
-  padding: 3px 6px;
-  margin: -3px -2px;
+  padding: 4px 8px;
+  margin: 0;
   border-radius: var(--radius-sm);
   background: transparent;
 }
@@ -98,7 +101,7 @@
 .tl-date b {
   display: block;
   font-size: 15.5px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.15;
   white-space: nowrap;
@@ -110,7 +113,7 @@
   gap: 7px;
   margin-top: 2px;
   font-size: 10.5px;
-  font-weight: 650;
+  font-weight: 500;
   white-space: nowrap;
 }
 .tl-date .rc i {
@@ -137,12 +140,14 @@
 }
 .tl-track {
   position: relative;
-  height: 32px;
+  height: 30px;
 }
 .dn-spark {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
-  height: 32px;
+  height: 100%;
 }
 .dn-spark .o {
   fill: var(--open);
@@ -151,33 +156,47 @@
   fill: var(--close);
 }
 .dn-spark .f {
-  opacity: 0.24;
+  opacity: 0.28;
 }
 .dn-spark .base {
-  stroke: var(--line);
+  stroke: var(--divider);
   stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 .tl-win {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  border: 1.5px solid var(--ink);
-  border-radius: 3px;
-  background: var(--fill-hover);
-  opacity: 0.9;
+  top: 0;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--fill-pressed);
   pointer-events: none;
 }
-.tl-mark {
+.tl-head {
   position: absolute;
   top: 0;
-  bottom: 2px;
-  border-left: 1px dashed var(--ink-subtle);
-  opacity: 0.65;
+  height: 100%;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--ink);
   pointer-events: none;
+  z-index: 2;
+}
+.tl-head::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--line);
 }
 .pb-range {
   position: absolute;
   inset: 0;
+  z-index: 3;
   width: 100%;
   height: 100%;
   margin: 0;
@@ -263,10 +282,10 @@
   transform: translateX(-50%);
   width: 276px;
   max-width: calc(100vw - 24px);
-  padding: 10px;
+  padding: 12px;
   border-radius: var(--radius-lg);
   display: grid;
-  gap: 8px;
+  gap: 10px;
   animation: ym-in 0.12s ease-out;
 }
 @keyframes ym-in {
@@ -436,7 +455,7 @@
   .tl-mhead .cnt {
     margin-left: auto;
     font-size: 11.5px;
-    font-weight: 650;
+    font-weight: 500;
     display: flex;
     gap: 7px;
   }

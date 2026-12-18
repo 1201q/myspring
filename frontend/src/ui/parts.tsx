@@ -94,7 +94,7 @@ export function Select<T extends string | number>({
             className="dn-menu dn-raised"
             style={{
               position: "fixed",
-              zIndex: "var(--z-tooltip)",
+              zIndex: "calc(var(--z-tooltip) + 8)",
               left: place.left,
               top: place.top,
               minWidth: Math.max(180, place.width),

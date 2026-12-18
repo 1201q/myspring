@@ -1,7 +1,6 @@
 /* Top bar (SearchBar + LayerChips) and toast stack. */
 .topbar {
   position: absolute;
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
   top: var(--edge);
   left: var(--edge);
   right: var(--edge);

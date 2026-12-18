@@ -361,27 +361,13 @@ export default function CommercialRentOverlay({
                 </button>
               ))}
             </div>
-            <div className={parts.marketControls}>
+            <div className={parts.ctl}>
               <Select<Kind>
                 label="상가 유형"
                 options={TYPES.map(({ value, label }) => ({ value, label }))}
                 value={kind}
                 onChange={setKind}
               />
-              {markets && (
-                <button
-                  type="button"
-                  className="dn-btn is-sm"
-                  disabled={!map}
-                  onClick={() =>
-                    map?.fitBounds(markets.bbox, {
-                      padding: { top: 48, right: 32, bottom: 112, left: 32 },
-                    })
-                  }
-                >
-                  전국 보기
-                </button>
-              )}
             </div>
             {available && (
               <p className="dn-note dn-num">

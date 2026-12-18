@@ -1,5 +1,7 @@
 /* LayerChips: 5 grouped chips next to SearchBar (design system v2: LayerChips). */
 .lc-wrap {
+  position: relative;
+  z-index: var(--z-chrome);
   min-width: 0;
   flex: 1 1 auto;
   display: flex;
@@ -13,23 +15,34 @@
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 2px 0;
+  padding: 4px;
+  margin: -4px;
 }
 .lc-strip::-webkit-scrollbar {
   display: none;
 }
 
-.lc-pop {
+.lc-pop:global(.dn-menu) {
   position: fixed;
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 1));
-  max-height: calc(100dvh - 140px);
+  z-index: calc(var(--z-tooltip) + 2);
+  padding: 6px;
+  max-height: calc(100dvh - 156px);
   overflow-y: auto;
   animation: lc-in 0.12s ease-out;
 }
 .lc-panel {
-  padding: 6px 10px 8px;
+  padding: 8px 10px;
   display: grid;
-  gap: 8px;
+  gap: 10px;
+}
+.lc-poi-group {
+  display: grid;
+  gap: 2px;
+}
+.lc-poi-group[data-open="true"] + .lc-poi-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--divider);
 }
 .lc-mobile-rank {
   border-color: var(--line);
@@ -58,6 +71,11 @@
   .lc-wrap {
     width: 100%;
     flex: none;
+  }
+  .lc-strip {
+    padding-inline: 2px 14px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
   }
   .lc-strip :global(.dn-chip) {
     height: 34px;

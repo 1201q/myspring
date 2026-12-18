@@ -11,7 +11,6 @@ import { CULTURE_POINTS_ID } from "./cultureLayers";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
-import { ZoomHint } from "../../ui/StatParts";
 import { Select } from "../../ui/parts";
 
 type Facility = {
@@ -33,7 +32,6 @@ type Props = {
   menuSlot?: HTMLElement | null;
   map: LibreMap | null;
   theme: Theme;
-  zoom: number;
   boundary?: Polygon | MultiPolygon;
   areaName: string;
 };
@@ -43,7 +41,6 @@ export default function CultureOverlay({
   menuSlot,
   map,
   theme,
-  zoom,
   boundary,
   areaName,
 }: Props) {
@@ -254,11 +251,6 @@ export default function CultureOverlay({
               <p className="dn-menu-note dn-num">
                 {areaName} · {visible ? `${formatCount(count)}곳` : "불러오는 중…"}
               </p>
-            )}
-            {count > 0 && zoom < POINT_ZOOM && (
-              <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM + 1 }) : undefined}>
-                줌 {POINT_ZOOM}부터 보입니다
-              </ZoomHint>
             )}
           </>,
           menuSlot,

@@ -13,7 +13,7 @@
 }
 .card {
   position: absolute;
-  z-index: calc(var(--z-chrome) + 40);
+  z-index: calc(var(--z-chrome) + 5);
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
   display: grid;

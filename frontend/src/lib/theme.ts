@@ -35,7 +35,7 @@ export type MapPalette = {
   statDown: [RGB, RGB, RGB];
 };
 
-const DARK_STAT: ColorRamp = [
+const DARK_LAND_PRICE: ColorRamp = [
   [28, 42, 64],
   [33, 64, 110],
   [37, 90, 163],
@@ -43,7 +43,7 @@ const DARK_STAT: ColorRamp = [
   [49, 130, 246],
 ];
 
-const LIGHT_STAT: ColorRamp = [
+const LIGHT_LAND_PRICE: ColorRamp = [
   [237, 242, 248],
   [199, 219, 242],
   [139, 180, 232],
@@ -78,9 +78,21 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [21, 196, 126],
     ],
     dongEmpty: [110, 125, 133, 26],
-    stat: DARK_STAT,
-    landPrice: DARK_STAT,
-    commercialRent: DARK_STAT,
+    stat: [
+      [43, 36, 56],
+      [71, 53, 95],
+      [107, 74, 142],
+      [151, 103, 191],
+      [199, 146, 238],
+    ],
+    landPrice: DARK_LAND_PRICE,
+    commercialRent: [
+      [66, 49, 23],
+      [111, 76, 22],
+      [166, 113, 17],
+      [220, 164, 36],
+      [255, 223, 110],
+    ],
     cultureHex: "#8b5cf6",
     hospitalHex: "#ef4444",
     tertiaryHospitalHex: "#ef4444",
@@ -117,9 +129,21 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [11, 143, 122],
     ],
     dongEmpty: [110, 125, 133, 26],
-    stat: LIGHT_STAT,
-    landPrice: LIGHT_STAT,
-    commercialRent: LIGHT_STAT,
+    stat: [
+      [235, 227, 243],
+      [211, 191, 230],
+      [179, 146, 211],
+      [140, 98, 184],
+      [99, 57, 154],
+    ],
+    landPrice: LIGHT_LAND_PRICE,
+    commercialRent: [
+      [255, 241, 194],
+      [252, 215, 123],
+      [231, 171, 48],
+      [180, 115, 9],
+      [117, 68, 4],
+    ],
     cultureHex: "#8b5cf6",
     hospitalHex: "#ef4444",
     tertiaryHospitalHex: "#ef4444",

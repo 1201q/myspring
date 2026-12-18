@@ -10,7 +10,7 @@ import type {
 } from "maplibre-gl";
 import { createPortal } from "react-dom";
 import cardStyles from "../../ui/MapCard.module.css";
-import { DataDetails, ZoomHint } from "../../ui/StatParts";
+import { StatHead, When, ZoomHint } from "../../ui/StatParts";
 import { ExternalLink, X } from "lucide-react";
 import { fetchJson } from "../../lib/fetchJson";
 import { MAP_PALETTE } from "../../lib/theme";
@@ -520,15 +520,74 @@ export default function SubwayRidership({
                 </button>
               </div>
             ) : !data ? (
-              <p className={dockStyles["dock-hint"]} role="status">
-                승하차 자료를 불러오는 중…
-              </p>
+              <>
+                <StatHead
+                  title={showCircles ? "지하철 · 승하차" : "지하철 노선"}
+                  when={<When label="재생 월" value={monthLabel || "—"} linked />}
+                />
+                <p className={dockStyles["dock-hint"]} role="status">
+                  승하차 자료를 불러오는 중…
+                </p>
+              </>
             ) : !visibleStations?.length ? (
-              <p className={dockStyles["dock-hint"]}>
-                이 노선에서 제공하는 승하차 자료가 없습니다.
-              </p>
+              <>
+                <StatHead
+                  title={showCircles ? "지하철 · 승하차" : "지하철 노선"}
+                  when={<When label="재생 월" value={monthLabel || "—"} linked />}
+                />
+                <p className={dockStyles["dock-hint"]}>
+                  이 노선에서 제공하는 승하차 자료가 없습니다.
+                </p>
+              </>
             ) : (
               <>
+                <StatHead
+                  title={showCircles ? "지하철 · 승하차" : "지하철 노선"}
+                  when={<When label="재생 월" value={monthLabel || "—"} linked />}
+                  details={
+                    <div className={styles.source}>
+                      {metropolitan ? (
+                        <span>
+                          역별 제공 기간과 출처는 역 상세에서 확인하세요.
+                          {range && (
+                            <span className={`${styles.range} dn-num`}>자료 기간 {range}</span>
+                          )}
+                        </span>
+                      ) : (
+                        <span>
+                          출처{" "}
+                          {visibleFeeds?.map((feed, index) => (
+                            <span key={feed.source}>
+                              {index > 0 && " · "}
+                              <a href={feed.source} target="_blank" rel="noreferrer">
+                                {feed.provider ?? "부산교통공사"}
+                              </a>{" "}
+                              {dotted(feed.months[0])} –{" "}
+                              {dotted(
+                                (feed.sourceOverride
+                                  ? feed.months.findLast((key) => key < feed.sourceOverride!.from)
+                                  : feed.months.at(-1)) ?? "",
+                              )}
+                              {feed.sourceOverride && (
+                                <>
+                                  {" · "}
+                                  <a
+                                    href={feed.sourceOverride.source}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    {feed.sourceOverride.provider}
+                                  </a>{" "}
+                                  {dotted(feed.sourceOverride.from)} –
+                                </>
+                              )}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  }
+                />
                 {legend}
                 {zoom < MIN_ZOOM && (
                   <ZoomHint onZoom={() => map?.easeTo({ zoom: MIN_ZOOM, duration: 500 })}>
@@ -538,49 +597,6 @@ export default function SubwayRidership({
                 {ranked.length ? null : (
                   <p className="dn-note">선택한 달에는 승하차 자료가 없습니다.</p>
                 )}
-                <DataDetails>
-                  <div className={styles.source}>
-                    {metropolitan ? (
-                      <span>
-                        역별 제공 기간과 출처는 역 상세에서 확인하세요.
-                        {range && (
-                          <span className={`${styles.range} dn-num`}>자료 기간 {range}</span>
-                        )}
-                      </span>
-                    ) : (
-                      <span>
-                        출처{" "}
-                        {visibleFeeds?.map((feed, index) => (
-                          <span key={feed.source}>
-                            {index > 0 && " · "}
-                            <a href={feed.source} target="_blank" rel="noreferrer">
-                              {feed.provider ?? "부산교통공사"}
-                            </a>{" "}
-                            {dotted(feed.months[0])} –{" "}
-                            {dotted(
-                              (feed.sourceOverride
-                                ? feed.months.findLast((key) => key < feed.sourceOverride!.from)
-                                : feed.months.at(-1)) ?? "",
-                            )}
-                            {feed.sourceOverride && (
-                              <>
-                                {" · "}
-                                <a
-                                  href={feed.sourceOverride.source}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  {feed.sourceOverride.provider}
-                                </a>{" "}
-                                {dotted(feed.sourceOverride.from)} –
-                              </>
-                            )}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                  </div>
-                </DataDetails>
               </>
             )}
           </section>,
@@ -593,7 +609,7 @@ export default function SubwayRidership({
             inert={isPreview}
             role={isPreview ? "tooltip" : undefined}
             aria-label={`${station.label} 승하차`}
-            style={popupColor ? ({ "--line": popupColor } as CSSProperties) : undefined}
+            style={popupColor ? ({ "--line-color": popupColor } as CSSProperties) : undefined}
           >
             <div className={styles["station-top"]}>
               {popupLine && (

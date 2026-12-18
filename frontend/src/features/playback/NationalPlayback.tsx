@@ -1677,7 +1677,6 @@ export default function NationalPlayback({
         menuSlot={menuSlots?.schools}
         map={map}
         theme={theme}
-        zoom={zoom}
         boundary={selectedGeometry}
         areaName={areaName}
       />
@@ -1687,7 +1686,6 @@ export default function NationalPlayback({
         menuSlot={menuSlots?.hospitals}
         map={map}
         theme={theme}
-        zoom={zoom}
         boundary={selectedGeometry}
         areaName={areaName}
       />
@@ -1697,7 +1695,6 @@ export default function NationalPlayback({
         menuSlot={menuSlots?.markets}
         map={map}
         theme={theme}
-        zoom={zoom}
         boundary={selectedGeometry}
         areaName={areaName}
       />
@@ -1707,7 +1704,6 @@ export default function NationalPlayback({
           menuSlot={menuSlots?.culture}
           map={map}
           theme={theme}
-          zoom={zoom}
           boundary={selectedGeometry}
           areaName={areaName}
         />

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { ListOrdered, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
-import { stackMapPanel } from "./mapPanelStack";
 import styles from "./RankPanel.module.css";
 import { useIsMobile } from "./useIsMobile";
 
@@ -152,7 +151,6 @@ export default function RankPanel({
 
   return (
     <section
-      ref={stackMapPanel}
       id="rank-panel"
       className={`${styles.sheet} dn-raised`}
       aria-label="순위"

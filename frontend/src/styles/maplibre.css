@@ -1,10 +1,17 @@
-/* MapLibre attribution on opaque surface */
+/* MapLibre attribution on opaque surface, tucked left of bottom-right MapControls */
+.maplibregl-ctrl-bottom-right {
+  z-index: calc(var(--z-chrome) + 1);
+  right: 54px;
+  bottom: 14px;
+}
 .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact,
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--ink-subtle);
   font-size: 10px;
+  margin: 0;
+  max-width: min(320px, calc(100vw - 80px));
 }
 .maplibregl-ctrl .maplibregl-ctrl-attrib-inner a,
 .maplibregl-ctrl-attrib a {
@@ -12,4 +19,9 @@
 }
 [data-theme="dark"] .maplibregl-ctrl-attrib-button {
   filter: invert(1);
+}
+@media (max-width: 760px) {
+  .maplibregl-ctrl-bottom-right {
+    display: none;
+  }
 }

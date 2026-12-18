@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import styles from "./BottomSheet.module.css";
 
@@ -32,7 +33,7 @@ export default function BottomSheet({ title, onClose, children, id }: Props) {
   }, []);
   // Swipe down on the grab handle or head to close.
   const start = useRef<number | null>(null);
-  return (
+  return createPortal(
     <>
       <div className={styles.scrim} onClick={onClose} aria-hidden="true" />
       <section
@@ -61,6 +62,7 @@ export default function BottomSheet({ title, onClose, children, id }: Props) {
         </div>
         <div className={`${styles.body} dn-scroll`}>{children}</div>
       </section>
-    </>
+    </>,
+    document.body,
   );
 }

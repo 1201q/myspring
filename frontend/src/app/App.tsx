@@ -190,6 +190,7 @@ export default function App() {
         zoom: 10,
         minZoom: 6,
         attributionControl: {
+          compact: true,
           customAttribution:
             '자료: <a href="https://www.localdata.go.kr/" target="_blank" rel="noreferrer">행정안전부 LOCALDATA</a> · 경계: <a href="https://sgis.kostat.go.kr/" target="_blank" rel="noreferrer">SGIS</a> / <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noreferrer">vuski</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>)',
         },
@@ -197,7 +198,12 @@ export default function App() {
       });
       map.current = instance;
       instance.on("load", () => {
-        if (!disposed) setMapInstance(instance);
+        if (!disposed) {
+          container.current
+            ?.querySelector(".maplibregl-ctrl-attrib")
+            ?.classList.remove("maplibregl-compact-show");
+          setMapInstance(instance);
+        }
       });
       instance.on("zoom", () => {
         if (!disposed) setZoom(instance.getZoom());

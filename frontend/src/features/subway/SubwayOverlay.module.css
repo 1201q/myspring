@@ -47,20 +47,6 @@
   color: var(--ink-subtle);
 }
 
-.routeControls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2);
-}
-.routeControls > :global(.dn-btn) {
-  height: var(--control-sm);
-  font-size: 12px;
-}
-.routeControls > :global(.dn-select) {
-  padding-inline: var(--space-3);
-}
-
 .ridership {
   display: grid;
   gap: var(--space-3);
@@ -273,7 +259,7 @@
 /* Station popup: MapLibre only anchors it; the glass card is ours. */
 .station-shell {
   /* Keep station details above MapLibre's control pane (z-index: 2). */
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  z-index: calc(var(--z-chrome) + 2 + min(var(--map-panel-stack, 0), 5));
 }
 .station-shell :global(.maplibregl-popup-content) {
   padding: 0;
@@ -343,7 +329,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--line, var(--ink-muted));
+  background: var(--line-color, var(--ink-muted));
   opacity: 0.8;
 }
 .months {
@@ -360,7 +346,7 @@
   background: var(--fill-pressed);
 }
 .months i.is-on {
-  background: var(--line, var(--ink));
+  background: var(--line-color, var(--ink));
 }
 .months-at {
   display: grid;

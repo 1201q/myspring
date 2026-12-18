@@ -8,7 +8,7 @@
 /* ---------- map popup (detail + same-location list). See the design system's MapPopup. ---------- */
 .detail {
   position: absolute;
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  z-index: calc(var(--z-chrome) + 2 + min(var(--map-panel-stack, 0), 5));
   top: 84px;
   right: 60px;
   max-height: calc(100dvh - 330px);
@@ -245,7 +245,7 @@
 }
 .selection-popup.is-positioned {
   position: absolute;
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  z-index: calc(var(--z-chrome) + 2 + min(var(--map-panel-stack, 0), 5));
   display: flex;
   flex-direction: column;
   max-height: min(420px, calc(100% - 32px));

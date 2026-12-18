@@ -5,7 +5,6 @@ import BottomSheet from "./BottomSheet";
 import type { LayerKey, LayerState } from "./layers";
 import { FILL_KEYS, LAYER_ICON, LAYER_LABEL } from "./layers";
 import styles from "./LayerChips.module.css";
-import { stackMapPanel } from "./mapPanelStack";
 import { useIsMobile } from "./useIsMobile";
 
 export type ChipKey = "fill" | "commercialRent" | "subway" | "poi" | "display";
@@ -99,8 +98,6 @@ export default function LayerChips({
         top: rect.bottom + 8,
       });
     }
-    if (!menuRef.current) return;
-    return stackMapPanel(menuRef.current);
   }, [openChip, mobile]);
 
   useEffect(() => {
@@ -255,7 +252,11 @@ export default function LayerChips({
           {POI_ITEMS.map(({ key, label, color }) => {
             const checked = layers[key];
             return (
-              <div key={key}>
+              <div
+                key={key}
+                className={styles["lc-poi-group"]}
+                data-open={checked ? "true" : undefined}
+              >
                 <button
                   type="button"
                   className="dn-menu-item"

@@ -45,7 +45,7 @@
 
 .sheet {
   position: absolute;
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  z-index: calc(var(--z-chrome) + 1);
   top: 64px;
   left: var(--edge);
   width: var(--panel-w);
