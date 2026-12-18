@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ListOrdered } from "lucide-react";
 import BottomSheet from "./BottomSheet";
@@ -61,12 +62,52 @@ export default function LayerChips({
   const stripRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const chipRefs = useRef<Partial<Record<ChipKey, HTMLButtonElement | null>>>({});
+  const dragRef = useRef<{
+    id: number;
+    startX: number;
+    startLeft: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const menuId = useId();
 
   const activeFill = FILL_KEYS.find((k) => layers[k]) ?? null;
   const poiCount = POI_ITEMS.filter((item) => layers[item.key]).length;
   const displayChanged = layers.temporary || !layers.rank;
+
+  const syncFade = useCallback(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    el.dataset.fadeLeft = el.scrollLeft > 2 ? "true" : "false";
+    el.dataset.fadeRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? "true" : "false";
+  }, []);
+
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    syncFade();
+    const onWheel = (event: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+        event.preventDefault();
+        el.scrollLeft += event.deltaY;
+      }
+    };
+    const observer = new ResizeObserver(syncFade);
+    observer.observe(el);
+    el.addEventListener("scroll", syncFade, { passive: true });
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", syncFade);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [syncFade]);
+
+  useEffect(() => {
+    syncFade();
+  }, [syncFade, mobile, fillLabel, commercialRentLabel, subwayRidershipOn, poiCount, layers.rank]);
 
   const updatePlace = useCallback(() => {
     if (!openChip || mobile) {
@@ -305,6 +346,51 @@ export default function LayerChips({
     );
   };
 
+  const onStripPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    suppressClickRef.current = false;
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    const el = stripRef.current;
+    if (!el) return;
+    dragRef.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startLeft: el.scrollLeft,
+      moved: false,
+    };
+  };
+
+  const onStripPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    const el = stripRef.current;
+    if (!drag || !el || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    if (!drag.moved && Math.abs(dx) > 5) {
+      drag.moved = true;
+      el.setPointerCapture(event.pointerId);
+    }
+    if (drag.moved) {
+      el.scrollLeft = drag.startLeft - dx;
+    }
+  };
+
+  const onStripPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    const el = stripRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    if (drag.moved && el?.hasPointerCapture(event.pointerId)) {
+      el.releasePointerCapture(event.pointerId);
+    }
+    suppressClickRef.current = drag.moved;
+    dragRef.current = null;
+  };
+
+  const onStripClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!suppressClickRef.current) return;
+    suppressClickRef.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   return (
     <div className={styles["lc-wrap"]}>
       <div
@@ -312,6 +398,11 @@ export default function LayerChips({
         className={styles["lc-strip"]}
         role="toolbar"
         aria-label="지도 레이어"
+        onPointerDown={onStripPointerDown}
+        onPointerMove={onStripPointerMove}
+        onPointerUp={onStripPointerEnd}
+        onPointerCancel={onStripPointerEnd}
+        onClickCapture={onStripClickCapture}
       >
         <button
           ref={(el) => {

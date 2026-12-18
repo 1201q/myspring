@@ -9,13 +9,14 @@ type Props = {
   onClose: () => void;
   children: ReactNode;
   id?: string;
+  flush?: boolean;
 };
 
 /**
  * Phone sheet from the bottom edge (design system: ScreenMobile). Everything that opens on a
  * phone — layers, rankings, region and category choices — opens here, one at a time, over a scrim.
  */
-export default function BottomSheet({ title, onClose, children, id }: Props) {
+export default function BottomSheet({ title, onClose, children, id, flush }: Props) {
   const root = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   useEffect(() => {
@@ -60,7 +61,7 @@ export default function BottomSheet({ title, onClose, children, id }: Props) {
             <X aria-hidden="true" />
           </button>
         </div>
-        <div className={`${styles.body} dn-scroll`}>{children}</div>
+        <div className={flush ? styles.bodyFlush : `${styles.body} dn-scroll`}>{children}</div>
       </section>
     </>,
     document.body,

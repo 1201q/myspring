@@ -74,7 +74,9 @@ export default function FilterCapsule({
   const sheetId = useId();
   const dongInputRef = useRef<HTMLInputElement>(null);
 
-  useDismiss(root, () => setOpen(null), { active: !!open && !mobile });
+  useDismiss(root, () => setOpen(null), {
+    active: !!open && !(mobile && (open === "region" || open === "category")),
+  });
 
   useEffect(() => {
     if (open !== "region") onAreaPreview(null);
@@ -119,12 +121,15 @@ export default function FilterCapsule({
   const activeDrillCode = drilledCode ?? (area?.kind === "gu" ? area.parent : null);
   const city = areas.find((o) => o.code === activeDrillCode && o.children.length);
 
-  const preview = (code: string | null) => ({
-    onPointerEnter: () => onAreaPreview(code),
-    onPointerLeave: () => onAreaPreview(null),
-    onFocus: () => onAreaPreview(code),
-    onBlur: () => onAreaPreview(null),
-  });
+  const preview = (code: string | null) =>
+    mobile
+      ? {}
+      : {
+          onPointerEnter: () => onAreaPreview(code),
+          onPointerLeave: () => onAreaPreview(null),
+          onFocus: () => onAreaPreview(code),
+          onBlur: () => onAreaPreview(null),
+        };
 
   const pickArea = (code: string | null, keepOpen = false) => {
     if (!keepOpen) setOpen(null);
@@ -206,6 +211,107 @@ export default function FilterCapsule({
         />
       ))}
     </>
+  );
+
+  const regionGrid = (
+    <div className={styles["dn-region-grid"]}>
+      <div className={`${styles["dn-region-sido"]} dn-scroll`} role="tablist" aria-label="시도">
+        {regions.map((r) => (
+          <button
+            type="button"
+            role="tab"
+            key={r.id}
+            aria-selected={r.id === regionId}
+            onClick={() => {
+              setDrilledCode(null);
+              onRegionChange(r.id);
+            }}
+          >
+            {r.name}
+          </button>
+        ))}
+      </div>
+      <div className={styles["dn-region-gu"]}>
+        <div className={styles["dn-region-head"]}>
+          {city ? (
+            <>
+              <button
+                type="button"
+                className={styles["dn-region-back"]}
+                onClick={() => setDrilledCode(null)}
+              >
+                <ChevronLeft width={13} height={13} aria-hidden="true" />
+                {regionName}
+              </button>
+              <span>{city.name}</span>
+            </>
+          ) : (
+            <>
+              <span>{regionName} 시군구</span>
+              <span className="dn-num">{Math.max(0, areas.length)}</span>
+            </>
+          )}
+        </div>
+        <div
+          key={`${regionId}:${activeDrillCode ?? ""}`}
+          className={`${styles["dn-region-cells"]} dn-scroll`}
+        >
+          {city ? (
+            <>
+              <button
+                type="button"
+                aria-pressed={area?.code === city.code}
+                {...preview(city.code)}
+                onClick={() => pickArea(city.code)}
+              >
+                {city.name} 전체
+              </button>
+              {city.children.map((o) => (
+                <button
+                  type="button"
+                  key={o.code}
+                  aria-pressed={o.code === area?.code}
+                  title={o.label}
+                  {...preview(o.code)}
+                  onClick={() => pickArea(o.code)}
+                >
+                  {o.name}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              <button type="button" aria-pressed={!area} onClick={() => pickArea(null)}>
+                전체
+              </button>
+              {areas.map((o) => (
+                <button
+                  type="button"
+                  key={o.code}
+                  className={o.children.length ? styles["is-group"] : undefined}
+                  aria-pressed={o.code === topCode}
+                  title={o.label}
+                  {...preview(o.code)}
+                  onClick={() => {
+                    if (o.children.length) {
+                      setDrilledCode(o.code);
+                      pickArea(o.code, true);
+                    } else {
+                      pickArea(o.code);
+                    }
+                  }}
+                >
+                  {o.name}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+        <p className={`${styles["dn-region-note"]} dn-note`}>
+          다른 시도는 지도에서 눌러도 바뀝니다
+        </p>
+      </div>
+    </div>
   );
 
   return (
@@ -306,188 +412,13 @@ export default function FilterCapsule({
           role="dialog"
           aria-label="재생 지역"
         >
-          <div className={styles["dn-region-grid"]}>
-            <div className={`${styles["dn-region-sido"]} dn-scroll`} role="tablist" aria-label="시도">
-              {regions.map((r) => (
-                <button
-                  type="button"
-                  role="tab"
-                  key={r.id}
-                  aria-selected={r.id === regionId}
-                  onClick={() => {
-                    setDrilledCode(null);
-                    onRegionChange(r.id);
-                  }}
-                >
-                  {r.name}
-                </button>
-              ))}
-            </div>
-            <div className={styles["dn-region-gu"]}>
-              <div className={styles["dn-region-head"]}>
-                {city ? (
-                  <>
-                    <button
-                      type="button"
-                      className={styles["dn-region-back"]}
-                      onClick={() => setDrilledCode(null)}
-                    >
-                      <ChevronLeft width={13} height={13} aria-hidden="true" />
-                      {regionName}
-                    </button>
-                    <span>{city.name}</span>
-                  </>
-                ) : (
-                  <>
-                    <span>{regionName} 시군구</span>
-                    <span className="dn-num">{Math.max(0, areas.length)}</span>
-                  </>
-                )}
-              </div>
-              <div key={`${regionId}:${activeDrillCode ?? ""}`} className={`${styles["dn-region-cells"]} dn-scroll`}>
-                {city ? (
-                  <>
-                    <button
-                      type="button"
-                      aria-pressed={area?.code === city.code}
-                      {...preview(city.code)}
-                      onClick={() => pickArea(city.code)}
-                    >
-                      {city.name} 전체
-                    </button>
-                    {city.children.map((o) => (
-                      <button
-                        type="button"
-                        key={o.code}
-                        aria-pressed={o.code === area?.code}
-                        title={o.label}
-                        {...preview(o.code)}
-                        onClick={() => pickArea(o.code)}
-                      >
-                        {o.name}
-                      </button>
-                    ))}
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      aria-pressed={!area}
-                      onClick={() => pickArea(null)}
-                    >
-                      전체
-                    </button>
-                    {areas.map((o) => (
-                      <button
-                        type="button"
-                        key={o.code}
-                        className={o.children.length ? styles["is-group"] : undefined}
-                        aria-pressed={o.code === topCode}
-                        title={o.label}
-                        {...preview(o.code)}
-                        onClick={() => {
-                          if (o.children.length) {
-                            setDrilledCode(o.code);
-                            pickArea(o.code, true);
-                          } else {
-                            pickArea(o.code);
-                          }
-                        }}
-                      >
-                        {o.name}
-                      </button>
-                    ))}
-                  </>
-                )}
-              </div>
-              <p className={`${styles["dn-region-note"]} dn-note`}>
-                다른 시도는 지도에서 눌러도 바뀝니다
-              </p>
-            </div>
-          </div>
+          {regionGrid}
         </div>
       )}
 
       {open === "region" && mobile && (
-        <BottomSheet id={sheetId} title="재생 지역" onClose={() => setOpen(null)}>
-          <div className={styles["sb-mobile-region"]}>
-            <div className={styles["sb-mobile-sidos"]} role="tablist" aria-label="시도">
-              {regions.map((r) => (
-                <button
-                  type="button"
-                  role="tab"
-                  key={r.id}
-                  aria-selected={r.id === regionId}
-                  onClick={() => {
-                    setDrilledCode(null);
-                    onRegionChange(r.id);
-                  }}
-                >
-                  {r.name}
-                </button>
-              ))}
-            </div>
-            {city && (
-              <div className={styles["dn-region-head"]}>
-                <button
-                  type="button"
-                  className={styles["dn-region-back"]}
-                  onClick={() => setDrilledCode(null)}
-                >
-                  <ChevronLeft width={14} height={14} aria-hidden="true" />
-                  {regionName} 전체 시군구
-                </button>
-                <span>{city.name}</span>
-              </div>
-            )}
-            <div className={styles["sb-mobile-cells"]}>
-              {city ? (
-                <>
-                  <button
-                    type="button"
-                    aria-pressed={area?.code === city.code}
-                    onClick={() => pickArea(city.code)}
-                  >
-                    {city.name} 전체
-                  </button>
-                  {city.children.map((o) => (
-                    <button
-                      type="button"
-                      key={o.code}
-                      aria-pressed={o.code === area?.code}
-                      onClick={() => pickArea(o.code)}
-                    >
-                      {o.name}
-                    </button>
-                  ))}
-                </>
-              ) : (
-                <>
-                  <button type="button" aria-pressed={!area} onClick={() => pickArea(null)}>
-                    전체
-                  </button>
-                  {areas.map((o) => (
-                    <button
-                      type="button"
-                      key={o.code}
-                      className={o.children.length ? styles["is-group"] : undefined}
-                      aria-pressed={o.code === topCode}
-                      onClick={() => {
-                        if (o.children.length) {
-                          setDrilledCode(o.code);
-                          pickArea(o.code, true);
-                        } else {
-                          pickArea(o.code);
-                        }
-                      }}
-                    >
-                      {o.name}
-                    </button>
-                  ))}
-                </>
-              )}
-            </div>
-          </div>
+        <BottomSheet id={sheetId} title="재생 지역" flush onClose={() => setOpen(null)}>
+          <div className={styles["sb-mobile-region"]}>{regionGrid}</div>
         </BottomSheet>
       )}
 

@@ -12,14 +12,42 @@
   align-items: center;
   gap: var(--space-1h);
   min-width: 0;
-  max-width: 100%;
+  max-width: calc(100% + 8px);
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 4px;
   margin: -4px;
 }
 .lc-strip::-webkit-scrollbar {
   display: none;
+}
+.lc-strip[data-fade-right="true"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+}
+.lc-strip[data-fade-left="true"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 18px);
+  mask-image: linear-gradient(to right, transparent, #000 18px);
+}
+.lc-strip[data-fade-left="true"][data-fade-right="true"] {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent
+  );
 }
 
 .lc-pop:global(.dn-menu) {
@@ -73,9 +101,7 @@
     flex: none;
   }
   .lc-strip {
-    padding-inline: 2px 14px;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+    width: calc(100% + 8px);
   }
   .lc-strip :global(.dn-chip) {
     height: 34px;
