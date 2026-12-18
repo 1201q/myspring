@@ -10,9 +10,8 @@ import type { Theme } from "../../lib/theme";
 import { isFeatureCollection } from "../../lib/geo";
 import { areaFillAnchor } from "../areaLayers";
 import Toast from "../../ui/Toast";
-import { Note, DataDetails, Source, StatHead, When } from "../../ui/StatParts";
+import { Note, Source, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
-import styles from "./LandZonesOverlay.module.css";
 
 const SOURCE = "national-land-zones";
 const FILL_LAYER = "national-land-zones-fill";
@@ -22,14 +21,14 @@ const OPACITY = {
 };
 const SOURCE_URL = "https://www.eum.go.kr/web/op/sv/svItemDet.jsp?dataCd=004&dataTypeCd=SHP";
 const KINDS = [
-  { key: "residential", label: "주거지역", color: "#e2cf6a" },
-  { key: "commercial", label: "상업지역", color: "#d9728a" },
-  { key: "industrial", label: "공업지역", color: "#9a86d8" },
-  { key: "green", label: "녹지지역", color: "#6fb27a" },
-  { key: "management", label: "관리지역", color: "#b39770" },
-  { key: "agriculture", label: "농림지역", color: "#a9b86a" },
-  { key: "conservation", label: "자연환경보전지역", color: "#4e8a66" },
-  { key: "other", label: "도시지역(세부 분류 없음)", color: "#8f99a0" },
+  { key: "residential", label: "주거지역", color: "#e6c84c" },
+  { key: "commercial", label: "상업지역", color: "#e35d75" },
+  { key: "industrial", label: "공업지역", color: "#8b75d9" },
+  { key: "green", label: "녹지지역", color: "#4fa86e" },
+  { key: "management", label: "관리지역", color: "#b89a70" },
+  { key: "agriculture", label: "농림지역", color: "#a6b865" },
+  { key: "conservation", label: "자연환경보전지역", color: "#428a62" },
+  { key: "other", label: "도시지역(세부 분류 없음)", color: "#8e8e98" },
 ] as const;
 const [FIRST_KIND, ...OTHER_KINDS] = KINDS;
 const FILL: ExpressionSpecification = [
@@ -143,31 +142,33 @@ export default function LandZonesOverlay({
         createPortal(
           <div className={parts.stack}>
             <StatHead
-              title="도시계획 용도지역"
-              when={<When label="자료 기준" value="2026.11.11" />}
+              title="용도지역"
+              when={<When label="" value="2026.11.11" />}
+              details={
+                <>
+                  <p>재생 기간과 관계없이 같은 경계를 표시합니다.</p>
+                  <p>지도 표시를 위해 도시계획 지정 경계를 단순화했습니다.</p>
+                  <Source label="국토교통부 · 토지이음" href={SOURCE_URL} />
+                </>
+              }
             />
             {status === "loading" && <p role="status">용도지역을 불러오는 중…</p>}
             {status === "empty" && (
-              <p role="status">선택 지역에 표시할 용도지역 자료가 없습니다.</p>
+              <Note>선택 지역에 표시할 용도지역 자료가 없습니다.</Note>
             )}
             {status === "failed" && (
               <Toast onRetry={() => setAttempt((value) => value + 1)}>
-                용도지역을 불러오지 못했어요.
+                용도지역을 불러오지 못했습니다.
               </Toast>
             )}
-            <ul className={styles.legend} aria-label="용도지역 범례">
+            <div className="dn-cats" aria-label="용도지역 범례">
               {KINDS.map(({ key, color, label }) => (
-                <li key={key} data-active={zone?.key === key}>
+                <span key={key} className={zone?.key === key ? "is-hi" : undefined}>
                   <i style={{ backgroundColor: color }} aria-hidden="true" />
                   {key === "other" ? "도시지역(미분류)" : label}
-                </li>
+                </span>
               ))}
-            </ul>
-            <Note>재생 기간과 관계없이 같은 경계를 표시합니다.</Note>
-            <DataDetails>
-              <p>지도 표시를 위해 도시계획 지정 경계를 단순화했습니다.</p>
-              <Source label="국토교통부 · 토지이음" href={SOURCE_URL} />
-            </DataDetails>
+            </div>
           </div>,
           dock,
         )}

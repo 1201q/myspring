@@ -1,0 +1,67 @@
+/* LayerChips: 5 grouped chips next to SearchBar (design system v2: LayerChips). */
+.lc-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+}
+.lc-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.lc-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.lc-pop {
+  position: fixed;
+  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 1));
+  max-height: calc(100dvh - 140px);
+  overflow-y: auto;
+  animation: lc-in 0.12s ease-out;
+}
+.lc-panel {
+  padding: 6px 10px 8px;
+  display: grid;
+  gap: 8px;
+}
+.lc-mobile-rank {
+  border-color: var(--line);
+}
+.lc-mobile-menu {
+  display: grid;
+  gap: 2px;
+}
+@keyframes lc-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-pop {
+    animation-name: lc-fade;
+  }
+  @keyframes lc-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+@media (max-width: 760px) {
+  .lc-wrap {
+    width: 100%;
+    flex: none;
+  }
+  .lc-strip :global(.dn-chip) {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+}

@@ -30,11 +30,11 @@ import LandZonesOverlay from "../features/land-zones/LandZonesOverlay";
 import LandPriceOverlay from "../features/land-price/LandPriceOverlay";
 import CommercialRentOverlay from "../features/commercial-rent/CommercialRentOverlay";
 import MapRail from "../ui/MapRail";
-import LayerSheet from "../ui/LayerSheet";
+import LayerChips, { type ChipKey } from "../ui/LayerChips";
 import InfoDock from "../ui/InfoDock";
 import { stackMapPanel } from "../ui/mapPanelStack";
 import { holdMobileSlot } from "../ui/mobileSlot";
-import { DEFAULT_LAYERS, DOCK_KEYS, FILL_KEYS, toggleLayerState } from "../ui/layers";
+import { DEFAULT_LAYERS, FILL_KEYS, LEGEND_KEYS, toggleLayerState } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
 import type { RankTab } from "../ui/RankPanel";
 import { DISPLAY_CATEGORIES } from "../data/displayCategories";
@@ -71,28 +71,29 @@ export default function App() {
   const [areaCode, setAreaCode] = useState<string | null>(null);
   const [playbackMonth, setPlaybackMonth] = useState<number | null>(null);
   const [regionBounds, setRegionBounds] = useState<[number, number, number, number] | null>(null);
-  // 레이어, 레이어 시트, 정보 독. 독은 켜진 독 레이어마다 탭을 하나씩 보여 주고,
-  // 닫으면 레이어를 다시 켤 때까지 숨깁니다.
+  // 레이어, 칩 메뉴, 틀 없는 범례.
   const [layers, setLayers] = useState<LayerState>(DEFAULT_LAYERS);
   const showElevation = layers.elevation;
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [openChip, setOpenChip] = useState<ChipKey | null>(null);
+  const [menuSlots, setMenuSlots] = useState<Partial<Record<LayerKey, HTMLDivElement | null>>>({});
+  const handleSubSlot = useCallback((key: LayerKey, el: HTMLDivElement | null) => {
+    setMenuSlots((prev) => (prev[key] === el ? prev : { ...prev, [key]: el }));
+  }, []);
+  const [dongChipLabel, setDongChipLabel] = useState("동별 · 순증");
+  const [populationChipLabel, setPopulationChipLabel] = useState("인구 · 행정동");
+  const [commercialRentLabel, setCommercialRentLabel] = useState("상권 · 임대료");
+  const [subwayRidershipOn, setSubwayRidershipOn] = useState(false);
   const [dockTab, setDockTab] = useState<DockKey | null>(null);
-  // 범례 독을 손으로 접었는지. 휴대폰에서는 알약으로 시작합니다.
-  const [dockFolded, setDockFolded] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches,
-  );
   const [dockBody, setDockBody] = useState<HTMLDivElement | null>(null);
-  const dockTabs = DOCK_KEYS.filter((key) => layers[key]);
+  const dockTabs = LEGEND_KEYS.filter((key) => layers[key]);
   const activeDockTab = dockTab && dockTabs.includes(dockTab) ? dockTab : (dockTabs.at(-1) ?? null);
-  const muteFill =
-    activeDockTab === "commercialRent" ||
-    activeDockTab === "schools" ||
-    activeDockTab === "hospitals" ||
-    activeDockTab === "markets" ||
-    activeDockTab === "culture";
-  // 오른쪽 열은 한 번에 하나만 펼칩니다: 레이어 시트가 열려 있으면 독은 알약으로 접힙니다.
-  const dockCollapsed = dockFolded || sheetOpen;
-  const dockOpen = activeDockTab !== null && !dockCollapsed;
+  const muteFill = activeDockTab === "commercialRent";
+  const dockOpen = activeDockTab !== null;
+  // 순위 패널: 데스크톱 열림 상태(범례·재생 바 비켜섬) + 모바일 시트 열림 상태.
+  const [rankOpen, setRankOpen] = useState(
+    () => typeof window !== "undefined" && window.innerWidth >= 1100,
+  );
+  const [mobileRankOpen, setMobileRankOpen] = useState(false);
   // 순위 패널: 업종은 늘, 동·역·상권은 그 레이어가 켜졌을 때.
   const [rankTab, setRankTab] = useState<RankTab>("biz");
   const [rankBody, setRankBody] = useState<HTMLDivElement | null>(null);
@@ -108,11 +109,18 @@ export default function App() {
   const toggleLayer = (key: LayerKey) => {
     const on = !layers[key];
     setLayers((current) => toggleLayerState(current, key));
-    if (on && key !== "rank" && key !== "temporary") {
-      setDockTab(key);
-      if (!window.matchMedia("(max-width: 760px)").matches) setDockFolded(false);
+    if (on && LEGEND_KEYS.includes(key as DockKey)) {
+      setDockTab(key as DockKey);
     }
   };
+  const fillLabel = layers.dong
+    ? dongChipLabel
+    : layers.population
+      ? populationChipLabel
+      : undefined;
+  const openLayerMenu = useCallback((key: DockKey) => {
+    setOpenChip(key === "commercialRent" ? "commercialRent" : key === "subway" ? "subway" : "fill");
+  }, []);
   const onPlaybackRegionChange = useCallback((id: string) => {
     setAreaCode(null);
     setPlaybackRegionId(id);
@@ -367,24 +375,14 @@ export default function App() {
           theme={theme}
           onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
           regionBounds={regionBounds}
-          layersActive={dockTabs.length > 0}
-          sheetOpen={sheetOpen}
-          onToggleSheet={() => setSheetOpen((open) => !open)}
         />
-        {sheetOpen && (
-          <LayerSheet layers={layers} onToggle={toggleLayer} onClose={() => setSheetOpen(false)} />
-        )}
         {activeDockTab !== null && (
           <InfoDock
-            theme={theme}
             tabs={dockTabs}
             active={activeDockTab}
             onTab={setDockTab}
-            collapsed={dockCollapsed}
-            onCollapsedChange={(collapsed) => {
-              setDockFolded(collapsed);
-              if (!collapsed) setSheetOpen(false);
-            }}
+            onOpenLayerMenu={openLayerMenu}
+            rankOpen={layers.rank && rankOpen}
             bodyRef={setDockBody}
           />
         )}
@@ -427,6 +425,8 @@ export default function App() {
             playbackMonth={playbackMonth}
             map={mapInstance}
             dock={dockOpen && activeDockTab === "commercialRent" ? dockBody : null}
+            menuSlot={menuSlots.commercialRent}
+            onLabelChange={setCommercialRentLabel}
             theme={theme}
             rankBody={rankPortal("market")}
           />
@@ -434,6 +434,8 @@ export default function App() {
         <SubwayOverlay
           enabled={layers.subway}
           dock={dockOpen && activeDockTab === "subway" ? dockBody : null}
+          menuSlot={menuSlots.subway}
+          onRidershipChange={setSubwayRidershipOn}
           theme={theme}
           map={mapInstance}
           playbackRegionId={playbackRegionId}
@@ -445,7 +447,7 @@ export default function App() {
         <PlaybackBoundary>
           <Suspense
             fallback={
-              <section className={`${fallbackStyles.playback} dn-glass`} role="status">
+              <section className={`${fallbackStyles.playback} dn-docked`} role="status">
                 지역과 시간 재생을 준비하는 중…
               </section>
             }
@@ -460,14 +462,31 @@ export default function App() {
               showPopulation={layers.population}
               populationDock={dockOpen && activeDockTab === "population" ? dockBody : null}
               showSchools={layers.schools}
-              schoolsDock={dockOpen && activeDockTab === "schools" ? dockBody : null}
               showHospitals={layers.hospitals}
-              hospitalsDock={dockOpen && activeDockTab === "hospitals" ? dockBody : null}
               showTraditionalMarkets={layers.markets}
-              traditionalMarketsDock={dockOpen && activeDockTab === "markets" ? dockBody : null}
               showCulture={layers.culture}
-              cultureDock={dockOpen && activeDockTab === "culture" ? dockBody : null}
               showRanks={layers.rank}
+              rankOpen={layers.rank && rankOpen}
+              onRankOpenChange={setRankOpen}
+              mobileRankOpen={mobileRankOpen}
+              onMobileRankOpenChange={setMobileRankOpen}
+              layerChips={
+                <LayerChips
+                  layers={layers}
+                  onToggle={toggleLayer}
+                  openChip={openChip}
+                  onOpenChipChange={setOpenChip}
+                  fillLabel={fillLabel}
+                  commercialRentLabel={commercialRentLabel}
+                  subwayRidershipOn={subwayRidershipOn}
+                  onSubSlot={handleSubSlot}
+                  mobileRankOpen={mobileRankOpen}
+                  onOpenMobileRank={() => setMobileRankOpen(true)}
+                />
+              }
+              menuSlots={menuSlots}
+              onDongChipLabel={setDongChipLabel}
+              onPopulationChipLabel={setPopulationChipLabel}
               includeTemporary={layers.temporary}
               rankTabs={rankTabs}
               rankTab={activeRankTab}
@@ -496,7 +515,7 @@ export default function App() {
           </Suspense>
         </PlaybackBoundary>
         {mapError && (
-          <p className={`${styles["map-error"]} dn-glass-strong`} role="alert">
+          <p className={`${styles["map-error"]} dn-raised`} role="alert">
             {mapError}
             <button onClick={() => window.location.reload()}>새로고침</button>
           </p>
@@ -543,7 +562,7 @@ export default function App() {
           )}
           {selected && (
             <article
-              className={`${popupStyles.detail} ${cardStyles.surface} dn-glass-strong`}
+              className={`${popupStyles.detail} ${cardStyles.surface} dn-raised`}
               inert={!isPinned}
               role={isPinned ? undefined : "tooltip"}
               aria-label="인허가 상세"

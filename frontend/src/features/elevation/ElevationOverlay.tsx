@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ExpressionSpecification, Map as LibreMap, MapEventType } from "maplibre-gl";
 import type { Theme } from "../../lib/theme";
-import { ClassLegend, Note, DataDetails, Source, StatHead } from "../../ui/StatParts";
+import { Source, StatHead, When } from "../../ui/StatParts";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
 
@@ -11,11 +11,11 @@ const COLOR_LAYER = "elevation-color";
 const SHADE_LAYER = "elevation-shade";
 const ATTRIBUTION_URL = "https://mapterhorn.com/attribution/";
 const ELEVATION_STOPS = [
-  { meters: 0, color: "#245a43" },
-  { meters: 100, color: "#487436" },
-  { meters: 250, color: "#7d7a2d" },
-  { meters: 500, color: "#9e6631" },
-  { meters: 900, color: "#a56447" },
+  { meters: 0, color: "#235741" },
+  { meters: 100, color: "#45703d" },
+  { meters: 250, color: "#827a33" },
+  { meters: 500, color: "#a66530" },
+  { meters: 900, color: "#b0584b" },
   { meters: 1400, color: "#c5a17e" },
 ];
 const ELEVATION_COLORS: ExpressionSpecification = [
@@ -26,9 +26,6 @@ const ELEVATION_COLORS: ExpressionSpecification = [
   "transparent",
   ...ELEVATION_STOPS.flatMap(({ meters, color }) => [meters, color]),
 ];
-const LEGEND_COLORS = ELEVATION_STOPS.slice(0, -1).map(
-  ({ color }, index) => `linear-gradient(to right, ${color}, ${ELEVATION_STOPS[index + 1].color})`,
-);
 const LEGEND_BREAKS = ELEVATION_STOPS.map(
   ({ meters }, index) =>
     meters.toLocaleString("ko-KR") + (index === ELEVATION_STOPS.length - 1 ? "+" : ""),
@@ -103,24 +100,38 @@ export default function ElevationOverlay({ muted, map, dock, theme }: Props) {
   if (!dock) return null;
   return createPortal(
     <div className={parts.stack}>
-      <StatHead title="표면고도" />
+      <StatHead
+        title="고도"
+        when={<When label="" value="GLO-30" />}
+        details={
+          <>
+            <p>약 30m 격자 기준이며 건물과 나무 높이가 포함될 수 있습니다.</p>
+            <Source label="Mapterhorn · Copernicus DEM GLO-30" href={ATTRIBUTION_URL} />
+          </>
+        }
+      />
       {failed && (
         <p className={dockStyles["dock-error"]} role="alert">
-          일부 고도 자료를 불러오지 못했어요. 레이어를 껐다가 다시 켜 주세요.
+          일부 고도 자료를 불러오지 못했습니다. 레이어를 껐다가 다시 켜 주세요.
         </p>
       )}
-      <ClassLegend
-        label="표면고도"
-        colors={LEGEND_COLORS}
-        breaks={LEGEND_BREAKS}
-        unit="m"
-        empty="색상 없음"
-      />
-      <Note>낮은 곳은 녹색, 높은 곳은 갈색입니다.</Note>
-      <DataDetails>
-        <p>약 30m 격자 기준이며 건물과 나무 높이가 포함될 수 있습니다.</p>
-        <Source label="Mapterhorn · Copernicus DEM GLO-30" href={ATTRIBUTION_URL} />
-      </DataDetails>
+      <div className="dn-ramp-wrap" role="img" aria-label="고도 범례: 0m ~ 1,400+m">
+        <div className="dn-ramp is-continuous" />
+        <div className="dn-breaks dn-num">
+          {LEGEND_BREAKS.map((text, index) => (
+            <span
+              key={text}
+              style={{ left: `${(index / (LEGEND_BREAKS.length - 1)) * 100}%` }}
+            >
+              {text}
+            </span>
+          ))}
+        </div>
+        <div className="dn-legend-foot">
+          <span>낮음(녹) → 높음(갈)</span>
+          <span>단위 m</span>
+        </div>
+      </div>
     </div>,
     dock,
   );

@@ -7,12 +7,10 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
-import dockStyles from "../../ui/DockContent.module.css";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
-import { DataDetails, MarkerRow, Note, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
+import { ZoomHint } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
-import { Select } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 import { hasHospitalAt } from "../hospitals/hospitalLayers";
 import { TRADITIONAL_MARKET_POINTS_ID } from "./marketLayers";
@@ -51,13 +49,10 @@ type Selection = {
 const SOURCE_ID = "traditional-markets";
 const LABELS_ID = "traditional-market-labels";
 const MARKER_IMAGE_ID = "traditional-market-badge";
-const SOURCE_URL = "https://www.data.go.kr/data/15012894/standard.do";
-const FACILITY_SOURCE_URL = "https://www.data.go.kr/data/15052837/fileData.do";
 const POINT_ZOOM = 9;
 const NAME_ZOOM = 13;
 const CATEGORIES = ["전체", "상설장", "상설·정기 병행", "정기장"] as const;
 type CategoryFilter = (typeof CATEGORIES)[number];
-const CATEGORY_OPTIONS = CATEGORIES.map((value) => ({ value, label: value }));
 const EMPTY_MARKETS: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
 function marketMarkerImage(fill: string, outline: string) {
@@ -65,28 +60,13 @@ function marketMarkerImage(fill: string, outline: string) {
   canvas.width = canvas.height = 34;
   const context = canvas.getContext("2d");
   if (!context) return null;
-  const cx = 17;
-  const cy = 17;
-  const r = 11.5;
   context.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI / 3) * i - Math.PI / 6;
-    const x = cx + r * Math.cos(angle);
-    const y = cy + r * Math.sin(angle);
-    if (i === 0) context.moveTo(x, y);
-    else context.lineTo(x, y);
-  }
-  context.closePath();
+  context.roundRect(6.5, 6.5, 21, 21, 5);
   context.fillStyle = fill;
   context.fill();
   context.lineWidth = 2.2;
   context.strokeStyle = outline;
   context.stroke();
-
-  context.beginPath();
-  context.arc(cx, cy, 3.2, 0, Math.PI * 2);
-  context.fillStyle = outline;
-  context.fill();
   return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
@@ -115,7 +95,7 @@ function itemList(items?: string) {
 type Props = {
   muted: boolean;
   enabled: boolean;
-  dock: HTMLElement | null;
+  menuSlot?: HTMLElement | null;
   map: LibreMap | null;
   theme: Theme;
   zoom: number;
@@ -126,7 +106,7 @@ type Props = {
 export default function TraditionalMarketOverlay({
   muted,
   enabled,
-  dock,
+  menuSlot,
   map,
   theme,
   zoom,
@@ -332,7 +312,6 @@ export default function TraditionalMarketOverlay({
 
   const referenceDate = formatDate(data?.referenceDate ?? null);
   const first = selection?.items[0];
-  const label = category === "전체" ? "전통시장" : category;
 
   return (
     <>
@@ -411,84 +390,46 @@ export default function TraditionalMarketOverlay({
           })}
         </MapCard>
       )}
-      {dock &&
+      {menuSlot &&
         createPortal(
-          <div className={parts.stack}>
-            <StatHead
-              title="전통시장"
-              when={referenceDate && <When label="기준" value={referenceDate} />}
-            />
-            <div className={parts.ctl}>
-              <Select<CategoryFilter>
-                label="전통시장 유형"
-                prefix="유형"
-                options={CATEGORY_OPTIONS}
-                value={category}
-                onChange={(next) => {
-                  setSelection(null);
-                  setCategory(next);
-                }}
-              />
+          <>
+            <div className="dn-pchips" role="group" aria-label="전통시장 유형">
+              {CATEGORIES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={category === value}
+                  onClick={() => {
+                    setSelection(null);
+                    setCategory(value);
+                  }}
+                >
+                  {value === "상설·정기 병행" ? "병행" : value}
+                </button>
+              ))}
             </div>
-            {!data && !failed && (
-              <p className={dockStyles["dock-hint"]} role="status">
-                전통시장 위치를 불러오는 중…
-              </p>
-            )}
-            {failed && (
-              <div className={dockStyles["dock-error"]} role="alert">
-                전통시장 위치를 불러오지 못했습니다.
-                <button type="button" onClick={() => setFailed(false)}>
+            {failed ? (
+              <p className="dn-menu-note" role="alert">
+                전통시장 자료를 불러오지 못했습니다.{" "}
+                <button type="button" className="dn-btn is-xs" onClick={() => setFailed(false)}>
                   다시 시도
                 </button>
-              </div>
-            )}
-            {data && !visibleMarkets && (
-              <p className={dockStyles["dock-hint"]} role="status">
-                선택 지역 경계를 불러오는 중…
+              </p>
+            ) : (
+              <p className="dn-menu-note dn-num">
+                {areaName} ·{" "}
+                {visibleMarkets
+                  ? `${formatCount(visibleMarkets.length)}곳${totalStores > 0 ? ` · ${formatCount(totalStores)}개 점포` : ""}`
+                  : "불러오는 중…"}
               </p>
             )}
-            {visibleMarkets && (
-              <>
-                <MarkerRow
-                  color={MAP_PALETTE[theme].marketHex}
-                  count={`${formatCount(visibleMarkets.length)}곳`}
-                >
-                  {areaName} {label}
-                </MarkerRow>
-                {totalStores > 0 && (
-                  <Note>수록 시장 합계 점포 수 {formatCount(totalStores)}개</Note>
-                )}
-              </>
+            {visiblePoints.features.length > 0 && zoom < POINT_ZOOM && (
+              <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM }) : undefined}>
+                줌 {POINT_ZOOM}부터 보입니다
+              </ZoomHint>
             )}
-            {visibleMarkets && visibleMarkets.length === 0 && (
-              <Note>선택한 지역에 해당 전통시장이 없습니다.</Note>
-            )}
-            {visiblePoints.features.length > 0 &&
-              (zoom < NAME_ZOOM ? (
-                <ZoomHint onZoom={map ? () => map.easeTo({ zoom: NAME_ZOOM }) : undefined}>
-                  {zoom < POINT_ZOOM
-                    ? "확대하면 전통시장 위치가 보입니다."
-                    : "확대하면 시장 이름이 보입니다."}
-                </ZoomHint>
-              ) : (
-                <Note>지도에서 시장을 가리키거나 누르면 상세 정보가 열립니다.</Note>
-              ))}
-            <DataDetails>
-              <p>
-                지방자치단체가 인정한 전국 전통시장{" "}
-                {data?.totalCount ? `${formatCount(data.totalCount)}곳 중 ` : ""}좌표가 제공된{" "}
-                {data ? `${formatCount(data.features.length)}곳` : ""}을 표시합니다
-                {data?.excludedWithoutCoordinates
-                  ? ` (원천 좌표 미제공 ${formatCount(data.excludedWithoutCoordinates)}곳 제외)`
-                  : ""}
-                . 아케이드·전용주차장 정보는 소상공인시장진흥공단 전통시장현황을 결합했습니다.
-              </p>
-              <Source label="소상공인시장진흥공단 전국전통시장표준데이터" href={SOURCE_URL} />
-              <Source label="소상공인시장진흥공단 전통시장현황" href={FACILITY_SOURCE_URL} />
-            </DataDetails>
-          </div>,
-          dock,
+          </>,
+          menuSlot,
         )}
     </>
   );

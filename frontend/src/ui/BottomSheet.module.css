@@ -12,12 +12,16 @@
   right: 0;
   bottom: 0;
   z-index: calc(var(--z-tooltip) - 1);
-  max-height: 78dvh;
+  max-height: 74dvh;
   display: flex;
   flex-direction: column;
   --scroll-pad: var(--space-3);
   padding: 0 var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--shadow-sheet);
   animation: rise 0.2s ease-out;
 }
 .head {
@@ -32,21 +36,20 @@
 }
 .grab {
   position: absolute;
-  top: 6px;
+  top: 8px;
   left: 50%;
   width: 36px;
   height: 4px;
   margin-left: -18px;
   border-radius: 2px;
-  background: var(--ink-subtle);
-  opacity: 0.6;
+  background: var(--fill-pressed);
 }
 .head h2 {
   margin: 0;
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
 }
 .body {
   min-height: 0;

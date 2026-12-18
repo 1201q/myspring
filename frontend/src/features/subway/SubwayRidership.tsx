@@ -10,7 +10,7 @@ import type {
 } from "maplibre-gl";
 import { createPortal } from "react-dom";
 import cardStyles from "../../ui/MapCard.module.css";
-import { DataDetails } from "../../ui/StatParts";
+import { DataDetails, ZoomHint } from "../../ui/StatParts";
 import { ExternalLink, X } from "lucide-react";
 import { fetchJson } from "../../lib/fetchJson";
 import { MAP_PALETTE } from "../../lib/theme";
@@ -49,10 +49,11 @@ type Ridership = Source & {
 type Props = {
   map: LibreMap | null;
   enabled: boolean;
+  showCircles: boolean;
   region: string;
   month: number | null;
   route: string;
-  /** 범례 독 본문(원 크기 범례). */
+  /** 범례 본문(원 크기 범례). */
   dock: HTMLElement | null;
   /** 순위 패널 '역' 탭 본문. 하차 많은 역 목록을 여기에 그립니다. */
   rankBody: HTMLElement | null;
@@ -79,6 +80,7 @@ const radius: ExpressionSpecification = [
 export default function SubwayRidership({
   map,
   enabled,
+  showCircles,
   region,
   month,
   route,
@@ -94,7 +96,6 @@ export default function SubwayRidership({
   const [picked, setPicked] = useState("");
   const [hovered, setHovered] = useState("");
   const [query, setQuery] = useState("");
-  const [showCircles, setShowCircles] = useState(true);
   const [zoom, setZoom] = useState(() => map?.getZoom() ?? MIN_ZOOM);
   const [popupHost] = useState(() => document.createElement("div"));
   const metropolitan = region === "seoul";
@@ -530,30 +531,13 @@ export default function SubwayRidership({
               <>
                 {legend}
                 {zoom < MIN_ZOOM && (
-                  <div className={styles.zoomhint} role="status">
-                    <span>
-                      역별 승하차 원은 줌 {MIN_ZOOM}부터 보입니다 · 지금{" "}
-                      <b className="dn-num">{zoom.toFixed(1)}</b>
-                    </span>
-                    <button type="button" onClick={() => map?.easeTo({ zoom: 10, duration: 500 })}>
-                      확대
-                    </button>
-                  </div>
+                  <ZoomHint onZoom={() => map?.easeTo({ zoom: MIN_ZOOM, duration: 500 })}>
+                    원은 줌 {MIN_ZOOM}부터 · 지금 <b className="dn-num">{zoom.toFixed(1)}</b>
+                  </ZoomHint>
                 )}
                 {ranked.length ? null : (
-                  <p className={dockStyles["dock-hint"]}>선택한 달에는 승하차 자료가 없습니다.</p>
+                  <p className="dn-note">선택한 달에는 승하차 자료가 없습니다.</p>
                 )}
-                <div className={styles["switch-row"]}>
-                  <span id="ridership-switch">지도에 승하차 원 표시</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    className={styles.switch}
-                    aria-checked={showCircles}
-                    aria-labelledby="ridership-switch"
-                    onClick={() => setShowCircles((value) => !value)}
-                  />
-                </div>
                 <DataDetails>
                   <div className={styles.source}>
                     {metropolitan ? (
@@ -605,7 +589,7 @@ export default function SubwayRidership({
       {station &&
         createPortal(
           <article
-            className={`${styles.station} ${cardStyles.surface} dn-glass-strong`}
+            className={`${styles.station} ${cardStyles.surface} dn-raised`}
             inert={isPreview}
             role={isPreview ? "tooltip" : undefined}
             aria-label={`${station.label} 승하차`}

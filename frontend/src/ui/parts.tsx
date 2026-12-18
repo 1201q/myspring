@@ -91,7 +91,7 @@ export function Select<T extends string | number>({
             id={id}
             role="menu"
             aria-label={label}
-            className="dn-menu dn-glass-strong"
+            className="dn-menu dn-raised"
             style={{
               position: "fixed",
               zIndex: "var(--z-tooltip)",

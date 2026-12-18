@@ -1,6 +1,6 @@
 @import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 @import "./styles/tokens.css";
-@import "./styles/glass.css";
+@import "./styles/surface.css";
 @import "./styles/scroll.css";
 @import "./styles/parts.css";
 @import "./styles/accessibility.css";

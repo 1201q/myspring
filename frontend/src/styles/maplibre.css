@@ -1,10 +1,8 @@
-/* MapLibre attribution on glass */
-/* Two classes, to beat maplibre-gl.css's `.maplibregl-ctrl.maplibregl-ctrl-attrib` white background. */
+/* MapLibre attribution on opaque surface */
 .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact,
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur-sm));
-  backdrop-filter: blur(var(--blur-sm));
+  background: var(--surface);
+  border: 1px solid var(--line);
   color: var(--ink-subtle);
   font-size: 10px;
 }

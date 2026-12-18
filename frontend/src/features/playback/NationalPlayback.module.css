@@ -1,7 +1,23 @@
+/* Top bar (SearchBar + LayerChips) and toast stack. */
+.topbar {
+  position: absolute;
+  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  top: var(--edge);
+  left: var(--edge);
+  right: var(--edge);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.topbar > * {
+  pointer-events: auto;
+}
+
 .toasts {
   position: absolute;
   z-index: var(--z-toast);
-  top: var(--space-4);
+  top: var(--edge);
   left: 50%;
   transform: translateX(-50%);
   display: grid;
@@ -12,7 +28,15 @@
 }
 
 @media (max-width: 760px) {
+  .topbar {
+    top: var(--edge-mobile);
+    left: var(--edge-mobile);
+    right: var(--edge-mobile);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1h);
+  }
   .toasts {
-    top: calc(var(--space-3) + var(--control-lg) + var(--space-2));
+    top: calc(var(--edge-mobile) + var(--control-touch) + 46px);
   }
 }

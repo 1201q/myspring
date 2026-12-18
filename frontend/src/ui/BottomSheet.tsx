@@ -38,7 +38,7 @@ export default function BottomSheet({ title, onClose, children, id }: Props) {
       <section
         ref={root}
         id={id}
-        className={`${styles.sheet} dn-glass-strong`}
+        className={styles.sheet}
         role="dialog"
         aria-modal="true"
         aria-label={title}

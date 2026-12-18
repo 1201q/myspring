@@ -1,11 +1,12 @@
 // 동별 분석 in the three places (design system: InfoDock, MapCard, RankPanel): the legend in the
 // dock, one dong in the map card, and the ranked list in the rank panel.
+import { createPortal } from "react-dom";
 import { Map as MapIcon } from "lucide-react";
 import dockStyles from "../../ui/DockContent.module.css";
 import cardStyles from "../../ui/MapCard.module.css";
 import MapCard from "../../ui/MapCard";
 import type { CardPoint } from "../../ui/MapCard";
-import { ClassLegend, DataDetails, Note, Source, StatHead, When } from "../../ui/StatParts";
+import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
 import statParts from "../../ui/StatParts.module.css";
 import { HistLegend, MiniBars, Select, SplitBar, Strip } from "../../ui/parts";
 import { RankFoot, RankHint, RankRows, RankScope } from "../../ui/RankList";
@@ -71,6 +72,7 @@ function formatSurvivalTriplet(ledger: DongLedgerSummary): string {
 export function DongLegend({
   metric,
   onMetric,
+  menuSlot,
   period,
   asOf,
   populationMonth,
@@ -78,6 +80,7 @@ export function DongLegend({
   classes,
   empty,
   hover,
+  hoverReadout,
   total,
   matched,
   ledgerScale,
@@ -96,6 +99,7 @@ export function DongLegend({
 }: {
   metric: DongMetric;
   onMetric: (metric: DongMetric) => void;
+  menuSlot?: HTMLElement | null;
   period: string;
   asOf: string | null;
   populationMonth: string | null;
@@ -106,6 +110,7 @@ export function DongLegend({
   empty: number;
   /** Active class of the dong under the map card. */
   hover: number | null;
+  hoverReadout?: string | null;
   total: number;
   matched: number;
   ledgerScale: number;
@@ -129,143 +134,150 @@ export function DongLegend({
   const retryStat = isNet ? retry : ledgerError ? onRetryLedger : onRetryPopulation;
   const statReady = isNet ? !!result : ledgerLoaded && (!needsPop || populationLoaded);
 
-  return (
-    <div className={statParts.stack}>
-      <StatHead
-        title="동별 분석"
-        when={
-          isNet ? (
-            <When label="재생" value={period} linked />
-          ) : (
-            <When label="원장 기준" value={asOfText} />
-          )
-        }
-      />
-      <div className={statParts.ctl}>
-        <Select<DongMetric>
-          label="동별 표시 지표"
-          prefix="지표"
-          options={METRIC_KEYS.map((value) => ({
-            value,
-            label: DONG_METRICS[value].shortLabel,
-          }))}
-          value={metric}
-          onChange={onMetric}
-        />
-      </div>
-
-      {statError ? (
-        <div className={dockStyles["dock-error"]} role="alert">
-          {statError}
-          <button type="button" onClick={retryStat}>
-            다시 시도
-          </button>
-        </div>
-      ) : !statReady ? (
-        <p className={dockStyles["dock-hint"]} role="status">
-          {isNet
-            ? loading
-            : needsPop && !populationLoaded
-              ? "행정동 원장 지표와 주민등록 인구를 불러오는 중…"
-              : "행정동 인허가 원장 지표를 불러오는 중…"}
+  const details = (
+    <>
+      <p>개폐업·인허가 원장은 행정안전부 LOCALDATA 기준입니다.</p>
+      <p>
+        <b>개폐업 순증</b>: 선택 재생 기간의 개업 − 폐업. 차이가 클수록 진하게 칠합니다.
+      </p>
+      <p>
+        <b>영업 점포 수</b>: 원장 기준일({asOfText}) 현재 영업상태가 &lsquo;영업/정상&rsquo;이고
+        폐업 기록이 없는 점포 수(1990년 이전 인허가 포함).
+      </p>
+      <p>
+        <b>인구 1,000명당 점포</b>: 영업 점포 수 ÷ 주민등록 인구 × 1,000. 거주 인구가 적은
+        업무·관광 상권은 높게 나타날 수 있어 거주인구 {formatCount(MIN_DENSITY_POPULATION)}명 미만
+        동은 지도 음영·순위에서 제외합니다.
+      </p>
+      <p>
+        <b>연간 회전율</b>: 기준일 직전 12개월 (개업 + 폐업) ÷ 영업 점포 수 × 100. 소표본 왜곡을
+        줄이기 위해 영업 점포 {MIN_TURNOVER_ACTIVE}개 미만 동은 지도 음영·순위에서 제외합니다.
+      </p>
+      <p>
+        <b>1·3·5년 생존율</b>: 기준일 기준 최소 1·3·5년이 경과한 최근 5년 개업 코호트 중 해당
+        기간을 채우고 살아남은 비율(우측 중도절단 반영, 폐업일 미상 제외, 코호트{" "}
+        {MIN_SURVIVAL_COHORT}개 미만 동은 음영·순위 제외). 인허가 특성상 영업자 지위승계는 계속
+        영업으로 집계됩니다.
+      </p>
+      <p>
+        <b>업종 분류</b>: 원천 인허가 업태명을 소비자 기준으로 재분류한 표시 그룹(예: 카페·디저트
+        = 휴게 커피숍·과자점·아이스크림·다방 + 일반 까페 + 제과점영업)이며, 원천 인허가 종류별
+        공식 건수와 다릅니다.
+      </p>
+      <p>
+        <b>정제 규칙</b>: 당일 폐업(0일, 서류 정정·취소) 및 1~45일 단기 폐업·&lsquo;한시적&rsquo;
+        표기(축제·행사 부스)는 영업 점포·회전율·생존율 집계에서 제외합니다. 휴게음식점 내 주요
+        편의점 브랜드(GS25·CU·세븐일레븐·이마트24 등)는 원천 업태가 달라도 &lsquo;편의점&rsquo;
+        세부 업태로 보정하고 상세 카드에 원천 신고 업태를 함께 표기합니다.
+      </p>
+      <p>2026.10.01 행정동 경계 기준 · 읍·면 포함 · 과거 경계 복원 아님</p>
+      <p>경계: SGIS · 가공: vuski/admdongkor (CC BY 4.0) · 단순화 경계로 경계 부근 오차 가능</p>
+      {isNet && result && (
+        <p className="dn-num">
+          이 기간 동 미배정: 개업 {formatCount(result.unassigned.open)}건 · 폐업{" "}
+          {formatCount(result.unassigned.close)}건
         </p>
-      ) : isNet ? (
-        <HistLegend
-          label="동별 개폐업 순증"
-          colors={DONG_RAMP}
-          counts={classes}
-          hover={hover}
-          at={["폐업 우세", "", "", "같음", "", "", "개업 우세"]}
-          cap={[
-            <>
-              <b className="dn-num">{formatCount(total)}</b>개 동
-            </>,
-            "막대 높이는 구간별 동 수",
-          ]}
-          foot={
-            <span>
-              <i className="dn-sw-empty" aria-hidden="true" />
-              기간 내 기록 없음 <b className="dn-num">{formatCount(empty)}</b>
-            </span>
-          }
-        />
-      ) : (
-        <>
-          {matched > 0 ? (
-            <ClassLegend
-              label={DONG_METRICS[metric].label}
-              colors={palette.stat.map(rgb)}
-              activeIndex={hover !== null && hover >= 0 ? hover : undefined}
-              breaks={dongLedgerBreaks(ledgerScale).map((v) => formatBreak(metric, v))}
-              unit={DONG_METRICS[metric].unit}
-              empty={
-                metric === "active"
-                  ? "영업 기록 없음"
-                  : metric === "density"
-                    ? `거주인구 ${formatCount(MIN_DENSITY_POPULATION)}명 미만·기록 없음`
-                    : `표본 ${MIN_SURVIVAL_COHORT}개 미만·자료 없음`
-              }
-            />
-          ) : (
-            <p className={statParts["empty-hint"]}>
-              이 업종·지역에서는 표본 기준을 충족하는 행정동이 없습니다.
-            </p>
-          )}
-          <Note>
-            {formatCount(total)}개 읍·면·동 중 {formatCount(matched)}곳 표시 · {scopeLabel}
-            {metric === "density" && populationMonth ? ` · 인구 ${populationMonth}` : ""}
-          </Note>
-        </>
       )}
+      <Source label="행정안전부 LOCALDATA" href="https://www.localdata.go.kr/" />
+    </>
+  );
 
-      {isNet && subCategoryFallbackNote && <Note>{subCategoryFallbackNote}</Note>}
-
-      <DataDetails>
-        <p>개폐업·인허가 원장은 행정안전부 LOCALDATA 기준입니다.</p>
-        <p>
-          <b>개폐업 순증</b>: 선택 재생 기간의 개업 − 폐업. 차이가 클수록 진하게 칠합니다.
-        </p>
-        <p>
-          <b>영업 점포 수</b>: 원장 기준일({asOfText}) 현재 영업상태가 &lsquo;영업/정상&rsquo;이고
-          폐업 기록이 없는 점포 수(1990년 이전 인허가 포함).
-        </p>
-        <p>
-          <b>인구 1,000명당 점포</b>: 영업 점포 수 ÷ 주민등록 인구 × 1,000. 거주 인구가 적은
-          업무·관광 상권은 높게 나타날 수 있어 거주인구 {formatCount(MIN_DENSITY_POPULATION)}명 미만
-          동은 지도 음영·순위에서 제외합니다.
-        </p>
-        <p>
-          <b>연간 회전율</b>: 기준일 직전 12개월 (개업 + 폐업) ÷ 영업 점포 수 × 100. 소표본 왜곡을
-          줄이기 위해 영업 점포 {MIN_TURNOVER_ACTIVE}개 미만 동은 지도 음영·순위에서 제외합니다.
-        </p>
-        <p>
-          <b>1·3·5년 생존율</b>: 기준일 기준 최소 1·3·5년이 경과한 최근 5년 개업 코호트 중 해당
-          기간을 채우고 살아남은 비율(우측 중도절단 반영, 폐업일 미상 제외, 코호트{" "}
-          {MIN_SURVIVAL_COHORT}개 미만 동은 음영·순위 제외). 인허가 특성상 영업자 지위승계는 계속
-          영업으로 집계됩니다.
-        </p>
-        <p>
-          <b>업종 분류</b>: 원천 인허가 업태명을 소비자 기준으로 재분류한 표시 그룹(예: 카페·디저트
-          = 휴게 커피숍·과자점·아이스크림·다방 + 일반 까페 + 제과점영업)이며, 원천 인허가 종류별
-          공식 건수와 다릅니다.
-        </p>
-        <p>
-          <b>정제 규칙</b>: 당일 폐업(0일, 서류 정정·취소) 및 1~45일 단기 폐업·&lsquo;한시적&rsquo;
-          표기(축제·행사 부스)는 영업 점포·회전율·생존율 집계에서 제외합니다. 휴게음식점 내 주요
-          편의점 브랜드(GS25·CU·세븐일레븐·이마트24 등)는 원천 업태가 달라도 &lsquo;편의점&rsquo;
-          세부 업태로 보정하고 상세 카드에 원천 신고 업태를 함께 표기합니다.
-        </p>
-        <p>2026.10.01 행정동 경계 기준 · 읍·면 포함 · 과거 경계 복원 아님</p>
-        <p>경계: SGIS · 가공: vuski/admdongkor (CC BY 4.0) · 단순화 경계로 경계 부근 오차 가능</p>
-        {isNet && result && (
-          <p className="dn-num">
-            이 기간 동 미배정: 개업 {formatCount(result.unassigned.open)}건 · 폐업{" "}
-            {formatCount(result.unassigned.close)}건
-          </p>
+  return (
+    <>
+      {menuSlot &&
+        createPortal(
+          <>
+            <span className="lb">표시 지표</span>
+            <Select<DongMetric>
+              label="동별 표시 지표"
+              options={METRIC_KEYS.map((value) => ({
+                value,
+                label: DONG_METRICS[value].shortLabel,
+              }))}
+              value={metric}
+              onChange={onMetric}
+            />
+          </>,
+          menuSlot,
         )}
-        <Source label="행정안전부 LOCALDATA" href="https://www.localdata.go.kr/" />
-      </DataDetails>
-    </div>
+      <div className={statParts.stack}>
+        <StatHead
+          title={`동별 · ${DONG_METRICS[metric].shortLabel}`}
+          when={
+            isNet ? (
+              <When label="재생" value={period} linked />
+            ) : (
+              <When label="원장" value={asOfText} />
+            )
+          }
+          details={details}
+        />
+
+        {statError ? (
+          <div className={dockStyles["dock-error"]} role="alert">
+            {statError}
+            <button type="button" onClick={retryStat}>
+              다시 시도
+            </button>
+          </div>
+        ) : !statReady ? (
+          <p className={dockStyles["dock-hint"]} role="status">
+            {isNet
+              ? loading
+              : needsPop && !populationLoaded
+                ? "행정동 원장 지표와 주민등록 인구를 불러오는 중…"
+                : "행정동 인허가 원장 지표를 불러오는 중…"}
+          </p>
+        ) : isNet ? (
+          <HistLegend
+            label="동별 개폐업 순증"
+            colors={DONG_RAMP}
+            counts={classes}
+            hover={hover}
+            at={["폐업 우세", "", "", "같음", "", "", "개업 우세"]}
+            foot={
+              <>
+                <span>
+                  <i className="dn-sw-empty" aria-hidden="true" />
+                  기록 없음 <b className="dn-num">{formatCount(empty)}</b>
+                </span>
+                {hoverReadout && <span className="dn-num">{hoverReadout}</span>}
+              </>
+            }
+          />
+        ) : (
+          <>
+            {matched > 0 ? (
+              <ClassLegend
+                label={DONG_METRICS[metric].label}
+                colors={palette.stat.map(rgb)}
+                activeIndex={hover !== null && hover >= 0 ? hover : undefined}
+                breaks={dongLedgerBreaks(ledgerScale).map((v) => formatBreak(metric, v))}
+                unit={DONG_METRICS[metric].unit}
+                rightLabel={hoverReadout ?? undefined}
+                empty={
+                  metric === "active"
+                    ? "기록 없음"
+                    : metric === "density"
+                      ? `인구 ${formatCount(MIN_DENSITY_POPULATION)} 미만`
+                      : `표본 ${MIN_SURVIVAL_COHORT} 미만`
+                }
+              />
+            ) : (
+              <p className={statParts["empty-hint"]}>
+                표본 기준을 충족하는 행정동이 없습니다.
+              </p>
+            )}
+            <Note>
+              {formatCount(total)}개 동 중 {formatCount(matched)}곳 · {scopeLabel}
+              {metric === "density" && populationMonth ? ` · 인구 ${populationMonth}` : ""}
+            </Note>
+          </>
+        )}
+
+        {isNet && subCategoryFallbackNote && <Note>{subCategoryFallbackNote}</Note>}
+      </div>
+    </>
   );
 }
 

@@ -11,7 +11,7 @@ import { CircleDollarSign } from "lucide-react";
 import { useFillCard } from "../useFillCard";
 import MapCard from "../../ui/MapCard";
 import { Strip } from "../../ui/parts";
-import { ClassLegend, Note, DataDetails, Source, StatHead, When } from "../../ui/StatParts";
+import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import Toast from "../../ui/Toast";
 
@@ -258,8 +258,16 @@ export default function LandPriceOverlay({
         createPortal(
           <div className={parts.stack}>
             <StatHead
-              title="개별공시지가"
-              when={scope && <When label="자료 기준" value={scope.reference} />}
+              title="공시지가"
+              when={scope && <When label="" value={scope.reference} />}
+              details={
+                <>
+                  <Note>
+                    {resolution} 격자별 중앙값 · {seoul && "서울 기준 구간 · "}재생 기간과 무관
+                  </Note>
+                  <Source label="국토교통부 · 토지특성정보" href={SOURCE_URL} />
+                </>
+              }
             />
             {loading && <p role="status">공시지가를 불러오는 중…</p>}
             {missing && <Note>선택한 지역의 공시지가 격자 자료가 아직 없습니다.</Note>}
@@ -271,7 +279,7 @@ export default function LandPriceOverlay({
                   setAttempt((value) => value + 1);
                 }}
               >
-                공시지가를 불러오지 못했어요.
+                공시지가를 불러오지 못했습니다.
               </Toast>
             )}
             {!missing && scope?.tiles && (
@@ -283,9 +291,6 @@ export default function LandPriceOverlay({
                   unit="만원/㎡"
                   activeIndex={band}
                 />
-                <Note>
-                  {resolution} 격자별 중앙값 · {seoul && "서울 기준 구간 · "}재생 기간과 무관
-                </Note>
                 {loaded?.key === key && grid.features.length === 0 && (
                   <Note>현재 지도 범위에 표시할 격자가 없습니다.</Note>
                 )}
@@ -296,9 +301,6 @@ export default function LandPriceOverlay({
                 )}
               </>
             )}
-            <DataDetails>
-              <Source label="국토교통부 · 토지특성정보" href={SOURCE_URL} />
-            </DataDetails>
           </div>,
           dock,
         )}

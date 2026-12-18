@@ -1,80 +1,75 @@
-/* Top-right tool rail. See the design system's LayerSheet component (rail part). */
-.rail-stack {
+/* Bottom-right map controls (design system v2: MapControls). */
+.ctl-stack {
   position: absolute;
   z-index: var(--z-chrome);
-  top: var(--space-4);
-  right: var(--space-4);
-  display: grid;
-  gap: var(--space-2);
-  justify-items: end;
-}
-.rail {
+  right: var(--edge);
+  bottom: var(--edge);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--space-1);
-  border-radius: var(--radius-pill);
+  gap: var(--space-1h);
+  align-items: flex-end;
 }
-.rail-sep {
-  height: 1px;
-  margin: 1px 8px;
-  background: var(--divider);
+.ctl-grp {
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  border-radius: var(--radius-md);
 }
-.rail-btn {
+.ctl-btn {
   position: relative;
   width: var(--control-md);
-  height: var(--control-md);
+  height: 33px;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-bottom: 1px solid var(--divider);
   background: transparent;
   color: var(--ink-muted);
   transition:
     background 0.15s,
     color 0.15s;
 }
-.rail-btn svg {
-  width: 18px;
-  height: 18px;
+.ctl-btn:first-child {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.ctl-btn:last-child {
+  border-bottom: 0;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+.ctl-btn:only-child {
+  border-radius: var(--radius-md);
+}
+.ctl-btn svg {
+  width: 16px;
+  height: 16px;
   stroke-width: 1.75;
 }
-.rail-btn svg.rail-ico-lg {
-  width: 20px;
-  height: 20px;
-}
-.rail-btn:hover:not(:disabled) {
+.ctl-btn:hover:not(:disabled) {
   background: var(--fill-hover);
   color: var(--ink);
 }
-.rail-btn.is-active,
-.rail-btn.is-active:hover:not(:disabled) {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.rail-btn:disabled {
+.ctl-btn:disabled {
   opacity: 0.35;
   cursor: default;
 }
-/* Tooltip to the left of the rail. */
+
+/* Tooltip to the left of the controls */
 @media (hover: hover) {
-  .rail-stack:has(.rail-btn[data-tip]:is(:hover, :focus-visible):not(:disabled)) {
+  .ctl-stack:has(.ctl-btn[data-tip]:is(:hover, :focus-visible):not(:disabled)) {
     z-index: var(--z-tooltip);
   }
 }
-.rail-btn[data-tip]::after {
+.ctl-btn[data-tip]::after {
   content: attr(data-tip);
   position: absolute;
   right: calc(100% + 10px);
   top: 50%;
   transform: translate(4px, -50%);
   padding: 5px 9px;
-  border: 1px solid var(--glass-line);
-  border-radius: 8px;
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: blur(var(--blur-sm));
-  backdrop-filter: blur(var(--blur-sm));
-  box-shadow: var(--shadow-float);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
   color: var(--ink);
   font-size: 11px;
   line-height: 15px;
@@ -87,18 +82,18 @@
     opacity 0.12s,
     transform 0.12s;
 }
-.rail-btn:is(:hover, :focus-visible):not(:disabled)::after {
+.ctl-btn:is(:hover, :focus-visible):not(:disabled)::after {
   opacity: 1;
   transform: translate(0, -50%);
 }
 @media (hover: none) {
-  .rail-btn[data-tip]::after {
+  .ctl-btn[data-tip]::after {
     display: none;
   }
 }
 @media (max-width: 760px) {
-  .rail-stack {
-    top: calc(var(--space-3) + var(--control-lg) + var(--space-2));
-    right: var(--space-3);
+  .ctl-stack {
+    right: var(--edge-mobile);
+    bottom: 104px;
   }
 }

@@ -50,10 +50,9 @@ test("age shares, single-household share, zero denominators and missing previous
 test("population fills use the stat ramp, never accent or the open/close colours", () => {
   for (const palette of Object.values(MAP_PALETTE)) {
     const rgb = (c) => c.slice(0, 3).join(",");
+    // v2 다크 테마에서는 stat-5와 accent가 같은 파랑(#3182f6)이므로 개폐업·동 증감 색과만 분리됨을 확인합니다.
     const banned = new Set(
-      [palette.accent, palette.open, palette.close, ...palette.dong.filter((_, i) => i !== 3)].map(
-        rgb,
-      ),
+      [palette.open, palette.close, ...palette.dong.filter((_, i) => i !== 3)].map(rgb),
     );
     assert.deepEqual(populationColor(0, 100, "population", palette).slice(0, 3), palette.stat[0]);
     assert.deepEqual(populationColor(100, 100, "population", palette).slice(0, 3), palette.stat[4]);

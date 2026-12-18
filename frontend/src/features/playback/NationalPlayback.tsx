@@ -1,4 +1,5 @@
-import type { DockKey } from "../../ui/layers";
+import type { DockKey, LayerKey } from "../../ui/layers";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { GeoJsonLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
@@ -24,7 +25,9 @@ import { DongCard, DongLegend, DongRank } from "../dong/DongParts";
 import type { DongRow } from "../dong/DongParts";
 import type { DongProperties } from "../dong/dongStatistics";
 import { usePermitMetrics } from "../dong/usePermitMetrics";
+import { usePopulation } from "../population/usePopulation";
 import {
+  DONG_METRICS,
   aggregatePermitMetrics,
   dongLedgerClass,
   dongLedgerColor,
@@ -47,7 +50,7 @@ import { Grid3x3 } from "lucide-react";
 import { polygonsOf, ringBounds } from "../../lib/geo";
 import { rgb } from "../../lib/theme";
 import styles from "./NationalPlayback.module.css";
-import FilterCapsule from "../../ui/FilterCapsule";
+import FilterCapsule, { type DongFeature } from "../../ui/FilterCapsule";
 import {
   displayCategoryById,
   displayCategoryForLeaf,
@@ -81,13 +84,12 @@ import { hasHospitalAt } from "../hospitals/hospitalLayers";
 import { hasTraditionalMarketAt } from "../markets/marketLayers";
 import { hasSchoolAt } from "../schools/schoolLayers";
 
-import { usePopulation } from "../population/usePopulation";
-import PopulationPanel from "../population/PopulationPanel";
+import { PopulationDetails, default as PopulationPanel } from "../population/PopulationPanel";
 import { populationColor, populationValue } from "../population/population";
 import type { PopulationMetric } from "../population/population";
 import statParts from "../../ui/StatParts.module.css";
 import { StatHead, When } from "../../ui/StatParts";
-import SgisGridPanel from "../sgis/SgisGridPanel";
+import SgisGridPanel, { SgisGridDetails } from "../sgis/SgisGridPanel";
 import { gridBoundary } from "../sgis/gridBoundary";
 import {
   formatSgisValue,
@@ -110,15 +112,19 @@ type Props = {
   showPopulation: boolean;
   populationDock: HTMLElement | null;
   showSchools: boolean;
-  schoolsDock: HTMLElement | null;
   showHospitals: boolean;
-  hospitalsDock: HTMLElement | null;
   showTraditionalMarkets: boolean;
-  traditionalMarketsDock: HTMLElement | null;
   showCulture: boolean;
-  cultureDock: HTMLElement | null;
-  /** 순위 패널 켜짐(레이어 시트에서). */
+  /** 순위 패널 켜짐(레이어 칩에서). */
   showRanks: boolean;
+  rankOpen?: boolean;
+  onRankOpenChange?: (open: boolean) => void;
+  mobileRankOpen?: boolean;
+  onMobileRankOpenChange?: (open: boolean) => void;
+  layerChips?: ReactNode;
+  menuSlots?: Partial<Record<LayerKey, HTMLDivElement | null>>;
+  onDongChipLabel?: (label: string) => void;
+  onPopulationChipLabel?: (label: string) => void;
   /** 한시·단기(축제·행사 등) 기록을 지도·집계에 포함할지 여부. */
   includeTemporary: boolean;
   /** 순위 패널 탭: 업종은 늘, 동·역·상권은 그 레이어가 켜졌을 때. */
@@ -208,10 +214,9 @@ const tooltipStyle = {
   fontWeight: "600",
   lineHeight: "17px",
   whiteSpace: "pre-line",
-  backgroundColor: "var(--glass-strong)",
-  backdropFilter: "blur(var(--blur-lg)) saturate(var(--glass-saturate))",
+  backgroundColor: "var(--surface-raised)",
   color: "var(--ink)",
-  border: "1px solid var(--glass-line)",
+  border: "1px solid var(--line)",
   borderRadius: "var(--radius-lg)",
   boxShadow: "var(--shadow-pop)",
 };
@@ -240,14 +245,18 @@ export default function NationalPlayback({
   showPopulation: populationEnabled,
   populationDock,
   showSchools,
-  schoolsDock,
   showHospitals,
-  hospitalsDock,
   showTraditionalMarkets,
-  traditionalMarketsDock,
   showCulture,
-  cultureDock,
   showRanks,
+  rankOpen,
+  onRankOpenChange,
+  mobileRankOpen,
+  onMobileRankOpenChange,
+  layerChips,
+  menuSlots,
+  onDongChipLabel,
+  onPopulationChipLabel,
   includeTemporary,
   rankTabs,
   rankTab,
@@ -288,6 +297,9 @@ export default function NationalPlayback({
   const [playing, setPlaying] = useState(false);
   const [dongMetric, setDongMetric] = useState<DongMetric>("net");
   const [populationMetric, setPopulationMetric] = useState<PopulationMetric>("population");
+  useEffect(() => {
+    onDongChipLabel?.(`동별 · ${DONG_METRICS[dongMetric].shortLabel}`);
+  }, [dongMetric, onDongChipLabel]);
   // 지도 카드(MapCard): 동·읍면동·격자를 가리키면 미리보기, 누르면 고정.
   const [card, setCard] = useState<PlaceCard | null>(null);
   // 재생 지역 안에서 고른 시군구. 지역 id로 묶여 있어 지역을 바꾸면 풀립니다.
@@ -495,6 +507,9 @@ export default function NationalPlayback({
       sigunguData?.features.find((feature) => feature.properties.code === area.code)) ||
     null;
   const [populationTab, setPopulationTab] = useState<"dong" | "grid">("dong");
+  useEffect(() => {
+    onPopulationChipLabel?.(populationTab === "grid" ? "인구 · 격자" : "인구 · 행정동");
+  }, [populationTab, onPopulationChipLabel]);
   const showPopulation = populationEnabled && populationTab === "dong";
   const sgisDistrict = useMemo(
     () =>
@@ -1620,6 +1635,36 @@ export default function NationalPlayback({
         <p className={cardStyles.note}>국가데이터처 SGIS 격자 통계</p>
       </MapCard>
     ) : null;
+  const selectDongFromSearch = useCallback(
+    (feature: DongFeature) => {
+      if (!map) return;
+      const [west, south, east, north] = ringBounds(
+        polygonsOf(feature.geometry).map(([shell]) => shell),
+      );
+      setPlaying(false);
+      setCard(null);
+      if (showDongs) {
+        map.once("moveend", () => {
+          const center = map.project([(west + east) / 2, (south + north) / 2]);
+          setCard({
+            kind: "dong",
+            code: feature.properties.code,
+            regionId,
+            point: { x: center.x, y: center.y },
+            pinned: true,
+          });
+        });
+      }
+      map.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        { padding: 160, maxZoom: 14, duration: 500 },
+      );
+    },
+    [map, regionId, showDongs],
+  );
   const step = (direction: number) => {
     setPlaying(false);
     setMonth(Math.max(min, Math.min(max, currentMonth + direction * (unit || 1))));
@@ -1629,7 +1674,7 @@ export default function NationalPlayback({
       <SchoolOverlay
         muted={activeLayer !== null && activeLayer !== "schools"}
         enabled={showSchools}
-        dock={schoolsDock}
+        menuSlot={menuSlots?.schools}
         map={map}
         theme={theme}
         zoom={zoom}
@@ -1639,7 +1684,7 @@ export default function NationalPlayback({
       <HospitalOverlay
         muted={activeLayer !== null && activeLayer !== "hospitals"}
         enabled={showHospitals}
-        dock={hospitalsDock}
+        menuSlot={menuSlots?.hospitals}
         map={map}
         theme={theme}
         zoom={zoom}
@@ -1649,7 +1694,7 @@ export default function NationalPlayback({
       <TraditionalMarketOverlay
         muted={activeLayer !== null && activeLayer !== "markets"}
         enabled={showTraditionalMarkets}
-        dock={traditionalMarketsDock}
+        menuSlot={menuSlots?.markets}
         map={map}
         theme={theme}
         zoom={zoom}
@@ -1659,7 +1704,7 @@ export default function NationalPlayback({
       {showCulture && (
         <CultureOverlay
           muted={activeLayer !== null && activeLayer !== "culture"}
-          dock={cultureDock}
+          menuSlot={menuSlots?.culture}
           map={map}
           theme={theme}
           zoom={zoom}
@@ -1667,28 +1712,10 @@ export default function NationalPlayback({
           areaName={areaName}
         />
       )}
-      {populationDock &&
+      {menuSlots?.population &&
         createPortal(
-          <div className={statParts.stack}>
-            <StatHead
-              title={
-                populationTab === "dong"
-                  ? "인구 (행정동)"
-                  : `${SGIS_METRICS[sgisMetric].label} (격자)`
-              }
-              when={
-                populationTab === "dong" ? (
-                  <When label="기준" value={populationMonth.replace("-", ".")} linked />
-                ) : (
-                  <When
-                    label="SGIS 자료"
-                    value={sgisYear === null ? "—" : `${sgisYear}년`}
-                    linked
-                  />
-                )
-              }
-            />
-            <div className={statParts.seg} role="tablist" aria-label="인구 지도 단위">
+          <>
+            <div className="dn-seg is-full" role="tablist" aria-label="인구 지도 단위">
               {(["dong", "grid"] as const).map((tab) => (
                 <button
                   key={tab}
@@ -1702,21 +1729,71 @@ export default function NationalPlayback({
                     setCard(null);
                     setPopulationTab(tab);
                   }}
-                  onKeyDown={(event) => {
-                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                    event.preventDefault();
-                    const next =
-                      event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
-                        'button[aria-selected="false"]',
-                      );
-                    next?.focus();
-                    next?.click();
-                  }}
                 >
                   {tab === "dong" ? "행정동" : "격자"}
                 </button>
               ))}
             </div>
+            {populationTab === "dong" ? (
+              <PopulationPanel
+                mode="controls"
+                palette={palette}
+                metric={populationMetric}
+                onMetric={setPopulationMetric}
+                range=""
+                loaded={!!population.data}
+                error={population.error}
+                retry={population.retry}
+                matched={0}
+                total={0}
+                scale={populationScale}
+              />
+            ) : (
+              <SgisGridPanel
+                {...sgis}
+                mode="controls"
+                palette={palette}
+                onZoom={() => map?.easeTo({ zoom: sgis.minZoom, duration: 400 })}
+                currentZoom={sgis.zoom}
+              />
+            )}
+          </>,
+          menuSlots.population,
+        )}
+      {populationDock &&
+        createPortal(
+          <div className={statParts.stack}>
+            <StatHead
+              title={
+                populationTab === "dong"
+                  ? "인구 (행정동)"
+                  : `${SGIS_METRICS[sgisMetric].label} (격자)`
+              }
+              when={
+                populationTab === "dong" ? (
+                  <When label="" value={populationMonth.replace("-", ".")} linked />
+                ) : (
+                  <When
+                    label=""
+                    value={sgisYear === null ? "—" : `${sgisYear}년`}
+                    linked
+                  />
+                )
+              }
+              details={
+                populationTab === "dong" ? (
+                  <PopulationDetails
+                    range={
+                      population.data
+                        ? `${population.data.months[0]} ~ ${population.data.months.at(-1)}`
+                        : ""
+                    }
+                  />
+                ) : (
+                  <SgisGridDetails metric={sgisMetric} />
+                )
+              }
+            />
             <div
               role="tabpanel"
               id="population-mode-panel"
@@ -1724,6 +1801,7 @@ export default function NationalPlayback({
             >
               {populationTab === "dong" ? (
                 <PopulationPanel
+                  mode="legend"
                   palette={palette}
                   metric={populationMetric}
                   onMetric={setPopulationMetric}
@@ -1745,6 +1823,7 @@ export default function NationalPlayback({
               ) : (
                 <SgisGridPanel
                   {...sgis}
+                  mode="legend"
                   palette={palette}
                   onZoom={() => map?.easeTo({ zoom: sgis.minZoom, duration: 400 })}
                   currentZoom={sgis.zoom}
@@ -1754,31 +1833,40 @@ export default function NationalPlayback({
           </div>,
           populationDock,
         )}
-      <FilterCapsule
-        regions={regions}
-        regionId={regionId}
-        regionName={name}
-        onRegionChange={changeRegion}
-        areas={areaChoices}
-        area={areaFeature?.properties ?? null}
-        onAreaChange={changeArea}
-        onAreaPreview={setPreviewArea}
-        categories={categories}
-        category={category}
-        onCategoryChange={(value) => {
-          setPlaying(false);
-          onCategoryChange(value);
-        }}
-        categoryCounts={categoryCounts}
-        categoryError={categoryError}
-        onRetryCategories={onRetryCategories}
-      />
+      <div className={styles.topbar}>
+        <FilterCapsule
+          regions={regions}
+          regionId={regionId}
+          regionName={name}
+          onRegionChange={changeRegion}
+          areas={areaChoices}
+          area={areaFeature?.properties ?? null}
+          onAreaChange={changeArea}
+          onAreaPreview={setPreviewArea}
+          categories={categories}
+          category={category}
+          onCategoryChange={(value) => {
+            setPlaying(false);
+            onCategoryChange(value);
+          }}
+          categoryCounts={categoryCounts}
+          categoryError={categoryError}
+          onRetryCategories={onRetryCategories}
+          dongBoundaries={dong.boundaries}
+          onSelectDong={selectDongFromSearch}
+        />
+        {layerChips}
+      </div>
       {data && showRanks && (
         <RankPanel
           tabs={rankTabs}
           tab={rankTab}
           onTab={onRankTab}
           top={rankTop}
+          scopeLabel={`${areaName} · ${period}`}
+          onOpenChange={onRankOpenChange}
+          mobileOpen={mobileRankOpen}
+          onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
         >
           {rankContent}
@@ -1786,10 +1874,12 @@ export default function NationalPlayback({
       )}
       {data && areaPending ? (
         <PlaybackBarLoading
+          rankOpen={rankOpen}
           text={dong.error ? "시군구로 나누지 못했습니다" : `${areaName} 기록을 시군구로 나누는 중`}
         />
       ) : data ? (
         <PlaybackBar
+          rankOpen={rankOpen}
           min={min}
           max={max}
           current={currentMonth}
@@ -1817,6 +1907,7 @@ export default function NationalPlayback({
         />
       ) : (
         <PlaybackBarLoading
+          rankOpen={rankOpen}
           {...(error
             ? { text: "재생 자료를 불러오지 못했습니다" }
             : !regions.length
@@ -1829,6 +1920,7 @@ export default function NationalPlayback({
           <DongLegend
             metric={dongMetric}
             onMetric={setDongMetric}
+            menuSlot={menuSlots?.dong}
             period={period}
             asOf={permitMetrics.data?.sourceAsOf ?? null}
             populationMonth={ledgerPopulation.month}
@@ -1849,6 +1941,17 @@ export default function NationalPlayback({
                 ? dongMetric === "net"
                   ? dongClass(dongSelection, dongScale)
                   : dongLedgerClass(dongSelection.metricValue, dongLedgerScaleValue)
+                : null
+            }
+            hoverReadout={
+              dongSelection
+                ? `${dongSelection.name} ${
+                    dongMetric === "net"
+                      ? formatDelta(dongSelection.open - dongSelection.close)
+                      : dongSelection.metricValue !== null
+                        ? formatLedgerMetric(dongMetric, dongSelection.metricValue)
+                        : "—"
+                  }`
                 : null
             }
             result={dong.result}

@@ -383,7 +383,7 @@
   margin-top: var(--space-3);
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: none;
 }
 .station a svg {

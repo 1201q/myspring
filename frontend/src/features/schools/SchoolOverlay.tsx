@@ -7,12 +7,10 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
-import dockStyles from "../../ui/DockContent.module.css";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
-import { DataDetails, MarkerRow, Note, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
+import { ZoomHint } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
-import { Select } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 import { hasHospitalAt } from "../hospitals/hospitalLayers";
 import { hasTraditionalMarketAt } from "../markets/marketLayers";
@@ -54,23 +52,13 @@ const SOURCE_ID = "schools";
 const LABELS_ID = "school-labels";
 const MARKER_IMAGE_ID = "school-diamond";
 const UNIVERSITY_MARKER_IMAGE_ID = "university-diamond";
-const SOURCE_URL = "https://www.data.go.kr/data/15021148/standard.do";
-const SCHOOLINFO_URL = "https://www.schoolinfo.go.kr/ng/go/pnnggo_a01_l2.do";
-const UNIVERSITY_SOURCE_URL = "https://www.data.go.kr/data/15138981/fileData.do";
-const ACADEMYINFO_URL = "https://www.academyinfo.go.kr/main/main0830/main0830.do";
-const UNIVERSITY_DISCLOSURE_URL =
-  "https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=294&boardSeq=107515&lev=0&m=020402&s=moe";
 const POINT_ZOOM = 10;
 const NAME_ZOOM = 14;
 const LEVELS = ["전체", "초등학교", "중학교", "고등학교", "대학"] as const;
 type Level = (typeof LEVELS)[number];
-const LEVEL_OPTIONS = LEVELS.map((value) => ({
-  value,
-  label: value === "대학" ? "대학·전문대학" : value,
-}));
 const EMPTY_SCHOOLS: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
-function schoolMarkerImage(fill: string, outline: string, size: number) {
+function schoolMarkerImage(fill: string, outline: string, size: number, hole = false) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 32;
   const context = canvas.getContext("2d");
@@ -82,6 +70,12 @@ function schoolMarkerImage(fill: string, outline: string, size: number) {
   context.lineWidth = 2;
   context.fillRect(-size / 2, -size / 2, size, size);
   context.strokeRect(-size / 2, -size / 2, size, size);
+  if (hole) {
+    context.beginPath();
+    context.arc(0, 0, 2.5, 0, Math.PI * 2);
+    context.fillStyle = outline;
+    context.fill();
+  }
   return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
@@ -115,7 +109,7 @@ function formatHomepageHost(url: string) {
 type Props = {
   muted: boolean;
   enabled: boolean;
-  dock: HTMLElement | null;
+  menuSlot?: HTMLElement | null;
   map: LibreMap | null;
   theme: Theme;
   zoom: number;
@@ -126,7 +120,7 @@ type Props = {
 export default function SchoolOverlay({
   muted,
   enabled,
-  dock,
+  menuSlot,
   map,
   theme,
   zoom,
@@ -139,7 +133,6 @@ export default function SchoolOverlay({
   const [selection, setSelection] = useState<Selection | null>(null);
   const showSchools = level !== "대학";
   const showUniversities = level === "전체" || level === "대학";
-  const schoolLabel = level === "전체" ? "초·중·고" : level;
   const locate = useMemo(
     () => (enabled && boundary ? createPolygonLocator([boundary]) : null),
     [boundary, enabled],
@@ -334,11 +327,11 @@ export default function SchoolOverlay({
   useEffect(() => {
     if (!map || !hasData) return;
     const palette = MAP_PALETTE[theme];
-    for (const [id, color, size] of [
-      [MARKER_IMAGE_ID, palette.accentHex, 18],
-      [UNIVERSITY_MARKER_IMAGE_ID, palette.universityHex, 20],
+    for (const [id, color, size, hole] of [
+      [MARKER_IMAGE_ID, palette.schoolHex, 17, false],
+      [UNIVERSITY_MARKER_IMAGE_ID, palette.universityHex, 21, true],
     ] as const) {
-      const marker = schoolMarkerImage(color, palette.mapLandHex, size);
+      const marker = schoolMarkerImage(color, palette.mapLandHex, size, hole);
       if (!marker) continue;
       if (map.hasImage(id)) map.updateImage(id, marker);
       else map.addImage(id, marker, { pixelRatio: 2 });
@@ -374,7 +367,7 @@ export default function SchoolOverlay({
   const cardSwatch = first
     ? first.kind === "university"
       ? MAP_PALETTE[theme].universityHex
-      : MAP_PALETTE[theme].accentHex
+      : MAP_PALETTE[theme].schoolHex
     : undefined;
 
   return (
@@ -509,116 +502,62 @@ export default function SchoolOverlay({
           })}
         </MapCard>
       )}
-      {dock &&
+      {menuSlot &&
         createPortal(
-          <div className={parts.stack}>
-            <div className={parts.ctl}>
-              <Select<Level>
-                label="학교급"
-                prefix="학교급"
-                options={LEVEL_OPTIONS}
-                value={level}
-                onChange={(next) => {
-                  setSelection(null);
-                  setLevel(next);
-                }}
-              />
-            </div>
-            {showSchools && (
-              <>
-                <StatHead
-                  title={schoolLabel}
-                  when={referenceDate && <When label="기준" value={referenceDate} />}
-                />
-                {!data && !failed && (
-                  <p className={dockStyles["dock-hint"]} role="status">
-                    학교 위치를 불러오는 중…
-                  </p>
-                )}
-                {failed && (
-                  <div className={dockStyles["dock-error"]} role="alert">
-                    학교 위치를 불러오지 못했습니다.
-                    <button type="button" onClick={() => setFailed(false)}>
-                      다시 시도
-                    </button>
-                  </div>
-                )}
-                {data && !visibleSchools && (
-                  <p className={dockStyles["dock-hint"]} role="status">
-                    선택 지역 경계를 불러오는 중…
-                  </p>
-                )}
-                {visibleSchools && (
-                  <MarkerRow
-                    diamond
-                    color={MAP_PALETTE[theme].accentHex}
-                    count={`${formatCount(visibleSchools.length)}곳`}
-                  >
-                    {areaName} {schoolLabel}
-                  </MarkerRow>
-                )}
-              </>
-            )}
-            {showUniversities && (
-              <div className={parts.stack}>
-                <StatHead
-                  title="대학·전문대학"
-                  when={
-                    universities.referenceDate && (
-                      <When label="좌표 기준" value={universities.referenceDate} />
-                    )
-                  }
-                />
-                {universities.error ? (
-                  <div className={dockStyles["dock-error"]} role="alert">
-                    {universities.error}
-                    <button type="button" onClick={universities.retry}>
-                      다시 시도
-                    </button>
-                  </div>
-                ) : universities.count === undefined ? (
-                  <p className={dockStyles["dock-hint"]} role="status">
-                    {universities.referenceDate
-                      ? "선택 지역 경계를 불러오는 중…"
-                      : "대학교 위치를 불러오는 중…"}
-                  </p>
-                ) : (
-                  <MarkerRow
-                    diamond
-                    color={MAP_PALETTE[theme].universityHex}
-                    count={`${formatCount(universities.count)}곳`}
-                  >
-                    {areaName} 대학·전문대학
-                  </MarkerRow>
-                )}
-              </div>
-            )}
-            {visiblePoints.features.length > 0 &&
-              (zoom < NAME_ZOOM ? (
-                <ZoomHint onZoom={map ? () => map.easeTo({ zoom: NAME_ZOOM }) : undefined}>
-                  {zoom < POINT_ZOOM
-                    ? "확대하면 학교 위치가 보입니다."
-                    : "확대하면 학교 이름이 보입니다."}
-                </ZoomHint>
-              ) : (
-                <Note>지도에서 학교를 가리키거나 누르면 상세 정보가 열립니다.</Note>
+          <>
+            <div className="dn-pchips" role="group" aria-label="학교급">
+              {LEVELS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={level === value}
+                  onClick={() => {
+                    setSelection(null);
+                    setLevel(value);
+                  }}
+                >
+                  {value === "대학" ? "대학" : value === "초등학교" ? "초" : value === "중학교" ? "중" : value === "고등학교" ? "고" : "전체"}
+                </button>
               ))}
-            <DataDetails>
-              <p>
-                초·중·고는 기준일에 운영 중인 학교만 집계하며, 학생·학급·교원 수는 2026년
-                학교알리미·대학알리미 공시를 결합했습니다.
+            </div>
+            {(failed || universities.error) && (
+              <p className="dn-menu-note" role="alert">
+                일부 학교 자료를 불러오지 못했습니다.{" "}
+                <button
+                  type="button"
+                  className="dn-btn is-xs"
+                  onClick={() => {
+                    if (failed) setFailed(false);
+                    if (universities.error) universities.retry();
+                  }}
+                >
+                  다시 시도
+                </button>
               </p>
-              <Source label="한국교육시설안전원 전국초중등학교위치표준데이터" href={SOURCE_URL} />
-              <Source label="학교알리미 공개용 데이터 (2026년 공시)" href={SCHOOLINFO_URL} />
-              <Source label="교육부 대학교 주소기반 좌표정보" href={UNIVERSITY_SOURCE_URL} />
-              <Source label="대학알리미 재적 학생 현황 (2026년 공시)" href={ACADEMYINFO_URL} />
-              <Source
-                label="2026년 10월 대학정보공시의 폐교·통합 반영"
-                href={UNIVERSITY_DISCLOSURE_URL}
-              />
-            </DataDetails>
-          </div>,
-          dock,
+            )}
+            {!failed && !universities.error && (
+              <p className="dn-menu-note dn-num">
+                {areaName} ·{" "}
+                {showSchools && visibleSchools
+                  ? `초·중·고 ${formatCount(visibleSchools.length)}곳`
+                  : showSchools
+                    ? "불러오는 중…"
+                    : ""}
+                {showSchools && showUniversities ? " · " : ""}
+                {showUniversities
+                  ? universities.count !== undefined
+                    ? `대학 ${formatCount(universities.count)}곳`
+                    : "대학 불러오는 중…"
+                  : ""}
+              </p>
+            )}
+            {visiblePoints.features.length > 0 && zoom < POINT_ZOOM && (
+              <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM }) : undefined}>
+                줌 {POINT_ZOOM}부터 보입니다
+              </ZoomHint>
+            )}
+          </>,
+          menuSlot,
         )}
     </>
   );

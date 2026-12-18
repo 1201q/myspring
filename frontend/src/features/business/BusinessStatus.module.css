@@ -1,14 +1,14 @@
-/* Status badge and the dot / ring marks */
+/* Status badge and the dot / ring marks (design system v2: MapPopup). */
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: var(--radius-pill);
+  height: 21px;
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
   font-size: 11px;
   line-height: 15px;
-  font-weight: 600;
+  font-weight: 650;
   white-space: nowrap;
 }
 .badge-open {
@@ -22,8 +22,8 @@
 .mark-open,
 .mark-close {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   flex: none;
   border-radius: 50%;
 }

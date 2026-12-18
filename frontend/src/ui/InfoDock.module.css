@@ -1,127 +1,66 @@
-/* Bottom-right legend dock. See the design system's InfoDock component. */
-.dock,
-.pill {
+/* Frameless bottom-left Legend (design system v2: Legend). */
+.legend {
   position: absolute;
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
-  right: var(--space-4);
-  bottom: calc(var(--space-4) + 60px + var(--space-4));
-}
-.dock {
-  width: var(--dock-w);
-  max-width: calc(100% - 32px);
-  max-height: calc(100dvh - 92px - 230px);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  --scroll-pad: calc(var(--space-3) + var(--space-1) / 2);
-  padding: var(--space-3) var(--scroll-pad);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  font-size: 12px;
-  animation: dock-in 0.16s ease-out;
-}
-@keyframes dock-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dock {
-    animation-name: dock-fade;
-  }
-  @keyframes dock-fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
-.head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.head :global(.dn-iconbtn) {
-  margin-left: auto;
-}
-.body {
-  flex: 1 1 auto;
-}
-
-/* Collapsed: 36px pill — layer icons, the selected layer's tiny legend, expand. */
-.pill {
-  height: var(--control-md);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 4px 0 5px;
-  border-radius: var(--radius-pill);
-}
-.icons {
-  display: inline-flex;
-  gap: 2px;
-}
-.icons button {
-  width: 26px;
-  height: 26px;
+  z-index: var(--z-legend);
+  left: 16px;
+  bottom: 74px;
+  max-width: var(--legend-w);
   display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-muted);
+  gap: 5px;
+  pointer-events: none;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 2.5px var(--map-halo);
+  text-shadow: var(--shadow-halo);
+  transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.icons button:hover {
-  background: var(--fill-hover);
+.legend[data-rank-open="true"] {
+  left: 340px;
+}
+.legend button,
+.legend a {
+  pointer-events: auto;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+.tabs button {
+  padding: 0 0 1px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-bottom: 1.5px solid transparent;
+}
+.tabs button:hover {
   color: var(--ink);
 }
-.icons button.on {
-  background: var(--selected);
-  color: var(--on-selected);
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 750;
+  border-bottom-color: var(--ink);
 }
-.icons svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 1.75;
-}
-.mini {
-  width: 64px;
-  height: 6px;
+.body {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 1px;
-  border-radius: 3px;
-  overflow: hidden;
+  gap: 5px;
+  min-width: 0;
 }
 
-@media (max-width: 900px) {
-  /* The playback bar is two rows (about 118px) here. */
-  .dock,
-  .pill {
-    bottom: calc(var(--space-4) + 118px + var(--space-3));
-  }
-  .dock {
-    max-height: calc(100dvh - 150px - 240px);
+@media (prefers-reduced-motion: reduce) {
+  .legend {
+    transition: none;
   }
 }
 @media (max-width: 760px) {
-  /* The slot above the playback bar: legend pill, open legend, place card or business popup. */
-  .dock,
-  .pill {
-    left: var(--space-3);
-    right: auto;
-    bottom: calc(var(--space-3) + 118px + var(--space-2));
+  .legend {
+    top: 105px;
+    left: 12px;
+    bottom: auto;
   }
-  .dock {
-    right: var(--space-3);
-    width: auto;
-    max-width: none;
-    max-height: calc(100dvh - 72px - 118px - 24px);
-  }
-  :global(html[data-slot-held]) .dock,
-  :global(html[data-slot-held]) .pill {
-    display: none;
+  .legend[data-rank-open="true"] {
+    left: 12px;
   }
 }

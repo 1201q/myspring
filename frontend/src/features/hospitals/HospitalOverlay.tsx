@@ -7,12 +7,10 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
-import dockStyles from "../../ui/DockContent.module.css";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
-import { DataDetails, MarkerRow, Note, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
+import { ZoomHint } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
-import { Select } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 import { HOSPITAL_POINTS_ID } from "./hospitalLayers";
 
@@ -43,25 +41,23 @@ const SOURCE_ID = "general-hospitals";
 const LABELS_ID = "general-hospital-labels";
 const GENERAL_MARKER_ID = "general-hospital-cross";
 const TERTIARY_MARKER_ID = "tertiary-hospital-cross";
-const SOURCE_URL = "https://www.data.go.kr/data/15051059/fileData.do";
 const POINT_ZOOM = 9;
 const NAME_ZOOM = 13;
 const GRADES = ["전체", "상급종합", "종합병원"] as const;
 type GradeFilter = (typeof GRADES)[number];
-const GRADE_OPTIONS = GRADES.map((value) => ({
-  value,
-  label: value === "상급종합" ? "상급종합병원" : value,
-}));
 const EMPTY_HOSPITALS: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
-function hospitalMarkerImage(fill: string, outline: string, radius: number, crossArm: number) {
+function hospitalMarkerImage(fill: string, outline: string, half: number, crossArm: number) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 36;
   const context = canvas.getContext("2d");
   if (!context) return null;
   const center = 18;
+  const size = half * 2;
+  const x = center - half;
+  const y = center - half;
   context.beginPath();
-  context.arc(center, center, radius, 0, Math.PI * 2);
+  context.roundRect(x, y, size, size, 4);
   context.fillStyle = fill;
   context.fill();
   context.lineWidth = 2.2;
@@ -93,7 +89,7 @@ function formatReferenceMonth(value: string | null) {
 type Props = {
   muted: boolean;
   enabled: boolean;
-  dock: HTMLElement | null;
+  menuSlot?: HTMLElement | null;
   map: LibreMap | null;
   theme: Theme;
   zoom: number;
@@ -104,7 +100,7 @@ type Props = {
 export default function HospitalOverlay({
   muted,
   enabled,
-  dock,
+  menuSlot,
   map,
   theme,
   zoom,
@@ -335,12 +331,6 @@ export default function HospitalOverlay({
 
   const referenceMonth = formatReferenceMonth(data?.referenceDate ?? null);
   const first = selection?.items[0];
-  const tertiaryCount = (regionalHospitals ?? []).filter(
-    ({ properties }) => properties.grade === "상급종합",
-  ).length;
-  const generalCount = (regionalHospitals ?? []).length - tertiaryCount;
-  const showTertiaryRow = grade === "전체" || grade === "상급종합";
-  const showGeneralRow = grade === "전체" || grade === "종합병원";
 
   return (
     <>
@@ -446,89 +436,44 @@ export default function HospitalOverlay({
           })}
         </MapCard>
       )}
-      {dock &&
+      {menuSlot &&
         createPortal(
-          <div className={parts.stack}>
-            <StatHead
-              title="종합병원"
-              when={referenceMonth && <When label="기준" value={referenceMonth} />}
-            />
-            <div className={parts.ctl}>
-              <Select<GradeFilter>
-                label="병원 종별"
-                prefix="종별"
-                options={GRADE_OPTIONS}
-                value={grade}
-                onChange={(next) => {
-                  setSelection(null);
-                  setGrade(next);
-                }}
-              />
+          <>
+            <div className="dn-pchips" role="group" aria-label="병원 종별">
+              {GRADES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={grade === value}
+                  onClick={() => {
+                    setSelection(null);
+                    setGrade(value);
+                  }}
+                >
+                  {value === "상급종합" ? "상급종합" : value}
+                </button>
+              ))}
             </div>
-            {!data && !failed && (
-              <p className={dockStyles["dock-hint"]} role="status">
-                종합병원 위치를 불러오는 중…
-              </p>
-            )}
-            {failed && (
-              <div className={dockStyles["dock-error"]} role="alert">
-                종합병원 위치를 불러오지 못했습니다.
-                <button type="button" onClick={() => setFailed(false)}>
+            {failed ? (
+              <p className="dn-menu-note" role="alert">
+                병원 자료를 불러오지 못했습니다.{" "}
+                <button type="button" className="dn-btn is-xs" onClick={() => setFailed(false)}>
                   다시 시도
                 </button>
-              </div>
-            )}
-            {data && !visibleHospitals && (
-              <p className={dockStyles["dock-hint"]} role="status">
-                선택 지역 경계를 불러오는 중…
+              </p>
+            ) : (
+              <p className="dn-menu-note dn-num">
+                {areaName} ·{" "}
+                {visibleHospitals ? `${formatCount(visibleHospitals.length)}곳` : "불러오는 중…"}
               </p>
             )}
-            {visibleHospitals && (
-              <div className={parts.stack}>
-                {showTertiaryRow && (
-                  <MarkerRow
-                    color={MAP_PALETTE[theme].tertiaryHospitalHex}
-                    count={`${formatCount(tertiaryCount)}곳`}
-                  >
-                    {areaName} 상급종합병원
-                  </MarkerRow>
-                )}
-                {showGeneralRow && (
-                  <MarkerRow
-                    color={MAP_PALETTE[theme].hospitalHex}
-                    count={`${formatCount(generalCount)}곳`}
-                  >
-                    {areaName} 종합병원
-                  </MarkerRow>
-                )}
-              </div>
+            {visiblePoints.features.length > 0 && zoom < POINT_ZOOM && (
+              <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM }) : undefined}>
+                줌 {POINT_ZOOM}부터 보입니다
+              </ZoomHint>
             )}
-            {visibleHospitals && visibleHospitals.length === 0 && (
-              <Note>선택한 지역에 해당 병원이 없습니다.</Note>
-            )}
-            {visiblePoints.features.length > 0 &&
-              (zoom < NAME_ZOOM ? (
-                <ZoomHint onZoom={map ? () => map.easeTo({ zoom: NAME_ZOOM }) : undefined}>
-                  {zoom < POINT_ZOOM
-                    ? "확대하면 종합병원 위치가 보입니다."
-                    : "확대하면 병원 이름이 보입니다."}
-                </ZoomHint>
-              ) : (
-                <Note>지도에서 병원을 가리키거나 누르면 상세 정보가 열립니다.</Note>
-              ))}
-            <DataDetails>
-              <p>
-                건강보험심사평가원 요양기관 기준 전국 상급종합병원과 종합병원 384곳을 표시합니다.
-                입원 병상 수는 일반입원실·중환자실·정신과·격리·무균치료실 합계이며 응급실 병상은
-                별도 표기합니다.
-              </p>
-              <Source
-                label="건강보험심사평가원 전국 병의원 및 약국 현황 (공공누리 제1유형)"
-                href={SOURCE_URL}
-              />
-            </DataDetails>
-          </div>,
-          dock,
+          </>,
+          menuSlot,
         )}
     </>
   );

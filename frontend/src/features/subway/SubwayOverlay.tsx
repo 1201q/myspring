@@ -1,5 +1,5 @@
 import dockStyles from "../../ui/DockContent.module.css";
-import { DataDetails, StatHead, When } from "../../ui/StatParts";
+import { Note, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import { Select } from "../../ui/parts";
 import { useEffect, useRef, useState } from "react";
@@ -71,10 +71,13 @@ async function loadDataset(signal: AbortSignal): Promise<Dataset> {
 }
 
 type Props = {
-  /** 지하철 노선 레이어 켜짐(레이어 시트에서). */
+  /** 지하철 노선 레이어 켜짐(레이어 칩에서). */
   enabled: boolean;
-  /** 지하철 노선 탭이 보일 때의 정보 독 본문. 노선 목록을 여기에 그립니다. */
+  /** 지하철 범례 본문. */
   dock: HTMLElement | null;
+  /** 지하철 레이어 칩 메뉴 하위 슬롯. */
+  menuSlot?: HTMLElement | null;
+  onRidershipChange?: (on: boolean) => void;
   theme: Theme;
   map: LibreMap | null;
   playbackRegionId: string;
@@ -88,6 +91,8 @@ type Props = {
 export default function SubwayOverlay({
   enabled,
   dock,
+  menuSlot,
+  onRidershipChange,
   theme,
   map,
   playbackRegionId,
@@ -276,48 +281,13 @@ export default function SubwayOverlay({
   };
   const regionName = regions.find((r) => r.id === region)?.name;
   const ridershipView = hasRidership(region);
-  const panel = dock
+  const [ridershipOn, setRidershipOn] = useState(true);
+  useEffect(() => {
+    onRidershipChange?.(enabled && ridershipView && ridershipOn);
+  }, [enabled, ridershipView, ridershipOn, onRidershipChange]);
+  const controls = menuSlot
     ? createPortal(
-        <div className={parts.stack}>
-          <StatHead
-            title="지하철 노선"
-            when={
-              ridershipView ? (
-                <When
-                  label="재생 월"
-                  value={playbackMonth === null ? "—" : formatMonth(playbackMonth)}
-                  linked
-                />
-              ) : (
-                <When label="기준" value="현재 노선" />
-              )
-            }
-          />
-          {!dataset && !error && (
-            <p className={dockStyles["dock-hint"]} role="status">
-              노선을 불러오는 중…
-            </p>
-          )}
-          {error && (
-            <div className={dockStyles["dock-error"]} role="alert">
-              {error}
-              <button
-                type="button"
-                onClick={() => {
-                  setError("");
-                  setAttempt((v) => v + 1);
-                }}
-              >
-                다시 시도
-              </button>
-            </div>
-          )}
-          {dataset && !visibleLines.length && (
-            <p className={dockStyles["dock-hint"]}>
-              지금 보는 곳에는 표시할 지하철 노선이 없습니다. 수도권·부산·대구·광주·대전으로 옮기면
-              나옵니다.
-            </p>
-          )}
+        <>
           {dataset && visibleLines.length > 0 && (
             <div className={styles.routeControls}>
               <Select<string>
@@ -345,17 +315,77 @@ export default function SubwayOverlay({
               </button>
             </div>
           )}
-          {ridershipView ? (
-            <div ref={setRidershipDock} />
-          ) : (
-            <DataDetails>
-              <p className={styles["subway-source"]}>
-                {selected ? "고른 노선만 표시 중 · " : ""}현재 노선 기준 · 과거 월에도 바뀌지 않음 ·
-                확대하면 역과 역명이 나옵니다 · OSM{" "}
-                {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
-              </p>
-            </DataDetails>
+          {dataset && !visibleLines.length && (
+            <p className="dn-menu-note">
+              수도권·부산·대구·광주·대전으로 옮기면 노선이 표시됩니다.
+            </p>
           )}
+          {ridershipView && (
+            <div className="dn-rowctl" style={{ paddingInline: 0 }}>
+              <span id="ridership-switch">역별 승하차 원</span>
+              <button
+                type="button"
+                role="switch"
+                className="dn-switch"
+                aria-checked={ridershipOn}
+                aria-labelledby="ridership-switch"
+                onClick={() => setRidershipOn((v) => !v)}
+              />
+            </div>
+          )}
+        </>,
+        menuSlot,
+      )
+    : null;
+  const panel = dock
+    ? createPortal(
+        <div className={parts.stack}>
+          <StatHead
+            title={ridershipView && ridershipOn ? "지하철 · 승하차" : "지하철 노선"}
+            when={
+              ridershipView ? (
+                <When
+                  label="재생 월"
+                  value={playbackMonth === null ? "—" : formatMonth(playbackMonth)}
+                  linked
+                />
+              ) : (
+                <When label="" value="현재 노선" />
+              )
+            }
+            details={
+              !ridershipView ? (
+                <Note>
+                  {selected ? "고른 노선만 표시 중 · " : ""}현재 노선 기준 · 과거 월에도 바뀌지 않음 ·
+                  확대하면 역과 역명이 나옵니다 · OSM{" "}
+                  {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
+                </Note>
+              ) : undefined
+            }
+          />
+          {!dataset && !error && (
+            <p className={dockStyles["dock-hint"]} role="status">
+              노선을 불러오는 중…
+            </p>
+          )}
+          {error && (
+            <div className={dockStyles["dock-error"]} role="alert">
+              {error}
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setAttempt((v) => v + 1);
+                }}
+              >
+                다시 시도
+              </button>
+            </div>
+          )}
+          {dataset && !visibleLines.length && (
+            <Note>수도권·부산·대구·광주·대전에서 지하철 노선을 볼 수 있습니다.</Note>
+          )}
+          {ridershipView && <div ref={setRidershipDock} />}
         </div>,
         dock,
       )
@@ -365,6 +395,7 @@ export default function SubwayOverlay({
       <SubwayRidership
         map={map}
         enabled={enabled}
+        showCircles={ridershipOn}
         region={region}
         month={playbackMonth}
         route={selected}
@@ -374,6 +405,7 @@ export default function SubwayOverlay({
         theme={theme}
         lines={dataset?.manifest.lines ?? noLines}
       />
+      {controls}
       {panel}
     </>
   );

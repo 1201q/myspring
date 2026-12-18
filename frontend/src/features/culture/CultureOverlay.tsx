@@ -7,12 +7,11 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
-import dockStyles from "../../ui/DockContent.module.css";
-import { DataDetails, MarkerRow, Note, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
 import { CULTURE_POINTS_ID } from "./cultureLayers";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
+import { ZoomHint } from "../../ui/StatParts";
 import { Select } from "../../ui/parts";
 
 type Facility = {
@@ -28,12 +27,10 @@ type CultureData = FeatureCollection<Point, Facility> & { referenceDate: string 
 const SOURCE_ID = "culture-facilities";
 const MARKER_ID = "culture-facility-marker";
 const POINT_ZOOM = 8;
-const SOURCE_URL =
-  "https://www.bigdata-culture.kr/bigdata/user/data_market/detail.do?id=f41966cf-a563-40da-875c-5c317faee505";
 
 type Props = {
   muted: boolean;
-  dock: HTMLElement | null;
+  menuSlot?: HTMLElement | null;
   map: LibreMap | null;
   theme: Theme;
   zoom: number;
@@ -43,7 +40,7 @@ type Props = {
 
 export default function CultureOverlay({
   muted,
-  dock,
+  menuSlot,
   map,
   theme,
   zoom,
@@ -114,11 +111,13 @@ export default function CultureOverlay({
     const context = canvas.getContext("2d");
     if (!context) return;
     const palette = MAP_PALETTE[theme];
+    context.beginPath();
+    context.arc(12, 12, 8, 0, Math.PI * 2);
     context.fillStyle = palette.cultureHex;
+    context.fill();
     context.strokeStyle = palette.mapLandHex;
     context.lineWidth = 2;
-    context.fillRect(4, 4, 16, 16);
-    context.strokeRect(4, 4, 16, 16);
+    context.stroke();
     map.addImage(MARKER_ID, context.getImageData(0, 0, 24, 24), { pixelRatio: 2 });
     map.addSource(SOURCE_ID, { type: "geojson", data: visible });
     map.addLayer({
@@ -229,64 +228,40 @@ export default function CultureOverlay({
           ))}
         </MapCard>
       )}
-      {dock &&
+      {menuSlot &&
         createPortal(
-          <div className={parts.stack}>
-            <StatHead
-              title="문화시설"
-              when={referenceDate && <When label="기준" value={referenceDate} />}
-            />
+          <>
             {data && (
-              <div className={parts.ctl}>
-                <Select<string>
-                  label="문화시설 유형"
-                  prefix="유형"
-                  options={categories.map((value) => ({ value, label: value || "전체" }))}
-                  value={category}
-                  onChange={(value) => {
-                    setSelection(null);
-                    setCategory(value);
-                  }}
-                />
-              </div>
+              <Select<string>
+                label="문화시설 유형"
+                prefix="유형"
+                options={categories.map((value) => ({ value, label: value || "전체" }))}
+                value={category}
+                onChange={(value) => {
+                  setSelection(null);
+                  setCategory(value);
+                }}
+              />
             )}
-            {!data && !failed && (
-              <p className={dockStyles["dock-hint"]} role="status">
-                문화시설을 불러오는 중…
-              </p>
-            )}
-            {failed && (
-              <div className={dockStyles["dock-error"]} role="alert">
-                로컬 문화시설 자료를 불러오지 못했습니다.
-                <button type="button" onClick={() => setFailed(false)}>
+            {failed ? (
+              <p className="dn-menu-note" role="alert">
+                문화시설 자료를 불러오지 못했습니다.{" "}
+                <button type="button" className="dn-btn is-xs" onClick={() => setFailed(false)}>
                   다시 시도
                 </button>
-              </div>
-            )}
-            {data && !visible && (
-              <p className={dockStyles["dock-hint"]} role="status">
-                선택 지역 경계를 불러오는 중…
+              </p>
+            ) : (
+              <p className="dn-menu-note dn-num">
+                {areaName} · {visible ? `${formatCount(count)}곳` : "불러오는 중…"}
               </p>
             )}
-            {visible && (
-              <MarkerRow color={MAP_PALETTE[theme].cultureHex} count={`${formatCount(count)}곳`}>
-                {areaName} {category || "문화시설"}
-              </MarkerRow>
+            {count > 0 && zoom < POINT_ZOOM && (
+              <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM + 1 }) : undefined}>
+                줌 {POINT_ZOOM}부터 보입니다
+              </ZoomHint>
             )}
-            {visible && count === 0 && <Note>선택한 지역에 해당 시설이 없습니다.</Note>}
-            {count > 0 &&
-              (zoom < POINT_ZOOM ? (
-                <ZoomHint onZoom={map ? () => map.easeTo({ zoom: POINT_ZOOM + 1 }) : undefined}>
-                  확대하면 문화시설 위치가 보입니다.
-                </ZoomHint>
-              ) : (
-                <Note>지도에서 시설을 누르면 상세 정보가 열립니다.</Note>
-              ))}
-            <DataDetails>
-              <Source label="한국문화정보원 문화역세권" href={SOURCE_URL} />
-            </DataDetails>
-          </div>,
-          dock,
+          </>,
+          menuSlot,
         )}
     </>
   );

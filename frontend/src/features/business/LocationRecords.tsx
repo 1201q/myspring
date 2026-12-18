@@ -47,7 +47,7 @@ export default function LocationRecords({
   const rows = result?.page === page && result.attempt === attempt ? result.rows : null;
   return (
     <article
-      className={`${popupStyles.detail} ${popupStyles["location-records"]} ${cardStyles.surface} dn-glass-strong`}
+      className={`${popupStyles.detail} ${popupStyles["location-records"]} ${cardStyles.surface} dn-raised`}
       inert={preview}
       hidden={hidden}
       role={preview ? "tooltip" : undefined}

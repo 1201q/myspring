@@ -68,7 +68,7 @@ export default function MapCard({
   return (
     <article
       ref={root}
-      className={`${styles.surface} ${styles.card}${pinned ? ` ${styles.pinned}` : ""} dn-glass-strong`}
+      className={`${styles.surface} ${styles.card}${pinned ? ` ${styles.pinned}` : ""} dn-raised`}
       aria-label={`${title} ${layer}`}
       inert={!pinned}
       role={pinned ? "dialog" : "tooltip"}
