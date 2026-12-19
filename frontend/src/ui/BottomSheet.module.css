@@ -1,4 +1,4 @@
-/* Phone bottom sheet. See the design system's ScreenMobile component. */
+/* Phone bottom sheet. See the design system's ScreenMobile / BottomSheet component. */
 .scrim {
   position: fixed;
   inset: 0;
@@ -23,6 +23,13 @@
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   box-shadow: var(--shadow-sheet);
   animation: rise 0.2s ease-out;
+  transition: max-height 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sheet.isLayer {
+  max-height: 54dvh;
+}
+.sheet.isLayer.isTall {
+  max-height: 78dvh;
 }
 .head {
   position: relative;
@@ -44,12 +51,34 @@
   border-radius: 2px;
   background: var(--fill-pressed);
 }
+.grabBtn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.grabBtn .grab {
+  position: static;
+  margin: 0;
+}
 .head h2 {
   margin: 0;
   font-size: 16px;
   line-height: 22px;
   font-weight: 750;
   letter-spacing: -0.02em;
+}
+.acts {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 .body {
   min-height: 0;
@@ -78,5 +107,6 @@
   .sheet,
   .scrim {
     animation: none;
+    transition: none;
   }
 }

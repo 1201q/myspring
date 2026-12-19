@@ -502,6 +502,7 @@ export default function SchoolOverlay({
       {menuSlot &&
         createPortal(
           <>
+            <span className="lb">학교급</span>
             <div className="dn-pchips" role="group" aria-label="학교급">
               {LEVELS.map((value) => (
                 <button

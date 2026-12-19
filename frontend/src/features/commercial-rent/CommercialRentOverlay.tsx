@@ -9,7 +9,7 @@ import { isFeatureCollection, polygonsOf, ringBounds } from "../../lib/geo";
 import { MAP_PALETTE, rgb, type Theme } from "../../lib/theme";
 import { areaFillAnchor, COMMERCIAL_RENT_FILL } from "../areaLayers";
 import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
-import { Select, Strip, Trend } from "../../ui/parts";
+import { Strip, Trend } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 import { hasHospitalAt } from "../hospitals/hospitalLayers";
 import { hasTraditionalMarketAt } from "../markets/marketLayers";
@@ -69,7 +69,6 @@ type Props = {
   map: LibreMap | null;
   dock: HTMLDivElement | null;
   menuSlot?: HTMLDivElement | null;
-  onLabelChange?: (label: string) => void;
   theme: Theme;
   /** 순위 패널 '상권' 탭 본문. */
   rankBody: HTMLDivElement | null;
@@ -81,7 +80,6 @@ export default function CommercialRentOverlay({
   map,
   dock,
   menuSlot,
-  onLabelChange,
   theme,
   rankBody,
   playbackMonth,
@@ -89,9 +87,6 @@ export default function CommercialRentOverlay({
 }: Props) {
   const [metric, setMetric] = useState<Metric>("rent");
   const [kind, setKind] = useState<Kind>("complex");
-  useEffect(() => {
-    onLabelChange?.(`상권 · ${METRICS[metric].label}`);
-  }, [metric, onLabelChange]);
   const survey = playbackQuarter(playbackMonth);
   const quarterIndex = survey?.index ?? 0;
   const unavailable =
@@ -349,31 +344,38 @@ export default function CommercialRentOverlay({
       {menuSlot &&
         createPortal(
           <>
-            <div className="dn-seg is-full" role="group" aria-label="상가 지표">
-              {METRIC_OPTIONS.map((option) => (
+            {available && (
+              <p className="dn-note dn-num">
+                {quarter.label} · {survey?.latest ? "최신" : "재생 월 연동"}
+              </p>
+            )}
+            <div className="dn-lp-ctl">
+              <span>지표</span>
+              <div className="dn-seg" role="group" aria-label="상가 지표">
+                {METRIC_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={option.value === metric}
+                    onClick={() => setMetric(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="dn-pchips" role="group" aria-label="상가 유형">
+              {TYPES.map(({ value, label }) => (
                 <button
-                  key={option.value}
+                  key={value}
                   type="button"
-                  aria-pressed={option.value === metric}
-                  onClick={() => setMetric(option.value)}
+                  aria-pressed={kind === value}
+                  onClick={() => setKind(value)}
                 >
-                  {option.label}
+                  {label}
                 </button>
               ))}
             </div>
-            <div className={parts.ctl}>
-              <Select<Kind>
-                label="상가 유형"
-                options={TYPES.map(({ value, label }) => ({ value, label }))}
-                value={kind}
-                onChange={setKind}
-              />
-            </div>
-            {available && (
-              <p className="dn-note dn-num">
-                {activeType.label} · {quarter.label}
-              </p>
-            )}
           </>,
           menuSlot,
         )}

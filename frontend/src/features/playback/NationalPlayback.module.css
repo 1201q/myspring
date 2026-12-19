@@ -1,9 +1,8 @@
-/* Top bar (SearchBar + LayerChips) and toast stack. */
+/* Top bar (SearchBar on desktop, SearchBar + mobile quick actions on phone) and toast stack. */
 .topbar {
   position: absolute;
   top: var(--edge);
   left: var(--edge);
-  right: var(--edge);
   display: flex;
   align-items: center;
   gap: var(--space-2);

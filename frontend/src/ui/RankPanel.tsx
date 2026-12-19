@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { ListOrdered, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
@@ -22,9 +21,10 @@ type Props = {
   top?: { name: string; value: string } | null;
   /** Scope summary shown above the sheet title (e.g. "서울 마포구 · 2024.01 – 2024.03"). */
   scopeLabel?: string;
-  /** Notifies parent when desktop sheet opens/closes so Legend and PlaybackBar step aside. */
-  onOpenChange?: (open: boolean) => void;
-  /** Mobile: controlled open state driven by the '순위' chip at the end of LayerChips. */
+  /** Controlled desktop open state (so App enforces <1160px mutual exclusion with LayerPanel). */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Mobile: controlled open state driven by the '순위' quick button. */
   mobileOpen?: boolean;
   onMobileOpenChange?: (open: boolean) => void;
   /** Tab body. When absent, the body is left empty for the layer's owner to portal into. */
@@ -33,8 +33,8 @@ type Props = {
 };
 
 /**
- * Left rank trigger button + slide-in sheet (design system v2: RankPanel).
- * On phones, opened from the '순위' chip in LayerChips via BottomSheet.
+ * Left rank trigger button + slide-in sheet (design system v2 c3: RankPanel).
+ * On phones, opened from the '순위' quick action button via BottomSheet.
  */
 export default function RankPanel({
   tabs,
@@ -42,6 +42,7 @@ export default function RankPanel({
   onTab,
   top,
   scopeLabel,
+  open,
   onOpenChange,
   mobileOpen = false,
   onMobileOpenChange,
@@ -49,13 +50,6 @@ export default function RankPanel({
   bodyRef,
 }: Props) {
   const mobile = useIsMobile();
-  const [desktopOpen, setDesktopOpen] = useState(
-    () => typeof window !== "undefined" && window.innerWidth >= 1100,
-  );
-
-  useEffect(() => {
-    onOpenChange?.(!mobile && desktopOpen);
-  }, [mobile, desktopOpen, onOpenChange]);
 
   const tabBar = (
     <div className={styles.tabs} role="tablist" aria-label="순위 목록">
@@ -90,11 +84,7 @@ export default function RankPanel({
   if (mobile) {
     if (!mobileOpen) return null;
     return (
-      <BottomSheet
-        id="rank-panel"
-        title="순위"
-        onClose={() => onMobileOpenChange?.(false)}
-      >
+      <BottomSheet id="rank-panel" title="순위" onClose={() => onMobileOpenChange?.(false)}>
         <div
           className={styles.mobileSheet}
           ref={(node) => {
@@ -106,24 +96,28 @@ export default function RankPanel({
             return () => node?.removeEventListener("click", close);
           }}
         >
-          {tabs.length > 1 && <div className="dn-seg is-full" role="tablist">{tabs.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={key === tab}
-              onClick={() => onTab(key)}
-            >
-              {RANK_TAB_LABEL[key]}
-            </button>
-          ))}</div>}
+          {tabs.length > 1 && (
+            <div className="dn-seg is-full" role="tablist">
+              {tabs.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={key === tab}
+                  onClick={() => onTab(key)}
+                >
+                  {RANK_TAB_LABEL[key]}
+                </button>
+              ))}
+            </div>
+          )}
           {body}
         </div>
       </BottomSheet>
     );
   }
 
-  if (!desktopOpen) {
+  if (!open) {
     const valClass = top?.value.startsWith("+")
       ? styles["is-up"]
       : top?.value.startsWith("−") || top?.value.startsWith("-")
@@ -135,7 +129,7 @@ export default function RankPanel({
         className={`${styles.trigger} dn-surface`}
         aria-expanded="false"
         aria-controls="rank-panel"
-        onClick={() => setDesktopOpen(true)}
+        onClick={() => onOpenChange(true)}
       >
         <ListOrdered aria-hidden="true" />
         <span>순위</span>
@@ -150,11 +144,7 @@ export default function RankPanel({
   }
 
   return (
-    <section
-      id="rank-panel"
-      className={`${styles.sheet} dn-raised`}
-      aria-label="순위"
-    >
+    <section id="rank-panel" className={`${styles.sheet} dn-raised`} aria-label="순위">
       <div className={styles.sheetHead}>
         <div>
           {scopeLabel && <small className="dn-num">{scopeLabel}</small>}
@@ -165,7 +155,7 @@ export default function RankPanel({
           className="dn-iconbtn"
           aria-label="순위 닫기"
           aria-expanded="true"
-          onClick={() => setDesktopOpen(false)}
+          onClick={() => onOpenChange(false)}
         >
           <X aria-hidden="true" />
         </button>

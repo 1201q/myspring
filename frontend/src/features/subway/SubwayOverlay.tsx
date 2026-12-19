@@ -74,7 +74,6 @@ type Props = {
   dock: HTMLElement | null;
   /** 지하철 레이어 칩 메뉴 하위 슬롯. */
   menuSlot?: HTMLElement | null;
-  onRidershipChange?: (on: boolean) => void;
   theme: Theme;
   map: LibreMap | null;
   playbackRegionId: string;
@@ -89,7 +88,6 @@ export default function SubwayOverlay({
   enabled,
   dock,
   menuSlot,
-  onRidershipChange,
   theme,
   map,
   playbackRegionId,
@@ -253,9 +251,6 @@ export default function SubwayOverlay({
   const regionName = regions.find((r) => r.id === region)?.name;
   const ridershipView = hasRidership(region);
   const [ridershipOn, setRidershipOn] = useState(true);
-  useEffect(() => {
-    onRidershipChange?.(enabled && ridershipView && ridershipOn);
-  }, [enabled, ridershipView, ridershipOn, onRidershipChange]);
   const controls = menuSlot
     ? createPortal(
         <>
@@ -283,17 +278,16 @@ export default function SubwayOverlay({
             </p>
           )}
           {ridershipView && (
-            <div className="dn-rowctl" style={{ paddingInline: 0 }}>
-              <span id="ridership-switch">역별 승하차 원</span>
-              <button
-                type="button"
-                role="switch"
-                className="dn-switch"
-                aria-checked={ridershipOn}
-                aria-labelledby="ridership-switch"
-                onClick={() => setRidershipOn((v) => !v)}
-              />
-            </div>
+            <button
+              type="button"
+              className="dn-lp-subrow"
+              role="switch"
+              aria-checked={ridershipOn}
+              onClick={() => setRidershipOn((v) => !v)}
+            >
+              <span>역별 승하차 원</span>
+              <span className="dn-switch" aria-hidden="true" />
+            </button>
           )}
         </>,
         menuSlot,

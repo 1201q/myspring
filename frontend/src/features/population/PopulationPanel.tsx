@@ -6,7 +6,6 @@ import type { MapPalette } from "../../lib/theme";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
 import { ClassLegend, Note, Source } from "../../ui/StatParts";
-import { Select } from "../../ui/parts";
 
 type Props = {
   metric: PopulationMetric;
@@ -103,16 +102,21 @@ export default function PopulationPanel({
 
   if (mode === "controls") {
     return (
-      <Select<PopulationMetric>
-        label="표시 지표"
-        prefix="지표"
-        options={(Object.keys(POPULATION_METRICS) as PopulationMetric[]).map((value) => ({
-          value,
-          label: CHIP[value],
-        }))}
-        value={metric}
-        onChange={onMetric}
-      />
+      <>
+        <span className="lb">인구 표시 지표</span>
+        <div className="dn-pchips" role="group" aria-label="인구 표시 지표">
+          {(Object.keys(POPULATION_METRICS) as PopulationMetric[]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={metric === value}
+              onClick={() => onMetric(value)}
+            >
+              {CHIP[value]}
+            </button>
+          ))}
+        </div>
+      </>
     );
   }
 

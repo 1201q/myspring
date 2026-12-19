@@ -390,6 +390,7 @@ export default function TraditionalMarketOverlay({
       {menuSlot &&
         createPortal(
           <>
+            <span className="lb">유형</span>
             <div className="dn-pchips" role="group" aria-label="전통시장 유형">
               {CATEGORIES.map((value) => (
                 <button

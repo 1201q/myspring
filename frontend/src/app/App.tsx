@@ -30,10 +30,11 @@ import LandZonesOverlay from "../features/land-zones/LandZonesOverlay";
 import LandPriceOverlay from "../features/land-price/LandPriceOverlay";
 import CommercialRentOverlay from "../features/commercial-rent/CommercialRentOverlay";
 import MapRail from "../ui/MapRail";
-import LayerChips, { type ChipKey } from "../ui/LayerChips";
+import LayerPanel, { countActiveMapLayers, type LayerSection } from "../ui/LayerPanel";
 import InfoDock from "../ui/InfoDock";
 import { stackMapPanel } from "../ui/mapPanelStack";
-import { holdMobileSlot } from "../ui/mobileSlot";
+import { holdMobileSlot, onMobileSlotHeld } from "../ui/mobileSlot";
+import { useIsMobile } from "../ui/useIsMobile";
 import { DEFAULT_LAYERS, FILL_KEYS, LEGEND_KEYS, toggleLayerState } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
 import type { RankTab } from "../ui/RankPanel";
@@ -71,18 +72,21 @@ export default function App() {
   const [areaCode, setAreaCode] = useState<string | null>(null);
   const [playbackMonth, setPlaybackMonth] = useState<number | null>(null);
   const [regionBounds, setRegionBounds] = useState<[number, number, number, number] | null>(null);
-  // 레이어, 칩 메뉴, 틀 없는 범례.
+  const mobile = useIsMobile();
+  // 레이어 패널, 하위 컨트롤 슬롯, 틀 없는 범례.
   const [layers, setLayers] = useState<LayerState>(DEFAULT_LAYERS);
   const showElevation = layers.elevation;
-  const [openChip, setOpenChip] = useState<ChipKey | null>(null);
+  const [layerOpen, setLayerOpen] = useState(
+    () => typeof window !== "undefined" && window.innerWidth > 760,
+  );
+  const [mobileLayerOpen, setMobileLayerOpen] = useState(false);
+  const [layerScroll, setLayerScroll] = useState<{ section: LayerSection; seq: number } | null>(
+    null,
+  );
   const [menuSlots, setMenuSlots] = useState<Partial<Record<LayerKey, HTMLDivElement | null>>>({});
   const handleSubSlot = useCallback((key: LayerKey, el: HTMLDivElement | null) => {
     setMenuSlots((prev) => (prev[key] === el ? prev : { ...prev, [key]: el }));
   }, []);
-  const [dongChipLabel, setDongChipLabel] = useState("동별 · 순증");
-  const [populationChipLabel, setPopulationChipLabel] = useState("인구 · 행정동");
-  const [commercialRentLabel, setCommercialRentLabel] = useState("상권 · 임대료");
-  const [subwayRidershipOn, setSubwayRidershipOn] = useState(false);
   const [dockTab, setDockTab] = useState<DockKey | null>(null);
   const [dockBody, setDockBody] = useState<HTMLDivElement | null>(null);
   const dockTabs = LEGEND_KEYS.filter((key) => layers[key]);
@@ -91,9 +95,47 @@ export default function App() {
   const dockOpen = activeDockTab !== null;
   // 순위 패널: 데스크톱 열림 상태(범례·재생 바 비켜섬) + 모바일 시트 열림 상태.
   const [rankOpen, setRankOpen] = useState(
-    () => typeof window !== "undefined" && window.innerWidth >= 1100,
+    () => typeof window !== "undefined" && window.innerWidth >= 1160,
   );
   const [mobileRankOpen, setMobileRankOpen] = useState(false);
+  const handleLayerOpenChange = useCallback((next: boolean) => {
+    setLayerOpen(next);
+    if (next && typeof window !== "undefined" && window.innerWidth < 1160) {
+      setRankOpen(false);
+    }
+  }, []);
+  const handleRankOpenChange = useCallback((next: boolean) => {
+    setRankOpen(next);
+    if (next && typeof window !== "undefined" && window.innerWidth < 1160) {
+      setLayerOpen(false);
+    }
+  }, []);
+  const layerOpenRef = useRef(layerOpen);
+  useEffect(() => {
+    layerOpenRef.current = layerOpen;
+  }, [layerOpen]);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 1159px)");
+    const onChange = () => {
+      if (query.matches && layerOpenRef.current) {
+        setRankOpen(false);
+      }
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  useEffect(() => onMobileSlotHeld(() => setMobileLayerOpen(false)), []);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!mobile && layerOpen) root.dataset.layerOpen = "true";
+    else delete root.dataset.layerOpen;
+    if (!mobile && layers.rank && rankOpen) root.dataset.rankOpen = "true";
+    else delete root.dataset.rankOpen;
+    return () => {
+      delete root.dataset.layerOpen;
+      delete root.dataset.rankOpen;
+    };
+  }, [mobile, layerOpen, layers.rank, rankOpen]);
   // 순위 패널: 업종은 늘, 동·역·상권은 그 레이어가 켜졌을 때.
   const [rankTab, setRankTab] = useState<RankTab>("biz");
   const [rankBody, setRankBody] = useState<HTMLDivElement | null>(null);
@@ -113,14 +155,38 @@ export default function App() {
       setDockTab(key as DockKey);
     }
   };
-  const fillLabel = layers.dong
-    ? dongChipLabel
-    : layers.population
-      ? populationChipLabel
-      : undefined;
-  const openLayerMenu = useCallback((key: DockKey) => {
-    setOpenChip(key === "commercialRent" ? "commercialRent" : key === "subway" ? "subway" : "fill");
-  }, []);
+  const selectFillLayer = (key: LayerKey | null) => {
+    setLayers((current) => {
+      if (key === null) {
+        const next = { ...current };
+        for (const fill of FILL_KEYS) next[fill] = false;
+        return next;
+      }
+      if (current[key]) return current;
+      return toggleLayerState(current, key);
+    });
+    if (key && LEGEND_KEYS.includes(key as DockKey)) {
+      setDockTab(key as DockKey);
+    }
+  };
+  const resetLayers = () => setLayers(DEFAULT_LAYERS);
+  const activeLayerCount = countActiveMapLayers(layers);
+  const desktopLayerOpen = !mobile && layerOpen;
+  const openLayerMenu = useCallback(
+    (key: DockKey) => {
+      if (mobile) {
+        setMobileRankOpen(false);
+        setMobileLayerOpen(true);
+      } else {
+        handleLayerOpenChange(true);
+      }
+      setLayerScroll({
+        section: FILL_KEYS.includes(key) ? "fill" : "overlay",
+        seq: Date.now(),
+      });
+    },
+    [mobile, handleLayerOpenChange],
+  );
   const onPlaybackRegionChange = useCallback((id: string) => {
     setAreaCode(null);
     setPlaybackRegionId(id);
@@ -375,12 +441,26 @@ export default function App() {
           className={styles.map}
           onPointerLeave={() => hoverLocation(null, 0, 0)}
         />
+        <div className="dn-mapfade" aria-hidden="true" />
         <h1 className="visually-hidden">동네의 기록</h1>
+        <LayerPanel
+          layers={layers}
+          onToggle={toggleLayer}
+          onSelectFill={selectFillLayer}
+          onReset={resetLayers}
+          open={layerOpen}
+          onOpenChange={handleLayerOpenChange}
+          mobileOpen={mobileLayerOpen}
+          onMobileOpenChange={setMobileLayerOpen}
+          scrollToSection={layerScroll}
+          onSubSlot={handleSubSlot}
+        />
         <MapRail
           map={mapInstance}
           theme={theme}
           onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
           regionBounds={regionBounds}
+          layerOpen={desktopLayerOpen}
         />
         {activeDockTab !== null && (
           <InfoDock
@@ -432,7 +512,6 @@ export default function App() {
             map={mapInstance}
             dock={dockOpen && activeDockTab === "commercialRent" ? dockBody : null}
             menuSlot={menuSlots.commercialRent}
-            onLabelChange={setCommercialRentLabel}
             theme={theme}
             rankBody={rankPortal("market")}
           />
@@ -441,7 +520,6 @@ export default function App() {
           enabled={layers.subway}
           dock={dockOpen && activeDockTab === "subway" ? dockBody : null}
           menuSlot={menuSlots.subway}
-          onRidershipChange={setSubwayRidershipOn}
           theme={theme}
           map={mapInstance}
           playbackRegionId={playbackRegionId}
@@ -473,26 +551,14 @@ export default function App() {
               showCulture={layers.culture}
               showRanks={layers.rank}
               rankOpen={layers.rank && rankOpen}
-              onRankOpenChange={setRankOpen}
+              onRankOpenChange={handleRankOpenChange}
+              layerOpen={desktopLayerOpen}
               mobileRankOpen={mobileRankOpen}
               onMobileRankOpenChange={setMobileRankOpen}
-              layerChips={
-                <LayerChips
-                  layers={layers}
-                  onToggle={toggleLayer}
-                  openChip={openChip}
-                  onOpenChipChange={setOpenChip}
-                  fillLabel={fillLabel}
-                  commercialRentLabel={commercialRentLabel}
-                  subwayRidershipOn={subwayRidershipOn}
-                  onSubSlot={handleSubSlot}
-                  mobileRankOpen={mobileRankOpen}
-                  onOpenMobileRank={() => setMobileRankOpen(true)}
-                />
-              }
+              mobileLayerOpen={mobileLayerOpen}
+              onMobileLayerOpenChange={setMobileLayerOpen}
+              activeLayerCount={activeLayerCount}
               menuSlots={menuSlots}
-              onDongChipLabel={setDongChipLabel}
-              onPopulationChipLabel={setPopulationChipLabel}
               includeTemporary={layers.temporary}
               rankTabs={rankTabs}
               rankTab={activeRankTab}

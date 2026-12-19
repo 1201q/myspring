@@ -47,13 +47,11 @@ test("age shares, single-household share, zero denominators and missing previous
     populationColor(0, 1, "population", MAP_PALETTE.dark),
   );
 });
-test("population fills use the stat ramp, never accent or the open/close colours", () => {
+test("population fills use the stat ramp, never open/close colours", () => {
   for (const palette of Object.values(MAP_PALETTE)) {
     const rgb = (c) => c.slice(0, 3).join(",");
     const banned = new Set(
-      [palette.accent, palette.open, palette.close, ...palette.dong.filter((_, i) => i !== 3)].map(
-        rgb,
-      ),
+      [palette.open, palette.close, ...palette.dong.filter((_, i) => i !== 3)].map(rgb),
     );
     assert.deepEqual(populationColor(0, 100, "population", palette).slice(0, 3), palette.stat[0]);
     assert.deepEqual(populationColor(100, 100, "population", palette).slice(0, 3), palette.stat[4]);

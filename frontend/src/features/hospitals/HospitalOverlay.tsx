@@ -436,6 +436,7 @@ export default function HospitalOverlay({
       {menuSlot &&
         createPortal(
           <>
+            <span className="lb">종별</span>
             <div className="dn-pchips" role="group" aria-label="병원 종별">
               {GRADES.map((value) => (
                 <button

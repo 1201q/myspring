@@ -8,6 +8,10 @@
   flex-direction: column;
   gap: var(--space-1h);
   align-items: flex-end;
+  transition: right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ctl-stack[data-layer-open="true"] {
+  right: 312px;
 }
 .ctl-grp {
   display: flex;
@@ -92,7 +96,8 @@
   }
 }
 @media (max-width: 760px) {
-  .ctl-stack {
+  .ctl-stack,
+  .ctl-stack[data-layer-open="true"] {
     right: var(--edge-mobile);
     bottom: 104px;
   }

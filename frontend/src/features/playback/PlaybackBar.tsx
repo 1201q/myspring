@@ -34,15 +34,30 @@ type Props = {
   series: ActivitySeries | null;
   /** 데스크톱에서 순위 시트가 열리면 재생 바의 왼쪽 한계를 340px로 옮깁니다. */
   rankOpen?: boolean;
+  /** 데스크톱에서 레이어 패널이 열리면 재생 바의 오른쪽 한계를 362px로 옮깁니다. */
+  layerOpen?: boolean;
 };
 
 const pct = (value: number, min: number, max: number) =>
   max > min ? ((value - min) / (max - min)) * 100 : 0;
 const fmt = formatCount;
 
-/** 아래 가장자리에 붙은 시간 재생 바 (design system v2: PlaybackBar). */
+/** 아래 가장자리에 붙은 시간 재생 바 (design system v2 c3: PlaybackBar). */
 export default function PlaybackBar(props: Props) {
-  const { min, max, current, from, unit, speed, playing, opens, closes, series, rankOpen } = props;
+  const {
+    min,
+    max,
+    current,
+    from,
+    unit,
+    speed,
+    playing,
+    opens,
+    closes,
+    series,
+    rankOpen,
+    layerOpen,
+  } = props;
   const [picker, setPicker] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -98,6 +113,7 @@ export default function PlaybackBar(props: Props) {
     <div
       className={styles["pb-wrap"]}
       data-rank-open={rankOpen ? "true" : undefined}
+      data-layer-open={layerOpen ? "true" : undefined}
       data-open={picker ? "true" : undefined}
       ref={root}
     >
@@ -268,13 +284,19 @@ export function PlaybackBarLoading({
   text,
   percent,
   rankOpen,
+  layerOpen,
 }: {
   text: string;
   percent?: number;
   rankOpen?: boolean;
+  layerOpen?: boolean;
 }) {
   return (
-    <div className={styles["pb-wrap"]} data-rank-open={rankOpen ? "true" : undefined}>
+    <div
+      className={styles["pb-wrap"]}
+      data-rank-open={rankOpen ? "true" : undefined}
+      data-layer-open={layerOpen ? "true" : undefined}
+    >
       <section
         className={`${styles["dn-tl"]} ${styles["pb-loading"]} dn-docked`}
         aria-label="시간 재생"

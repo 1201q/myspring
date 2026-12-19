@@ -8,7 +8,7 @@ import MapCard from "../../ui/MapCard";
 import type { CardPoint } from "../../ui/MapCard";
 import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
 import statParts from "../../ui/StatParts.module.css";
-import { HistLegend, MiniBars, Select, SplitBar, Strip } from "../../ui/parts";
+import { HistLegend, MiniBars, SplitBar, Strip } from "../../ui/parts";
 import { RankFoot, RankHint, RankRows, RankScope } from "../../ui/RankList";
 import { formatCount, formatDate, formatDelta } from "../../lib/format";
 import { rgb } from "../../lib/theme";
@@ -187,16 +187,19 @@ export function DongLegend({
       {menuSlot &&
         createPortal(
           <>
-            <span className="lb">표시 지표</span>
-            <Select<DongMetric>
-              label="동별 표시 지표"
-              options={METRIC_KEYS.map((value) => ({
-                value,
-                label: DONG_METRICS[value].shortLabel,
-              }))}
-              value={metric}
-              onChange={onMetric}
-            />
+            <span className="lb">동별 표시 지표</span>
+            <div className="dn-pchips" role="group" aria-label="동별 표시 지표">
+              {METRIC_KEYS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={metric === value}
+                  onClick={() => onMetric(value)}
+                >
+                  {DONG_METRICS[value].shortLabel}
+                </button>
+              ))}
+            </div>
           </>,
           menuSlot,
         )}

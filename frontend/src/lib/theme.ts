@@ -78,13 +78,7 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [21, 196, 126],
     ],
     dongEmpty: [110, 125, 133, 26],
-    stat: [
-      [43, 36, 56],
-      [71, 53, 95],
-      [107, 74, 142],
-      [151, 103, 191],
-      [199, 146, 238],
-    ],
+    stat: DARK_LAND_PRICE,
     landPrice: DARK_LAND_PRICE,
     commercialRent: [
       [66, 49, 23],
@@ -129,13 +123,7 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [11, 143, 122],
     ],
     dongEmpty: [110, 125, 133, 26],
-    stat: [
-      [235, 227, 243],
-      [211, 191, 230],
-      [179, 146, 211],
-      [140, 98, 184],
-      [99, 57, 154],
-    ],
+    stat: LIGHT_LAND_PRICE,
     landPrice: LIGHT_LAND_PRICE,
     commercialRent: [
       [255, 241, 194],

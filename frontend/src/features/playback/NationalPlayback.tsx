@@ -1,5 +1,4 @@
 import type { DockKey, LayerKey } from "../../ui/layers";
-import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { GeoJsonLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
@@ -27,7 +26,6 @@ import type { DongProperties } from "../dong/dongStatistics";
 import { usePermitMetrics } from "../dong/usePermitMetrics";
 import { usePopulation } from "../population/usePopulation";
 import {
-  DONG_METRICS,
   aggregatePermitMetrics,
   dongLedgerClass,
   dongLedgerColor,
@@ -41,6 +39,7 @@ import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import RankPanel from "../../ui/RankPanel";
 import type { RankTab } from "../../ui/RankPanel";
+import { MobileQuickActions } from "../../ui/LayerPanel";
 import BizRank from "./BizRank";
 import MapCard from "../../ui/MapCard";
 import type { CardPoint } from "../../ui/MapCard";
@@ -115,16 +114,17 @@ type Props = {
   showHospitals: boolean;
   showTraditionalMarkets: boolean;
   showCulture: boolean;
-  /** 순위 패널 켜짐(레이어 칩에서). */
+  /** 순위 패널 켜짐(레이어 패널에서). */
   showRanks: boolean;
   rankOpen?: boolean;
   onRankOpenChange?: (open: boolean) => void;
+  layerOpen?: boolean;
   mobileRankOpen?: boolean;
   onMobileRankOpenChange?: (open: boolean) => void;
-  layerChips?: ReactNode;
+  mobileLayerOpen?: boolean;
+  onMobileLayerOpenChange?: (open: boolean) => void;
+  activeLayerCount?: number;
   menuSlots?: Partial<Record<LayerKey, HTMLDivElement | null>>;
-  onDongChipLabel?: (label: string) => void;
-  onPopulationChipLabel?: (label: string) => void;
   /** 한시·단기(축제·행사 등) 기록을 지도·집계에 포함할지 여부. */
   includeTemporary: boolean;
   /** 순위 패널 탭: 업종은 늘, 동·역·상권은 그 레이어가 켜졌을 때. */
@@ -251,12 +251,13 @@ export default function NationalPlayback({
   showRanks,
   rankOpen,
   onRankOpenChange,
+  layerOpen,
   mobileRankOpen,
   onMobileRankOpenChange,
-  layerChips,
+  mobileLayerOpen,
+  onMobileLayerOpenChange,
+  activeLayerCount = 0,
   menuSlots,
-  onDongChipLabel,
-  onPopulationChipLabel,
   includeTemporary,
   rankTabs,
   rankTab,
@@ -297,9 +298,6 @@ export default function NationalPlayback({
   const [playing, setPlaying] = useState(false);
   const [dongMetric, setDongMetric] = useState<DongMetric>("net");
   const [populationMetric, setPopulationMetric] = useState<PopulationMetric>("population");
-  useEffect(() => {
-    onDongChipLabel?.(`동별 · ${DONG_METRICS[dongMetric].shortLabel}`);
-  }, [dongMetric, onDongChipLabel]);
   // 지도 카드(MapCard): 동·읍면동·격자를 가리키면 미리보기, 누르면 고정.
   const [card, setCard] = useState<PlaceCard | null>(null);
   // 재생 지역 안에서 고른 시군구. 지역 id로 묶여 있어 지역을 바꾸면 풀립니다.
@@ -507,9 +505,6 @@ export default function NationalPlayback({
       sigunguData?.features.find((feature) => feature.properties.code === area.code)) ||
     null;
   const [populationTab, setPopulationTab] = useState<"dong" | "grid">("dong");
-  useEffect(() => {
-    onPopulationChipLabel?.(populationTab === "grid" ? "인구 · 격자" : "인구 · 행정동");
-  }, [populationTab, onPopulationChipLabel]);
   const showPopulation = populationEnabled && populationTab === "dong";
   const sgisDistrict = useMemo(
     () =>
@@ -1711,24 +1706,27 @@ export default function NationalPlayback({
       {menuSlots?.population &&
         createPortal(
           <>
-            <div className="dn-seg is-full" role="tablist" aria-label="인구 지도 단위">
-              {(["dong", "grid"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  id={`population-tab-${tab}`}
-                  aria-controls="population-mode-panel"
-                  aria-selected={populationTab === tab}
-                  tabIndex={populationTab === tab ? 0 : -1}
-                  onClick={() => {
-                    setCard(null);
-                    setPopulationTab(tab);
-                  }}
-                >
-                  {tab === "dong" ? "행정동" : "격자"}
-                </button>
-              ))}
+            <div className="dn-lp-ctl">
+              <span>단위</span>
+              <div className="dn-seg" role="tablist" aria-label="인구 지도 단위">
+                {(["dong", "grid"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    id={`population-tab-${tab}`}
+                    aria-controls="population-mode-panel"
+                    aria-selected={populationTab === tab}
+                    tabIndex={populationTab === tab ? 0 : -1}
+                    onClick={() => {
+                      setCard(null);
+                      setPopulationTab(tab);
+                    }}
+                  >
+                    {tab === "dong" ? "행정동" : "격자"}
+                  </button>
+                ))}
+              </div>
             </div>
             {populationTab === "dong" ? (
               <PopulationPanel
@@ -1851,7 +1849,21 @@ export default function NationalPlayback({
           dongBoundaries={dong.boundaries}
           onSelectDong={selectDongFromSearch}
         />
-        {layerChips}
+        <MobileQuickActions
+          activeCount={activeLayerCount}
+          layerOpen={Boolean(mobileLayerOpen)}
+          onOpenLayers={() => {
+            onMobileRankOpenChange?.(false);
+            onMobileLayerOpenChange?.(true);
+          }}
+          showRank={Boolean(data && showRanks)}
+          rankOpen={Boolean(mobileRankOpen)}
+          rankTopName={rankTop?.name}
+          onOpenRank={() => {
+            onMobileLayerOpenChange?.(false);
+            onMobileRankOpenChange?.(true);
+          }}
+        />
       </div>
       {data && showRanks && (
         <RankPanel
@@ -1860,7 +1872,8 @@ export default function NationalPlayback({
           onTab={onRankTab}
           top={rankTop}
           scopeLabel={`${areaName} · ${period}`}
-          onOpenChange={onRankOpenChange}
+          open={Boolean(rankOpen)}
+          onOpenChange={(open) => onRankOpenChange?.(open)}
           mobileOpen={mobileRankOpen}
           onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
@@ -1871,11 +1884,13 @@ export default function NationalPlayback({
       {data && areaPending ? (
         <PlaybackBarLoading
           rankOpen={rankOpen}
+          layerOpen={layerOpen}
           text={dong.error ? "시군구로 나누지 못했습니다" : `${areaName} 기록을 시군구로 나누는 중`}
         />
       ) : data ? (
         <PlaybackBar
           rankOpen={rankOpen}
+          layerOpen={layerOpen}
           min={min}
           max={max}
           current={currentMonth}
@@ -1904,6 +1919,7 @@ export default function NationalPlayback({
       ) : (
         <PlaybackBarLoading
           rankOpen={rankOpen}
+          layerOpen={layerOpen}
           {...(error
             ? { text: "재생 자료를 불러오지 못했습니다" }
             : !regions.length

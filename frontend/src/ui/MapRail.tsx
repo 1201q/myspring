@@ -10,10 +10,11 @@ type Props = {
   theme: Theme;
   onToggleTheme: () => void;
   regionBounds: [number, number, number, number] | null;
+  layerOpen?: boolean;
 };
 
-/** Bottom-right map controls (design system v2: MapControls). */
-export default function MapRail({ map, theme, onToggleTheme, regionBounds }: Props) {
+/** Bottom-right map controls (design system v2 c3: MapControls). */
+export default function MapRail({ map, theme, onToggleTheme, regionBounds, layerOpen }: Props) {
   const [zoom, setZoom] = useState(() => map?.getZoom() ?? 10);
   const [limits, setLimits] = useState({ min: 0, max: 24 });
   useEffect(() => {
@@ -85,7 +86,7 @@ export default function MapRail({ map, theme, onToggleTheme, regionBounds }: Pro
   }
 
   return (
-    <div className={styles["ctl-stack"]}>
+    <div className={styles["ctl-stack"]} data-layer-open={layerOpen ? "true" : undefined}>
       <div
         className={`${styles["ctl-grp"]} dn-surface`}
         role="toolbar"
