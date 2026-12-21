@@ -7,6 +7,8 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
+import { DEFAULT_LAYER_STYLES, POI_SIZE_SCALE, type PoiStyle } from "../../ui/layerStyles";
+import { createPoiMarkerImage } from "../../ui/poiCanvas";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
@@ -46,30 +48,6 @@ const GRADES = ["전체", "상급종합", "종합병원"] as const;
 type GradeFilter = (typeof GRADES)[number];
 const EMPTY_HOSPITALS: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
-function hospitalMarkerImage(fill: string, outline: string, half: number, crossArm: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 36;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  const center = 18;
-  const size = half * 2;
-  const x = center - half;
-  const y = center - half;
-  context.beginPath();
-  context.roundRect(x, y, size, size, 4);
-  context.fillStyle = fill;
-  context.fill();
-  context.lineWidth = 2.2;
-  context.strokeStyle = outline;
-  context.stroke();
-
-  const thickness = Math.max(3, Math.round(crossArm * 0.56));
-  context.fillStyle = "#ffffff";
-  context.fillRect(center - thickness / 2, center - crossArm, thickness, crossArm * 2);
-  context.fillRect(center - crossArm, center - thickness / 2, crossArm * 2, thickness);
-  return context.getImageData(0, 0, canvas.width, canvas.height);
-}
-
 function formatHomepageHost(url: string) {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -93,6 +71,7 @@ type Props = {
   theme: Theme;
   boundary?: Polygon | MultiPolygon;
   areaName: string;
+  poiStyle?: PoiStyle;
 };
 
 export default function HospitalOverlay({
@@ -103,6 +82,7 @@ export default function HospitalOverlay({
   theme,
   boundary,
   areaName,
+  poiStyle = DEFAULT_LAYER_STYLES.hospitals,
 }: Props) {
   const [data, setData] = useState<HospitalData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -295,18 +275,35 @@ export default function HospitalOverlay({
   useEffect(() => {
     if (!map || !hasData) return;
     const palette = MAP_PALETTE[theme];
-    for (const [id, color, radius, arm] of [
-      [GENERAL_MARKER_ID, palette.hospitalHex, 12, 6.2],
-      [TERTIARY_MARKER_ID, palette.tertiaryHospitalHex, 14, 7.4],
+    const fill = palette.mark[poiStyle.color] ?? palette.hospitalHex;
+    const showCross = poiStyle.shape === "square" || poiStyle.shape === "rounded";
+    for (const [id, size] of [
+      [GENERAL_MARKER_ID, 22],
+      [TERTIARY_MARKER_ID, 26],
     ] as const) {
-      const marker = hospitalMarkerImage(color, palette.mapLandHex, radius, arm);
+      const marker = createPoiMarkerImage(poiStyle.shape, fill, palette.mapLandHex, {
+        size,
+        innerCross: showCross,
+      });
       if (!marker) continue;
       if (map.hasImage(id)) map.updateImage(id, marker);
       else map.addImage(id, marker, { pixelRatio: 2 });
     }
+    const scale = POI_SIZE_SCALE[poiStyle.size];
+    if (map.getLayer(HOSPITAL_POINTS_ID)) {
+      map.setLayoutProperty(HOSPITAL_POINTS_ID, "icon-size", [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        POINT_ZOOM,
+        ["match", ["get", "grade"], "상급종합", 0.54 * scale, 0.42 * scale],
+        NAME_ZOOM,
+        ["match", ["get", "grade"], "상급종합", 0.88 * scale, 0.72 * scale],
+      ]);
+    }
     map.setPaintProperty(LABELS_ID, "text-color", palette.inkHex);
     map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
-  }, [map, hasData, theme]);
+  }, [map, hasData, theme, poiStyle]);
 
   useEffect(() => {
     if (!map || !hasData) return;

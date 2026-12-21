@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FeatureCollection, Polygon } from "geojson";
 import type { ExpressionSpecification, GeoJSONSource, Map as LibreMap } from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
 import { isFeatureCollection } from "../../lib/geo";
 import { MAP_PALETTE, rgb, statClasses, type Theme } from "../../lib/theme";
+import { DEFAULT_LAYER_STYLES, resolveStatRamp, type StatFillStyle } from "../../ui/layerStyles";
 import { areaFillAnchor } from "../areaLayers";
 import { CircleDollarSign } from "lucide-react";
 
@@ -24,9 +25,10 @@ const CACHE_LIMIT = 64;
 // Fixed thresholds in 만원/㎡ keep the same colour across districts and zoom levels.
 const DEFAULT_BANDS = [0, 1, 5, 20, 70, 200, 400, 800];
 const SEOUL_BANDS = [0, 30, 100, 250, 400, 650, 1000, 1500];
-function priceScale(theme: Theme, bands: number[]) {
+function priceScale(theme: Theme, bands: number[], style: StatFillStyle) {
   const breaks = [...bands.slice(0, -1).map(String), `${bands.at(-1)}+`, ""];
-  const colors = statClasses(bands.length, MAP_PALETTE[theme].landPrice).map(rgb);
+  const ramp = resolveStatRamp(MAP_PALETTE[theme], style);
+  const colors = statClasses(bands.length, ramp).map(rgb);
   const fill: ExpressionSpecification = [
     "step",
     ["number", ["get", "price"]],
@@ -35,10 +37,6 @@ function priceScale(theme: Theme, bands: number[]) {
   ];
   return { colors, fill, bands, breaks };
 }
-const SCALES = {
-  default: { dark: priceScale("dark", DEFAULT_BANDS), light: priceScale("light", DEFAULT_BANDS) },
-  seoul: { dark: priceScale("dark", SEOUL_BANDS), light: priceScale("light", SEOUL_BANDS) },
-};
 
 type PriceGrid = FeatureCollection<Polygon, { price: number }>;
 type Bounds = [west: number, south: number, east: number, north: number];
@@ -56,6 +54,7 @@ type Props = {
   dock: HTMLDivElement | null;
   regionId: string;
   areaCode: string | null;
+  layerStyle?: StatFillStyle;
 };
 const EMPTY_GRID: PriceGrid = { type: "FeatureCollection", features: [] };
 const LOAD_ERROR = "공시지가를 불러오지 못했습니다.";
@@ -68,10 +67,17 @@ export default function LandPriceOverlay({
   areaCode,
   pointActive,
   theme,
+  layerStyle = DEFAULT_LAYER_STYLES.landPrice,
 }: Props) {
   const seoul = regionId === "seoul";
-  const { colors, fill, bands, breaks } = SCALES[seoul ? "seoul" : "default"][theme];
-  const opacity = seoul ? (muted ? 0.26 : 0.46) : muted ? 0.37 : 0.68;
+  const { colors, fill, bands, breaks } = useMemo(
+    () => priceScale(theme, seoul ? SEOUL_BANDS : DEFAULT_BANDS, layerStyle),
+    [theme, seoul, layerStyle],
+  );
+  const baseOpacity = seoul
+    ? Math.min(1, layerStyle.opacity * 0.64)
+    : layerStyle.opacity;
+  const opacity = muted ? baseOpacity * 0.55 : baseOpacity;
   const [attempt, setAttempt] = useState(0);
   const [scope, setScope] = useState<Scope | null>(null);
   const [indexFailed, setIndexFailed] = useState(false);

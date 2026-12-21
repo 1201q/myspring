@@ -7,6 +7,8 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
+import { DEFAULT_LAYER_STYLES, POI_SIZE_SCALE, type PoiStyle } from "../../ui/layerStyles";
+import { createPoiMarkerImage } from "../../ui/poiCanvas";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
@@ -54,21 +56,6 @@ const CATEGORIES = ["전체", "상설장", "상설·정기 병행", "정기장"]
 type CategoryFilter = (typeof CATEGORIES)[number];
 const EMPTY_MARKETS: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
-function marketMarkerImage(fill: string, outline: string) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 34;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  context.beginPath();
-  context.roundRect(6.5, 6.5, 21, 21, 5);
-  context.fillStyle = fill;
-  context.fill();
-  context.lineWidth = 2.2;
-  context.strokeStyle = outline;
-  context.stroke();
-  return context.getImageData(0, 0, canvas.width, canvas.height);
-}
-
 function marketSubtitle(item: TraditionalMarketProperties) {
   const cycleText = item.cycle && item.cycle !== "매일" ? item.cycle : undefined;
   return [item.type, cycleText].filter(Boolean).join(" · ");
@@ -99,6 +86,7 @@ type Props = {
   theme: Theme;
   boundary?: Polygon | MultiPolygon;
   areaName: string;
+  poiStyle?: PoiStyle;
 };
 
 export default function TraditionalMarketOverlay({
@@ -109,6 +97,7 @@ export default function TraditionalMarketOverlay({
   theme,
   boundary,
   areaName,
+  poiStyle = DEFAULT_LAYER_STYLES.markets,
 }: Props) {
   const [data, setData] = useState<TraditionalMarketData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -286,14 +275,27 @@ export default function TraditionalMarketOverlay({
   useEffect(() => {
     if (!map || !hasData) return;
     const palette = MAP_PALETTE[theme];
-    const marker = marketMarkerImage(palette.marketHex, palette.mapLandHex);
+    const fill = palette.mark[poiStyle.color] ?? palette.marketHex;
+    const marker = createPoiMarkerImage(poiStyle.shape, fill, palette.mapLandHex, { size: 21 });
     if (marker) {
       if (map.hasImage(MARKER_IMAGE_ID)) map.updateImage(MARKER_IMAGE_ID, marker);
       else map.addImage(MARKER_IMAGE_ID, marker, { pixelRatio: 2 });
     }
+    const scale = POI_SIZE_SCALE[poiStyle.size];
+    if (map.getLayer(TRADITIONAL_MARKET_POINTS_ID)) {
+      map.setLayoutProperty(TRADITIONAL_MARKET_POINTS_ID, "icon-size", [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        POINT_ZOOM,
+        0.44 * scale,
+        NAME_ZOOM,
+        0.74 * scale,
+      ]);
+    }
     map.setPaintProperty(LABELS_ID, "text-color", palette.inkHex);
     map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
-  }, [map, hasData, theme]);
+  }, [map, hasData, theme, poiStyle]);
 
   useEffect(() => {
     if (!map || !hasData) return;

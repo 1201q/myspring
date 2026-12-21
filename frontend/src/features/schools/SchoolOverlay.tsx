@@ -7,6 +7,8 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
+import { DEFAULT_LAYER_STYLES, POI_SIZE_SCALE, type PoiStyle } from "../../ui/layerStyles";
+import { createPoiMarkerImage } from "../../ui/poiCanvas";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
@@ -57,27 +59,6 @@ const LEVELS = ["전체", "초등학교", "중학교", "고등학교", "대학"]
 type Level = (typeof LEVELS)[number];
 const EMPTY_SCHOOLS: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
-function schoolMarkerImage(fill: string, outline: string, size: number, hole = false) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 32;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  context.translate(16, 16);
-  context.rotate(Math.PI / 4);
-  context.fillStyle = fill;
-  context.strokeStyle = outline;
-  context.lineWidth = 2;
-  context.fillRect(-size / 2, -size / 2, size, size);
-  context.strokeRect(-size / 2, -size / 2, size, size);
-  if (hole) {
-    context.beginPath();
-    context.arc(0, 0, 2.5, 0, Math.PI * 2);
-    context.fillStyle = outline;
-    context.fill();
-  }
-  return context.getImageData(0, 0, canvas.width, canvas.height);
-}
-
 function schoolTitle(item: SchoolCardItem) {
   return item.kind === "university" ? formatUniversityName(item) : item.name;
 }
@@ -113,6 +94,7 @@ type Props = {
   theme: Theme;
   boundary?: Polygon | MultiPolygon;
   areaName: string;
+  poiStyle?: PoiStyle;
 };
 
 export default function SchoolOverlay({
@@ -123,6 +105,7 @@ export default function SchoolOverlay({
   theme,
   boundary,
   areaName,
+  poiStyle = DEFAULT_LAYER_STYLES.schools,
 }: Props) {
   const [data, setData] = useState<SchoolData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -324,18 +307,34 @@ export default function SchoolOverlay({
   useEffect(() => {
     if (!map || !hasData) return;
     const palette = MAP_PALETTE[theme];
-    for (const [id, color, size, hole] of [
-      [MARKER_IMAGE_ID, palette.schoolHex, 17, false],
-      [UNIVERSITY_MARKER_IMAGE_ID, palette.universityHex, 21, true],
+    const fill = palette.mark[poiStyle.color] ?? palette.schoolHex;
+    for (const [id, size, innerDot] of [
+      [MARKER_IMAGE_ID, 20, false],
+      [UNIVERSITY_MARKER_IMAGE_ID, 24, true],
     ] as const) {
-      const marker = schoolMarkerImage(color, palette.mapLandHex, size, hole);
+      const marker = createPoiMarkerImage(poiStyle.shape, fill, palette.mapLandHex, {
+        size,
+        innerDot,
+      });
       if (!marker) continue;
       if (map.hasImage(id)) map.updateImage(id, marker);
       else map.addImage(id, marker, { pixelRatio: 2 });
     }
+    const scale = POI_SIZE_SCALE[poiStyle.size];
+    if (map.getLayer(SCHOOL_POINTS_ID)) {
+      map.setLayoutProperty(SCHOOL_POINTS_ID, "icon-size", [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        POINT_ZOOM,
+        0.32 * scale,
+        NAME_ZOOM,
+        0.64 * scale,
+      ]);
+    }
     map.setPaintProperty(LABELS_ID, "text-color", palette.inkHex);
     map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
-  }, [map, hasData, theme]);
+  }, [map, hasData, theme, poiStyle]);
 
   useEffect(() => {
     if (!map || !hasData) return;

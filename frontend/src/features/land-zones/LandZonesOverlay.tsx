@@ -50,6 +50,7 @@ type Props = {
   regionId: string;
   areaCode: string | null;
   dock: HTMLDivElement | null;
+  opacity?: number;
 };
 type LoadState = { request: string; status: "shown" | "empty" | "failed" };
 
@@ -61,6 +62,7 @@ export default function LandZonesOverlay({
   areaCode,
   dock,
   pointActive,
+  opacity: styleOpacity = 0.48,
 }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<LoadState | null>(null);
@@ -119,9 +121,12 @@ export default function LandZonesOverlay({
   }, [map, file, request]);
 
   useEffect(() => {
-    if (status === "shown" && map?.getLayer(FILL_LAYER))
-      map.setPaintProperty(FILL_LAYER, "fill-opacity", OPACITY[theme][muted ? "muted" : "normal"]);
-  }, [map, status, theme, muted]);
+    if (status === "shown" && map?.getLayer(FILL_LAYER)) {
+      const ratio = styleOpacity / 0.48;
+      const base = OPACITY[theme][muted ? "muted" : "normal"];
+      map.setPaintProperty(FILL_LAYER, "fill-opacity", Math.min(1, base * ratio));
+    }
+  }, [map, status, theme, muted, styleOpacity]);
 
   const { card, close } = useFillCard(map, FILL_LAYER, "kind", status === "shown" && !pointActive);
   const zone = KINDS.find(({ key }) => key === card?.value);

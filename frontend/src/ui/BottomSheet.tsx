@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import styles from "./BottomSheet.module.css";
 import { useScrollFade } from "./useScrollFade";
 
@@ -14,6 +14,7 @@ type Props = {
   scrim?: boolean;
   variant?: "default" | "layer";
   headerActions?: ReactNode;
+  onBack?: () => void;
 };
 
 /**
@@ -30,6 +31,7 @@ export default function BottomSheet({
   scrim = true,
   variant = "default",
   headerActions,
+  onBack,
 }: Props) {
   const root = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -87,6 +89,16 @@ export default function BottomSheet({
             </button>
           ) : (
             <span className={styles.grab} aria-hidden="true" />
+          )}
+          {onBack && (
+            <button
+              type="button"
+              className="dn-iconbtn"
+              aria-label="레이어 목록으로 돌아가기"
+              onClick={onBack}
+            >
+              <ArrowLeft aria-hidden="true" />
+            </button>
           )}
           <h2>{title}</h2>
           <div className={styles.acts}>

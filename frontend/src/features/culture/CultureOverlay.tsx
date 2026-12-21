@@ -7,6 +7,8 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
+import { DEFAULT_LAYER_STYLES, POI_SIZE_SCALE, type PoiStyle } from "../../ui/layerStyles";
+import { createPoiMarkerImage } from "../../ui/poiCanvas";
 import { CULTURE_POINTS_ID } from "./cultureLayers";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
@@ -34,6 +36,7 @@ type Props = {
   theme: Theme;
   boundary?: Polygon | MultiPolygon;
   areaName: string;
+  poiStyle?: PoiStyle;
 };
 
 export default function CultureOverlay({
@@ -43,6 +46,7 @@ export default function CultureOverlay({
   theme,
   boundary,
   areaName,
+  poiStyle = DEFAULT_LAYER_STYLES.culture,
 }: Props) {
   const [selection, setSelection] = useState<{ point: CardPoint; facilities: Facility[] } | null>(
     null,
@@ -103,20 +107,13 @@ export default function CultureOverlay({
 
   useEffect(() => {
     if (!map || !visible) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 24;
-    const context = canvas.getContext("2d");
-    if (!context) return;
     const palette = MAP_PALETTE[theme];
-    context.beginPath();
-    context.arc(12, 12, 8, 0, Math.PI * 2);
-    context.fillStyle = palette.cultureHex;
-    context.fill();
-    context.strokeStyle = palette.mapLandHex;
-    context.lineWidth = 2;
-    context.stroke();
-    map.addImage(MARKER_ID, context.getImageData(0, 0, 24, 24), { pixelRatio: 2 });
+    const fill = palette.mark[poiStyle.color] ?? palette.cultureHex;
+    const marker = createPoiMarkerImage(poiStyle.shape, fill, palette.mapLandHex, { size: 18 });
+    if (!marker) return;
+    map.addImage(MARKER_ID, marker, { pixelRatio: 2 });
     map.addSource(SOURCE_ID, { type: "geojson", data: visible });
+    const scale = POI_SIZE_SCALE[poiStyle.size];
     map.addLayer({
       id: CULTURE_POINTS_ID,
       type: "symbol",
@@ -126,7 +123,15 @@ export default function CultureOverlay({
         "icon-image": MARKER_ID,
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
-        "icon-size": ["interpolate", ["linear"], ["zoom"], POINT_ZOOM, 0.45, 14, 0.77],
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          POINT_ZOOM,
+          0.45 * scale,
+          14,
+          0.77 * scale,
+        ],
       },
     });
 
@@ -153,7 +158,7 @@ export default function CultureOverlay({
       if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
       if (map.hasImage(MARKER_ID)) map.removeImage(MARKER_ID);
     };
-  }, [map, theme, visible]);
+  }, [map, theme, visible, poiStyle]);
 
   useEffect(() => {
     if (map?.getLayer(CULTURE_POINTS_ID)) {

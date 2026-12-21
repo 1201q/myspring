@@ -37,9 +37,16 @@ type Props = {
   map: LibreMap | null;
   dock: HTMLDivElement | null;
   theme: Theme;
+  opacity?: number;
 };
 
-export default function ElevationOverlay({ muted, map, dock, theme }: Props) {
+export default function ElevationOverlay({
+  muted,
+  map,
+  dock,
+  theme,
+  opacity: styleOpacity = 0.76,
+}: Props) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -88,14 +95,15 @@ export default function ElevationOverlay({ muted, map, dock, theme }: Props) {
 
   useEffect(() => {
     if (map?.getLayer(COLOR_LAYER)) {
+      const ratio = styleOpacity / 0.76;
       map.setPaintProperty(
         COLOR_LAYER,
         "color-relief-opacity",
-        OPACITY[theme] * (muted ? 0.58 : 0.85),
+        Math.min(1, OPACITY[theme] * (muted ? 0.58 : 0.85) * ratio),
       );
       map.setPaintProperty(SHADE_LAYER, "hillshade-exaggeration", muted ? 0.13 : 0.22);
     }
-  }, [map, theme, muted]);
+  }, [map, theme, muted, styleOpacity]);
 
   if (!dock) return null;
   return createPortal(

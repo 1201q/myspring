@@ -48,6 +48,15 @@ import PopulationCard from "../population/PopulationCard";
 import { Grid3x3 } from "lucide-react";
 import { polygonsOf, ringBounds } from "../../lib/geo";
 import { rgb } from "../../lib/theme";
+import type { MapPalette } from "../../lib/theme";
+import {
+  BIZ_SIZE_SCALE,
+  DEFAULT_LAYER_STYLES,
+  resolveBizColors,
+  resolveDongRamp,
+  resolveStatRamp,
+  type LayerStyles,
+} from "../../ui/layerStyles";
 import styles from "./NationalPlayback.module.css";
 import FilterCapsule, { type DongFeature } from "../../ui/FilterCapsule";
 import {
@@ -103,6 +112,8 @@ import type { SgisMetric } from "../sgis/sgisGrid";
 type Props = {
   activeLayer: DockKey | null;
   showFill: boolean;
+  layerStyles?: LayerStyles;
+  onDongSequentialChange?: (sequential: boolean) => void;
   showMarkets: boolean;
   muteFill: boolean;
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
@@ -238,6 +249,8 @@ function progressLabel(value: LoadProgress, name: string): { text: string; perce
 export default function NationalPlayback({
   activeLayer,
   showFill,
+  layerStyles = DEFAULT_LAYER_STYLES,
+  onDongSequentialChange,
   showMarkets,
   muteFill,
   showDongs,
@@ -297,6 +310,9 @@ export default function NationalPlayback({
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [dongMetric, setDongMetric] = useState<DongMetric>("net");
+  useEffect(() => {
+    onDongSequentialChange?.(dongMetric !== "net");
+  }, [dongMetric, onDongSequentialChange]);
   const [populationMetric, setPopulationMetric] = useState<PopulationMetric>("population");
   // 지도 카드(MapCard): 동·읍면동·격자를 가리키면 미리보기, 누르면 고정.
   const [card, setCard] = useState<PlaceCard | null>(null);
@@ -727,7 +743,27 @@ export default function NationalPlayback({
       dongMetric,
     ],
   );
-  const palette = MAP_PALETTE[theme];
+  const basePalette = MAP_PALETTE[theme];
+  const palette = useMemo<MapPalette>(() => {
+    const biz = resolveBizColors(basePalette, layerStyles.biz);
+    return {
+      ...basePalette,
+      open: biz.open,
+      close: biz.close,
+      closeInk: biz.closeInk,
+      dong: resolveDongRamp(basePalette, layerStyles.dong),
+      stat: resolveStatRamp(
+        basePalette,
+        showDongs ? layerStyles.dong.statPalette : layerStyles.population.palette,
+      ),
+    };
+  }, [
+    basePalette,
+    showDongs,
+    layerStyles.biz,
+    layerStyles.dong,
+    layerStyles.population.palette,
+  ]);
   const dongScale = useMemo(
     () =>
       dong.result
@@ -783,13 +819,20 @@ export default function NationalPlayback({
   }, [map]);
   useEffect(() => {
     if (!map) return;
+    const fillAlpha = Math.round(
+      (showPopulation ? layerStyles.population.opacity : layerStyles.dong.opacity) * 255,
+    );
+    const withAlpha = (color: [number, number, number, number]): [number, number, number, number] =>
+      color[3] <= 40 ? color : [color[0], color[1], color[2], fillAlpha];
     const features = showPopulation
       ? populationFeatures?.features.map(({ geometry, properties }) => ({
           type: "Feature" as const,
           geometry,
           properties: {
             color: rgba(
-              populationColor(properties.value, populationScale, populationMetric, palette),
+              withAlpha(
+                populationColor(properties.value, populationScale, populationMetric, palette),
+              ),
             ),
           },
         }))
@@ -799,9 +842,11 @@ export default function NationalPlayback({
             geometry,
             properties: {
               color: rgba(
-                dongMetric === "net"
-                  ? dongColor(properties, dongScale, palette)
-                  : dongLedgerColor(properties.metricValue, dongLedgerScaleValue, palette),
+                withAlpha(
+                  dongMetric === "net"
+                    ? dongColor(properties, dongScale, palette)
+                    : dongLedgerColor(properties.metricValue, dongLedgerScaleValue, palette),
+                ),
               ),
             },
           }))
@@ -823,6 +868,8 @@ export default function NationalPlayback({
     populationScale,
     populationMetric,
     palette,
+    layerStyles.dong.opacity,
+    layerStyles.population.opacity,
   ]);
   useEffect(() => {
     if (!map) return;
@@ -941,8 +988,10 @@ export default function NationalPlayback({
   }, [map, visibleSgisGrid, sgisMetric, sgisMeters, palette, muteFill]);
   useEffect(() => {
     if (!overlay.current) return;
+    const darkBiz = resolveBizColors(MAP_PALETTE.dark, layerStyles.biz);
+    const bizScale = BIZ_SIZE_SCALE[layerStyles.biz.size];
     const openColor: Color = showElevation
-      ? [...MAP_PALETTE.dark.open, 255]
+      ? [...darkBiz.open, 255]
       : [...palette.open, boostPoints ? 255 : 190];
     const closeColor: Color = showElevation
       ? [255, 192, 131, 255]
@@ -1172,20 +1221,21 @@ export default function NationalPlayback({
                   opacity: pointOpacity,
                   autoHighlight: pointOpacity < 1,
                   highlightColor: [...palette.accent, 230],
-                  getRadius: 16,
-                  radiusMinPixels: boostPoints
-                    ? kind === 0
-                      ? 2
-                      : 1.6
-                    : pointOpacity < 1
-                      ? 1.25
-                      : 1.5,
-                  radiusMaxPixels: 6,
+                  getRadius: 16 * bizScale,
+                  radiusMinPixels:
+                    (boostPoints
+                      ? kind === 0
+                        ? 2
+                        : 1.6
+                      : pointOpacity < 1
+                        ? 1.25
+                        : 1.5) * bizScale,
+                  radiusMaxPixels: 6 * bizScale,
                   getFillColor: kind === 0 ? openColor : [0, 0, 0, 0],
                   getLineColor: kind === 0 ? openOutline : closeColor,
                   updateTriggers: {
-                    getFillColor: [palette, showElevation, boostPoints],
-                    getLineColor: [palette, showElevation, showMarkets],
+                    getFillColor: [palette, showElevation, boostPoints, layerStyles.biz],
+                    getLineColor: [palette, showElevation, showMarkets, layerStyles.biz],
                   },
                   lineWidthUnits: "pixels",
                   getLineWidth: showElevation
@@ -1276,6 +1326,7 @@ export default function NationalPlayback({
     sgisMetric,
     sgisYear,
     sgisMeters,
+    layerStyles.biz,
   ]);
   useEffect(() => {
     onClearSelection();
@@ -1674,6 +1725,7 @@ export default function NationalPlayback({
         theme={theme}
         boundary={selectedGeometry}
         areaName={areaName}
+        poiStyle={layerStyles.schools}
       />
       <HospitalOverlay
         muted={activeLayer !== null && activeLayer !== "hospitals"}
@@ -1683,6 +1735,7 @@ export default function NationalPlayback({
         theme={theme}
         boundary={selectedGeometry}
         areaName={areaName}
+        poiStyle={layerStyles.hospitals}
       />
       <TraditionalMarketOverlay
         muted={activeLayer !== null && activeLayer !== "markets"}
@@ -1692,6 +1745,7 @@ export default function NationalPlayback({
         theme={theme}
         boundary={selectedGeometry}
         areaName={areaName}
+        poiStyle={layerStyles.markets}
       />
       {showCulture && (
         <CultureOverlay
@@ -1701,6 +1755,7 @@ export default function NationalPlayback({
           theme={theme}
           boundary={selectedGeometry}
           areaName={areaName}
+          poiStyle={layerStyles.culture}
         />
       )}
       {menuSlots?.population &&

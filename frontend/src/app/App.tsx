@@ -41,6 +41,12 @@ import type { RankTab } from "../ui/RankPanel";
 import { DISPLAY_CATEGORIES } from "../data/displayCategories";
 import { MAP_PALETTE, mutedBasemapPaint } from "../lib/theme";
 import type { Theme } from "../lib/theme";
+import {
+  cloneDefaultStyles,
+  loadLayerStyles,
+  saveLayerStyles,
+  type LayerStyles,
+} from "../ui/layerStyles";
 
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
 maplibregl.setWorkerUrl(mapWorkerUrl);
@@ -73,8 +79,14 @@ export default function App() {
   const [playbackMonth, setPlaybackMonth] = useState<number | null>(null);
   const [regionBounds, setRegionBounds] = useState<[number, number, number, number] | null>(null);
   const mobile = useIsMobile();
-  // 레이어 패널, 하위 컨트롤 슬롯, 틀 없는 범례.
+  // 레이어 패널, 레이어 스타일, 하위 컨트롤 슬롯, 틀 없는 범례.
   const [layers, setLayers] = useState<LayerState>(DEFAULT_LAYERS);
+  const [layerStyles, setLayerStyles] = useState<LayerStyles>(loadLayerStyles);
+  const [dongSequential, setDongSequential] = useState(false);
+  const handleLayerStylesChange = useCallback((next: LayerStyles) => {
+    setLayerStyles(next);
+    saveLayerStyles(next);
+  }, []);
   const showElevation = layers.elevation;
   const [layerOpen, setLayerOpen] = useState(
     () => typeof window !== "undefined" && window.innerWidth > 760,
@@ -169,7 +181,10 @@ export default function App() {
       setDockTab(key as DockKey);
     }
   };
-  const resetLayers = () => setLayers(DEFAULT_LAYERS);
+  const resetLayers = () => {
+    setLayers(DEFAULT_LAYERS);
+    handleLayerStylesChange(cloneDefaultStyles());
+  };
   const activeLayerCount = countActiveMapLayers(layers);
   const desktopLayerOpen = !mobile && layerOpen;
   const openLayerMenu = useCallback(
@@ -433,18 +448,31 @@ export default function App() {
   const above = hoverPoint && hoverPoint.y > popupHeight / 2;
   const detailTop = above && selected && locationIds.length > 1 ? listTop : null;
 
+  const paletteScopeClass = [
+    layerStyles.biz.palette === "safe" ? "biz-safe" : "",
+    layers.dong && !dongSequential && layerStyles.dong.palette === "safe" ? "pal-safe" : "",
+    (layers.dong && dongSequential && layerStyles.dong.statPalette === "violet") ||
+    (layers.population && layerStyles.population.palette === "violet") ||
+    (layers.landPrice && layerStyles.landPrice.palette === "violet")
+      ? "pal-violet"
+      : "",
+    (layers.dong && dongSequential && layerStyles.dong.statPalette === "gray") ||
+    (layers.population && layerStyles.population.palette === "gray") ||
+    (layers.landPrice && layerStyles.landPrice.palette === "gray")
+      ? "pal-gray"
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <main className={styles.app} data-theme={theme} data-playback="true">
       <section className={styles["map-panel"]} aria-label="전국 인허가 지도">
-        <div
-          ref={container}
-          className={styles.map}
-          onPointerLeave={() => hoverLocation(null, 0, 0)}
-        />
-        <div className="dn-mapfade" aria-hidden="true" />
-        <h1 className="visually-hidden">동네의 기록</h1>
         <LayerPanel
           layers={layers}
+          layerStyles={layerStyles}
+          onLayerStylesChange={handleLayerStylesChange}
+          dongSequential={dongSequential}
           onToggle={toggleLayer}
           onSelectFill={selectFillLayer}
           onReset={resetLayers}
@@ -455,6 +483,14 @@ export default function App() {
           scrollToSection={layerScroll}
           onSubSlot={handleSubSlot}
         />
+        <div className={paletteScopeClass || undefined} style={{ display: "contents" }}>
+        <div
+          ref={container}
+          className={styles.map}
+          onPointerLeave={() => hoverLocation(null, 0, 0)}
+        />
+        <div className="dn-mapfade" aria-hidden="true" />
+        <h1 className="visually-hidden">동네의 기록</h1>
         <MapRail
           map={mapInstance}
           theme={theme}
@@ -478,6 +514,7 @@ export default function App() {
             map={mapInstance}
             dock={dockOpen && activeDockTab === "elevation" ? dockBody : null}
             theme={theme}
+            opacity={layerStyles.elevation.opacity}
           />
         )}
         {layers.landZones && (
@@ -490,6 +527,7 @@ export default function App() {
             regionId={playbackRegionId}
             areaCode={areaCode}
             dock={dockOpen && activeDockTab === "landZones" ? dockBody : null}
+            opacity={layerStyles.landZones.opacity}
           />
         )}
         {layers.landPrice && (
@@ -502,6 +540,7 @@ export default function App() {
             regionId={playbackRegionId}
             areaCode={areaCode}
             dock={dockOpen && activeDockTab === "landPrice" ? dockBody : null}
+            layerStyle={layerStyles.landPrice}
           />
         )}
         {layers.commercialRent && (
@@ -539,6 +578,8 @@ export default function App() {
             <NationalPlayback
               activeLayer={activeDockTab === "subway" ? null : activeDockTab}
               showFill={FILL_KEYS.some((key) => layers[key])}
+              layerStyles={layerStyles}
+              onDongSequentialChange={setDongSequential}
               showMarkets={layers.commercialRent}
               muteFill={muteFill}
               showDongs={layers.dong}
@@ -737,6 +778,7 @@ export default function App() {
               )}
             </article>
           )}
+        </div>
         </div>
       </section>
     </main>

@@ -1,8 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 import { Info, Layers, ListOrdered, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
 import type { LayerKey, LayerState } from "./layers";
 import { DEFAULT_LAYERS, FILL_KEYS } from "./layers";
+import {
+  DEFAULT_LAYER_STYLES,
+  MARK_COLORS,
+  SIZE_OPTIONS,
+  formatOpacityPct,
+  isAllDefaultStyles,
+  isDefaultLayerStyle,
+  styleTargetTitle,
+} from "./layerStyles";
+import type { FillStyleKey, LayerStyles, PoiStyleKey, StyleTargetKey } from "./layerStyles";
+import LayerStylePopover, { LayerStyleContent } from "./LayerStylePopover";
+import PoiShapeIcon from "./PoiShapeIcon";
 import styles from "./LayerPanel.module.css";
 import { useIsMobile } from "./useIsMobile";
 import { useScrollFade } from "./useScrollFade";
@@ -18,14 +31,68 @@ const FILL_OPTIONS: { key: LayerKey | null; label: string }[] = [
   { key: null, label: "없음" },
 ];
 
-const POI_ITEMS: { key: LayerKey; label: string; color: string }[] = [
-  { key: "schools", label: "학교", color: "var(--poi-school)" },
-  { key: "hospitals", label: "종합병원", color: "var(--poi-hospital)" },
-  { key: "markets", label: "전통시장", color: "var(--poi-market)" },
-  ...(import.meta.env.DEV
-    ? [{ key: "culture" as const, label: "문화시설", color: "var(--poi-culture)" }]
-    : []),
+const POI_ITEMS: { key: PoiStyleKey; label: string }[] = [
+  { key: "schools", label: "학교" },
+  { key: "hospitals", label: "종합병원" },
+  { key: "markets", label: "전통시장" },
+  ...(import.meta.env.DEV ? [{ key: "culture" as const, label: "문화시설" }] : []),
 ];
+
+const MARK_VAR = Object.fromEntries(MARK_COLORS.map((c) => [c.key, c.cssVar])) as Record<
+  string,
+  string
+>;
+
+function statStripVars(pal: "blue" | "violet" | "gray"): string[] {
+  if (pal === "violet") {
+    return [
+      "var(--stat-violet-1)",
+      "var(--stat-violet-2)",
+      "var(--stat-violet-3)",
+      "var(--stat-violet-4)",
+      "var(--stat-violet-5)",
+    ];
+  }
+  if (pal === "gray") {
+    return [
+      "var(--stat-gray-1)",
+      "var(--stat-gray-2)",
+      "var(--stat-gray-3)",
+      "var(--stat-gray-4)",
+      "var(--stat-gray-5)",
+    ];
+  }
+  return ["var(--stat-1)", "var(--stat-2)", "var(--stat-3)", "var(--stat-4)", "var(--stat-5)"];
+}
+
+function fillStripVars(
+  fill: FillStyleKey,
+  layerStyles: LayerStyles,
+  dongSequential: boolean,
+): string[] | null {
+  if (fill === "dong") {
+    if (dongSequential) return statStripVars(layerStyles.dong.statPalette);
+    return layerStyles.dong.palette === "safe"
+      ? [
+          "var(--dong-safe-neg-3)",
+          "var(--dong-safe-neg-2)",
+          "var(--dong-safe-even)",
+          "var(--dong-safe-pos-2)",
+          "var(--dong-safe-pos-3)",
+        ]
+      : [
+          "var(--dong-neg-3)",
+          "var(--dong-neg-2)",
+          "var(--dong-even)",
+          "var(--dong-pos-2)",
+          "var(--dong-pos-3)",
+        ];
+  }
+  if (fill === "population" || fill === "landPrice") {
+    return statStripVars(layerStyles[fill].palette);
+  }
+  return null;
+}
 
 const SUB_KEYS: LayerKey[] = [
   "dong",
@@ -59,6 +126,9 @@ export function isDefaultLayers(layers: LayerState): boolean {
 
 type Props = {
   layers: LayerState;
+  layerStyles: LayerStyles;
+  onLayerStylesChange: (next: LayerStyles) => void;
+  dongSequential?: boolean;
   onToggle: (key: LayerKey) => void;
   onSelectFill: (key: LayerKey | null) => void;
   onReset: () => void;
@@ -71,11 +141,14 @@ type Props = {
 };
 
 /**
- * Right-side LayerPanel and top-right trigger button (design system v2 c3: LayerPanel).
+ * Right-side LayerPanel and top-right trigger button (design system v4: LayerPanel + LayerStyle).
  * On phones, opens inside a scrimless BottomSheet so the map stays visible above it.
  */
 export default function LayerPanel({
   layers,
+  layerStyles,
+  onLayerStylesChange,
+  dongSequential = false,
   onToggle,
   onSelectFill,
   onReset,
@@ -90,10 +163,39 @@ export default function LayerPanel({
   const bodyRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [showNote, setShowNote] = useState(false);
+  const [styleTarget, setStyleTarget] = useState<StyleTargetKey | null>(null);
+  const [styleAnchorTop, setStyleAnchorTop] = useState(64);
 
   const activeCount = countActiveMapLayers(layers);
-  const activeFill = FILL_KEYS.find((k) => layers[k]) ?? null;
-  const isDefault = isDefaultLayers(layers);
+  const activeFill = (FILL_KEYS.find((k) => layers[k]) ?? null) as FillStyleKey | null;
+  const isDefault = isDefaultLayers(layers) && isAllDefaultStyles(layerStyles);
+
+  // Clear open style target if panel closes or the target layer is turned off.
+  const activeStyleTarget: StyleTargetKey | null = (() => {
+    if (!styleTarget) return null;
+    if (!mobile && !open) return null;
+    if (mobile && !mobileOpen) return null;
+    if (styleTarget === "biz") return "biz";
+    if (!layers[styleTarget]) return null;
+    return styleTarget;
+  })();
+
+  const openStyle = (target: StyleTargetKey, event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (activeStyleTarget === target) {
+      setStyleTarget(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    setStyleAnchorTop(Math.max(14, rect.top - 8));
+    setStyleTarget(target);
+  };
+
+  const resetSingleStyle = (target: StyleTargetKey) => {
+    onLayerStylesChange({
+      ...layerStyles,
+      [target]: { ...DEFAULT_LAYER_STYLES[target] },
+    });
+  };
 
   useScrollFade(bodyRef, [open, mobile, layers, showNote]);
 
@@ -116,17 +218,52 @@ export default function LayerPanel({
   }, [onSubSlot]);
 
   const resetButton = !isDefault ? (
-    <button type="button" className={styles.reset} onClick={onReset}>
+    <button
+      type="button"
+      className={styles.reset}
+      onClick={() => {
+        setStyleTarget(null);
+        onReset();
+      }}
+    >
       초기화
     </button>
   ) : null;
+
+  const fillStrip = activeFill ? fillStripVars(activeFill, layerStyles, dongSequential) : null;
+  const bizSizeLabel = SIZE_OPTIONS.find((s) => s.key === layerStyles.biz.size)?.label ?? "보통";
+  const bizOpenVar = layerStyles.biz.palette === "safe" ? "var(--dong-safe-pos-3)" : "var(--open)";
+  const bizCloseVar =
+    layerStyles.biz.palette === "safe" ? "var(--dong-safe-neg-3)" : "var(--close)";
 
   const sections = (
     <>
       <section className={styles.sec} data-section="fill" aria-label="배경 지도">
         <div className={styles.secHead}>
           <span>배경 지도</span>
-          <small>하나만 선택</small>
+          <span className={styles.secTools}>
+            {activeFill ? (
+              <button
+                type="button"
+                data-style-trigger="true"
+                className={`${styles.styleBtn} ${styles.styleBtnFill}`}
+                aria-expanded={activeStyleTarget === activeFill}
+                aria-label="배경 지도 스타일"
+                onClick={(e) => openStyle(activeFill, e)}
+              >
+                {fillStrip && (
+                  <span className={styles.strip} aria-hidden="true">
+                    {fillStrip.map((v, i) => (
+                      <i key={i} style={{ background: v }} />
+                    ))}
+                  </span>
+                )}
+                <span className="dn-num">{formatOpacityPct(layerStyles[activeFill].opacity)}</span>
+              </button>
+            ) : (
+              <small>하나만 선택</small>
+            )}
+          </span>
         </div>
         <div className={styles.fillgrid} role="radiogroup" aria-label="배경 지도">
           {FILL_OPTIONS.map(({ key, label }) => {
@@ -184,21 +321,41 @@ export default function LayerPanel({
           <span>주변 시설</span>
           <small>여러 개</small>
         </div>
-        {POI_ITEMS.map(({ key, label, color }) => {
+        {POI_ITEMS.map(({ key, label }) => {
           const on = layers[key];
+          const poiStyle = layerStyles[key];
+          const colorVar = MARK_VAR[poiStyle.color] ?? "var(--mark-blue)";
           return (
             <div key={key}>
-              <button
-                type="button"
-                className={styles.row}
-                role="switch"
-                aria-checked={on}
-                onClick={() => onToggle(key)}
-              >
-                <span className={styles.dot} style={{ background: color }} aria-hidden="true" />
-                <span className={styles.lbl}>{label}</span>
-                <span className="dn-switch" aria-hidden="true" />
-              </button>
+              <div className={styles.rowGroup}>
+                {on ? (
+                  <button
+                    type="button"
+                    data-style-trigger="true"
+                    className={`${styles.styleBtn} ${styles.styleBtnMark}`}
+                    aria-expanded={activeStyleTarget === key}
+                    aria-label={`${label} 스타일`}
+                    title={`${label} 스타일`}
+                    onClick={(e) => openStyle(key, e)}
+                  >
+                    <PoiShapeIcon shape={poiStyle.shape} color={colorVar} size={11} />
+                  </button>
+                ) : (
+                  <span className={styles.dimMark} aria-hidden="true">
+                    <PoiShapeIcon shape={poiStyle.shape} color={colorVar} size={11} />
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={styles.rowSw}
+                  role="switch"
+                  aria-checked={on}
+                  onClick={() => onToggle(key)}
+                >
+                  <span className={styles.lbl}>{label}</span>
+                  <span className="dn-switch" aria-hidden="true" />
+                </button>
+              </div>
               {on && <div className={styles.sub} ref={bindSubSlot[key]} />}
             </div>
           );
@@ -208,6 +365,23 @@ export default function LayerPanel({
       <section className={styles.sec} data-section="display" aria-label="표시">
         <div className={styles.secHead}>
           <span>표시</span>
+        </div>
+        <div className={styles.rowStatic}>
+          <span className={styles.lbl}>개업·폐업 점</span>
+          <button
+            type="button"
+            data-style-trigger="true"
+            className={`${styles.styleBtn} ${styles.styleBtnFill}`}
+            aria-expanded={activeStyleTarget === "biz"}
+            aria-label="개업·폐업 점 스타일"
+            onClick={(e) => openStyle("biz", e)}
+          >
+            <span className={styles.bizPair} aria-hidden="true">
+              <i className={styles.bizDot} style={{ background: bizOpenVar }} />
+              <i className={styles.bizRing} style={{ borderColor: bizCloseVar }} />
+            </span>
+            <span>{bizSizeLabel}</span>
+          </button>
         </div>
         <button
           type="button"
@@ -250,6 +424,42 @@ export default function LayerPanel({
 
   if (mobile) {
     if (!mobileOpen) return null;
+    if (activeStyleTarget) {
+      const targetDefault = isDefaultLayerStyle(layerStyles, activeStyleTarget);
+      return (
+        <BottomSheet
+          id="layer-panel"
+          title={`${styleTargetTitle(activeStyleTarget)} 스타일`}
+          variant="layer"
+          scrim={false}
+          onBack={() => setStyleTarget(null)}
+          headerActions={
+            !targetDefault ? (
+              <button
+                type="button"
+                className={styles.reset}
+                onClick={() => resetSingleStyle(activeStyleTarget)}
+              >
+                기본값
+              </button>
+            ) : null
+          }
+          onClose={() => {
+            setStyleTarget(null);
+            onMobileOpenChange(false);
+          }}
+        >
+          <LayerStyleContent
+            target={activeStyleTarget}
+            layerStyles={layerStyles}
+            layers={layers}
+            dongSequential={dongSequential}
+            onChange={onLayerStylesChange}
+            mobile
+          />
+        </BottomSheet>
+      );
+    }
     return (
       <BottomSheet
         id="layer-panel"
@@ -257,7 +467,10 @@ export default function LayerPanel({
         variant="layer"
         scrim={false}
         headerActions={resetButton}
-        onClose={() => onMobileOpenChange(false)}
+        onClose={() => {
+          setStyleTarget(null);
+          onMobileOpenChange(false);
+        }}
       >
         <div className={styles.mobileBody}>{sections}</div>
       </BottomSheet>
@@ -303,6 +516,19 @@ export default function LayerPanel({
             {sections}
           </div>
         </aside>
+      )}
+
+      {open && activeStyleTarget && (
+        <LayerStylePopover
+          target={activeStyleTarget}
+          anchorTop={styleAnchorTop}
+          layerStyles={layerStyles}
+          layers={layers}
+          dongSequential={dongSequential}
+          onChange={onLayerStylesChange}
+          onResetTarget={resetSingleStyle}
+          onClose={() => setStyleTarget(null)}
+        />
       )}
     </>
   );
