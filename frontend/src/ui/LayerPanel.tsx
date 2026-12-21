@@ -13,7 +13,13 @@ import {
   isDefaultLayerStyle,
   styleTargetTitle,
 } from "./layerStyles";
-import type { FillStyleKey, LayerStyles, PoiStyleKey, StyleTargetKey } from "./layerStyles";
+import type {
+  FillStyleKey,
+  LayerStyles,
+  PoiStyleKey,
+  StatPalette,
+  StyleTargetKey,
+} from "./layerStyles";
 import LayerStylePopover, { LayerStyleContent } from "./LayerStylePopover";
 import PoiShapeIcon from "./PoiShapeIcon";
 import styles from "./LayerPanel.module.css";
@@ -43,7 +49,7 @@ const MARK_VAR = Object.fromEntries(MARK_COLORS.map((c) => [c.key, c.cssVar])) a
   string
 >;
 
-function statStripVars(pal: "blue" | "violet" | "gray"): string[] {
+function statStripVars(pal: StatPalette): string[] {
   if (pal === "violet") {
     return [
       "var(--stat-violet-1)",
@@ -51,6 +57,33 @@ function statStripVars(pal: "blue" | "violet" | "gray"): string[] {
       "var(--stat-violet-3)",
       "var(--stat-violet-4)",
       "var(--stat-violet-5)",
+    ];
+  }
+  if (pal === "emerald") {
+    return [
+      "var(--stat-emerald-1)",
+      "var(--stat-emerald-2)",
+      "var(--stat-emerald-3)",
+      "var(--stat-emerald-4)",
+      "var(--stat-emerald-5)",
+    ];
+  }
+  if (pal === "amber") {
+    return [
+      "var(--stat-amber-1)",
+      "var(--stat-amber-2)",
+      "var(--stat-amber-3)",
+      "var(--stat-amber-4)",
+      "var(--stat-amber-5)",
+    ];
+  }
+  if (pal === "rose") {
+    return [
+      "var(--stat-rose-1)",
+      "var(--stat-rose-2)",
+      "var(--stat-rose-3)",
+      "var(--stat-rose-4)",
+      "var(--stat-rose-5)",
     ];
   }
   if (pal === "gray") {
@@ -72,21 +105,40 @@ function fillStripVars(
 ): string[] | null {
   if (fill === "dong") {
     if (dongSequential) return statStripVars(layerStyles.dong.statPalette);
-    return layerStyles.dong.palette === "safe"
-      ? [
-          "var(--dong-safe-neg-3)",
-          "var(--dong-safe-neg-2)",
-          "var(--dong-safe-even)",
-          "var(--dong-safe-pos-2)",
-          "var(--dong-safe-pos-3)",
-        ]
-      : [
-          "var(--dong-neg-3)",
-          "var(--dong-neg-2)",
-          "var(--dong-even)",
-          "var(--dong-pos-2)",
-          "var(--dong-pos-3)",
-        ];
+    if (layerStyles.dong.palette === "safe") {
+      return [
+        "var(--dong-safe-neg-3)",
+        "var(--dong-safe-neg-2)",
+        "var(--dong-safe-even)",
+        "var(--dong-safe-pos-2)",
+        "var(--dong-safe-pos-3)",
+      ];
+    }
+    if (layerStyles.dong.palette === "mintRose") {
+      return [
+        "var(--dong-mintrose-neg-3)",
+        "var(--dong-mintrose-neg-2)",
+        "var(--dong-mintrose-even)",
+        "var(--dong-mintrose-pos-2)",
+        "var(--dong-mintrose-pos-3)",
+      ];
+    }
+    if (layerStyles.dong.palette === "indigoAmber") {
+      return [
+        "var(--dong-indigoamber-neg-3)",
+        "var(--dong-indigoamber-neg-2)",
+        "var(--dong-indigoamber-even)",
+        "var(--dong-indigoamber-pos-2)",
+        "var(--dong-indigoamber-pos-3)",
+      ];
+    }
+    return [
+      "var(--dong-neg-3)",
+      "var(--dong-neg-2)",
+      "var(--dong-even)",
+      "var(--dong-pos-2)",
+      "var(--dong-pos-3)",
+    ];
   }
   if (fill === "population" || fill === "landPrice") {
     return statStripVars(layerStyles[fill].palette);

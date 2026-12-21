@@ -45,9 +45,14 @@ export type MapPalette = {
   /** neg-3, neg-2, neg-1, even, pos-1, pos-2, pos-3 */
   dong: DongRamp;
   dongSafe: DongRamp;
+  dongMintRose: DongRamp;
+  dongIndigoAmber: DongRamp;
   dongEmpty: [number, number, number, number];
   stat: ColorRamp;
   statViolet: ColorRamp;
+  statEmerald: ColorRamp;
+  statAmber: ColorRamp;
+  statRose: ColorRamp;
   statGray: ColorRamp;
   landPrice: ColorRamp;
   commercialRent: ColorRamp;
@@ -112,6 +117,24 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [42, 95, 158],
       [77, 155, 245],
     ],
+    dongMintRose: [
+      [240, 86, 125],
+      [168, 59, 88],
+      [89, 37, 53],
+      [51, 51, 61],
+      [28, 71, 56],
+      [26, 138, 99],
+      [41, 207, 150],
+    ],
+    dongIndigoAmber: [
+      [245, 166, 35],
+      [173, 115, 27],
+      [92, 65, 25],
+      [51, 51, 61],
+      [40, 43, 87],
+      [70, 77, 176],
+      [110, 119, 247],
+    ],
     dongEmpty: [110, 125, 133, 26],
     stat: DARK_LAND_PRICE,
     statViolet: [
@@ -120,6 +143,27 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [91, 67, 163],
       [122, 91, 212],
       [154, 124, 246],
+    ],
+    statEmerald: [
+      [20, 46, 39],
+      [25, 77, 63],
+      [31, 114, 92],
+      [37, 157, 125],
+      [46, 201, 159],
+    ],
+    statAmber: [
+      [54, 36, 20],
+      [91, 58, 25],
+      [140, 86, 30],
+      [194, 118, 34],
+      [245, 158, 11],
+    ],
+    statRose: [
+      [56, 25, 36],
+      [97, 36, 58],
+      [148, 50, 84],
+      [201, 68, 113],
+      [244, 98, 146],
     ],
     statGray: [
       [38, 38, 46],
@@ -200,6 +244,24 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [111, 163, 220],
       [47, 104, 184],
     ],
+    dongMintRose: [
+      [196, 40, 86],
+      [232, 122, 152],
+      [246, 196, 209],
+      [200, 206, 207],
+      [188, 234, 216],
+      [93, 201, 162],
+      [15, 143, 100],
+    ],
+    dongIndigoAmber: [
+      [184, 109, 6],
+      [230, 166, 64],
+      [247, 219, 168],
+      [200, 206, 207],
+      [207, 211, 246],
+      [131, 140, 230],
+      [63, 72, 196],
+    ],
     dongEmpty: [110, 125, 133, 26],
     stat: LIGHT_LAND_PRICE,
     statViolet: [
@@ -208,6 +270,27 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [172, 149, 224],
       [127, 96, 204],
       [91, 63, 176],
+    ],
+    statEmerald: [
+      [234, 246, 242],
+      [194, 232, 220],
+      [127, 209, 184],
+      [46, 171, 136],
+      [15, 122, 95],
+    ],
+    statAmber: [
+      [253, 243, 228],
+      [249, 220, 175],
+      [242, 185, 99],
+      [220, 130, 24],
+      [166, 86, 8],
+    ],
+    statRose: [
+      [252, 236, 241],
+      [248, 202, 216],
+      [239, 148, 177],
+      [219, 77, 123],
+      [168, 36, 82],
     ],
     statGray: [
       [238, 240, 242],

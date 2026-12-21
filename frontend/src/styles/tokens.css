@@ -55,6 +55,20 @@
   --dong-safe-pos-1: #1f3550;
   --dong-safe-pos-2: #2a5f9e;
   --dong-safe-pos-3: #4d9bf5;
+  --dong-mintrose-neg-3: #f0567d;
+  --dong-mintrose-neg-2: #a83b58;
+  --dong-mintrose-neg-1: #592535;
+  --dong-mintrose-even: var(--dong-even);
+  --dong-mintrose-pos-1: #1c4738;
+  --dong-mintrose-pos-2: #1a8a63;
+  --dong-mintrose-pos-3: #29cf96;
+  --dong-indigoamber-neg-3: #f5a623;
+  --dong-indigoamber-neg-2: #ad731b;
+  --dong-indigoamber-neg-1: #5c4119;
+  --dong-indigoamber-even: var(--dong-even);
+  --dong-indigoamber-pos-1: #282b57;
+  --dong-indigoamber-pos-2: #464db0;
+  --dong-indigoamber-pos-3: #6e77f7;
   --stat-1: #1c2a40;
   --stat-2: #21406e;
   --stat-3: #255aa3;
@@ -74,6 +88,21 @@
   --stat-gray-3: #565663;
   --stat-gray-4: #7c7c8a;
   --stat-gray-5: #a9a9b6;
+  --stat-emerald-1: #142e27;
+  --stat-emerald-2: #194d3f;
+  --stat-emerald-3: #1f725c;
+  --stat-emerald-4: #259d7d;
+  --stat-emerald-5: #2ec99f;
+  --stat-amber-1: #362414;
+  --stat-amber-2: #5b3a19;
+  --stat-amber-3: #8c561e;
+  --stat-amber-4: #c27622;
+  --stat-amber-5: #f59e0b;
+  --stat-rose-1: #381924;
+  --stat-rose-2: #61243a;
+  --stat-rose-3: #943254;
+  --stat-rose-4: #c94471;
+  --stat-rose-5: #f46292;
   --context-line: rgba(242, 244, 246, 0.55);
   --context-line-strong: rgba(242, 244, 246, 0.85);
   --poi-school: #3b82f6;
@@ -177,6 +206,20 @@
   --dong-safe-pos-1: #c6d9f0;
   --dong-safe-pos-2: #6fa3dc;
   --dong-safe-pos-3: #2f68b8;
+  --dong-mintrose-neg-3: #c42856;
+  --dong-mintrose-neg-2: #e87a98;
+  --dong-mintrose-neg-1: #f6c4d1;
+  --dong-mintrose-even: var(--dong-even);
+  --dong-mintrose-pos-1: #bcead8;
+  --dong-mintrose-pos-2: #5dc9a2;
+  --dong-mintrose-pos-3: #0f8f64;
+  --dong-indigoamber-neg-3: #b86d06;
+  --dong-indigoamber-neg-2: #e6a640;
+  --dong-indigoamber-neg-1: #f7dba8;
+  --dong-indigoamber-even: var(--dong-even);
+  --dong-indigoamber-pos-1: #cfd3f6;
+  --dong-indigoamber-pos-2: #838ce6;
+  --dong-indigoamber-pos-3: #3f48c4;
   --stat-1: #edf2f8;
   --stat-2: #c7dbf2;
   --stat-3: #8bb4e8;
@@ -196,6 +239,21 @@
   --stat-gray-3: #a3abb2;
   --stat-gray-4: #6f7880;
   --stat-gray-5: #434a51;
+  --stat-emerald-1: #eaf6f2;
+  --stat-emerald-2: #c2e8dc;
+  --stat-emerald-3: #7fd1b8;
+  --stat-emerald-4: #2eab88;
+  --stat-emerald-5: #0f7a5f;
+  --stat-amber-1: #fdf3e4;
+  --stat-amber-2: #f9dcaf;
+  --stat-amber-3: #f2b963;
+  --stat-amber-4: #dc8218;
+  --stat-amber-5: #a65608;
+  --stat-rose-1: #fcecf1;
+  --stat-rose-2: #f8cad8;
+  --stat-rose-3: #ef94b1;
+  --stat-rose-4: #db4d7b;
+  --stat-rose-5: #a82452;
   --context-line: rgba(17, 24, 39, 0.5);
   --context-line-strong: rgba(17, 24, 39, 0.78);
   --poi-school: #3b82f6;
@@ -308,12 +366,49 @@
   --dong-pos-2: var(--dong-safe-pos-2);
   --dong-pos-3: var(--dong-safe-pos-3);
 }
+.pal-mintrose {
+  --dong-neg-3: var(--dong-mintrose-neg-3);
+  --dong-neg-2: var(--dong-mintrose-neg-2);
+  --dong-neg-1: var(--dong-mintrose-neg-1);
+  --dong-pos-1: var(--dong-mintrose-pos-1);
+  --dong-pos-2: var(--dong-mintrose-pos-2);
+  --dong-pos-3: var(--dong-mintrose-pos-3);
+}
+.pal-indigoamber {
+  --dong-neg-3: var(--dong-indigoamber-neg-3);
+  --dong-neg-2: var(--dong-indigoamber-neg-2);
+  --dong-neg-1: var(--dong-indigoamber-neg-1);
+  --dong-pos-1: var(--dong-indigoamber-pos-1);
+  --dong-pos-2: var(--dong-indigoamber-pos-2);
+  --dong-pos-3: var(--dong-indigoamber-pos-3);
+}
 .pal-violet {
   --stat-1: var(--stat-violet-1);
   --stat-2: var(--stat-violet-2);
   --stat-3: var(--stat-violet-3);
   --stat-4: var(--stat-violet-4);
   --stat-5: var(--stat-violet-5);
+}
+.pal-emerald {
+  --stat-1: var(--stat-emerald-1);
+  --stat-2: var(--stat-emerald-2);
+  --stat-3: var(--stat-emerald-3);
+  --stat-4: var(--stat-emerald-4);
+  --stat-5: var(--stat-emerald-5);
+}
+.pal-amber {
+  --stat-1: var(--stat-amber-1);
+  --stat-2: var(--stat-amber-2);
+  --stat-3: var(--stat-amber-3);
+  --stat-4: var(--stat-amber-4);
+  --stat-5: var(--stat-amber-5);
+}
+.pal-rose {
+  --stat-1: var(--stat-rose-1);
+  --stat-2: var(--stat-rose-2);
+  --stat-3: var(--stat-rose-3);
+  --stat-4: var(--stat-rose-4);
+  --stat-5: var(--stat-rose-5);
 }
 .pal-gray {
   --stat-1: var(--stat-gray-1);

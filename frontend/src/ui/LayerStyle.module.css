@@ -226,12 +226,27 @@
     0 0 0 3px var(--accent-line);
 }
 .rangeEnds {
+  position: relative;
   display: flex;
   justify-content: space-between;
   margin-top: -3px;
   font-size: 10px;
   font-weight: 600;
   color: var(--ink-subtle);
+}
+.rangeDefault {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+.rangeDefault:hover {
+  color: var(--ink);
 }
 
 .shapes {

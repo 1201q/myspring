@@ -984,11 +984,12 @@ export default function NationalPlayback({
               palette,
               DONG_BACKGROUND,
               muteFill,
+              layerStyles.population.opacity,
             ),
           ]
         : [],
     });
-  }, [map, visibleSgisGrid, sgisMetric, sgisMeters, palette, muteFill]);
+  }, [map, visibleSgisGrid, sgisMetric, sgisMeters, palette, muteFill, layerStyles.population.opacity]);
   useEffect(() => {
     if (!overlay.current) return;
     const darkBiz = resolveBizColors(MAP_PALETTE.dark, layerStyles.biz);

@@ -452,19 +452,24 @@ export default function App() {
   const above = hoverPoint && hoverPoint.y > popupHeight / 2;
   const detailTop = above && selected && locationIds.length > 1 ? listTop : null;
 
+  const activeStatPalette =
+    layers.dong && dongSequential
+      ? layerStyles.dong.statPalette
+      : layers.population
+        ? layerStyles.population.palette
+        : layers.landPrice
+          ? layerStyles.landPrice.palette
+          : null;
   const paletteScopeClass = [
     layerStyles.biz.palette === "safe" ? "biz-safe" : "",
     layers.dong && !dongSequential && layerStyles.dong.palette === "safe" ? "pal-safe" : "",
-    (layers.dong && dongSequential && layerStyles.dong.statPalette === "violet") ||
-    (layers.population && layerStyles.population.palette === "violet") ||
-    (layers.landPrice && layerStyles.landPrice.palette === "violet")
-      ? "pal-violet"
+    layers.dong && !dongSequential && layerStyles.dong.palette === "mintRose"
+      ? "pal-mintrose"
       : "",
-    (layers.dong && dongSequential && layerStyles.dong.statPalette === "gray") ||
-    (layers.population && layerStyles.population.palette === "gray") ||
-    (layers.landPrice && layerStyles.landPrice.palette === "gray")
-      ? "pal-gray"
+    layers.dong && !dongSequential && layerStyles.dong.palette === "indigoAmber"
+      ? "pal-indigoamber"
       : "",
+    activeStatPalette && activeStatPalette !== "blue" ? `pal-${activeStatPalette}` : "",
   ]
     .filter(Boolean)
     .join(" ");

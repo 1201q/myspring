@@ -10,27 +10,38 @@ export const ELEVATION_SOURCE = "elevation-dem";
 const COLOR_LAYER = "elevation-color";
 const SHADE_LAYER = "elevation-shade";
 const ATTRIBUTION_URL = "https://mapterhorn.com/attribution/";
-const ELEVATION_STOPS = [
-  { meters: 0, color: "#235741" },
-  { meters: 100, color: "#45703d" },
-  { meters: 250, color: "#827a33" },
-  { meters: 500, color: "#a66530" },
-  { meters: 900, color: "#b0584b" },
-  { meters: 1400, color: "#c5a17e" },
-];
-const ELEVATION_COLORS: ExpressionSpecification = [
-  "interpolate",
-  ["linear"],
-  ["elevation"],
-  -1,
-  "transparent",
-  ...ELEVATION_STOPS.flatMap(({ meters, color }) => [meters, color]),
-];
-const LEGEND_BREAKS = ELEVATION_STOPS.map(
+const ELEVATION_STOPS: Record<Theme, { meters: number; color: string }[]> = {
+  dark: [
+    { meters: 0, color: "#235741" },
+    { meters: 100, color: "#45703d" },
+    { meters: 250, color: "#827a33" },
+    { meters: 500, color: "#a66530" },
+    { meters: 900, color: "#b0584b" },
+    { meters: 1400, color: "#c5a17e" },
+  ],
+  light: [
+    { meters: 0, color: "#2c6e49" },
+    { meters: 100, color: "#5d8a4e" },
+    { meters: 250, color: "#a39a4f" },
+    { meters: 500, color: "#c28246" },
+    { meters: 900, color: "#b86548" },
+    { meters: 1400, color: "#c5a17e" },
+  ],
+};
+function elevationColors(theme: Theme): ExpressionSpecification {
+  return [
+    "interpolate",
+    ["linear"],
+    ["elevation"],
+    -1,
+    "transparent",
+    ...ELEVATION_STOPS[theme].flatMap(({ meters, color }) => [meters, color]),
+  ];
+}
+const LEGEND_BREAKS = ELEVATION_STOPS.dark.map(
   ({ meters }, index) =>
-    meters.toLocaleString("ko-KR") + (index === ELEVATION_STOPS.length - 1 ? "+" : ""),
+    meters.toLocaleString("ko-KR") + (index === ELEVATION_STOPS.dark.length - 1 ? "+" : ""),
 );
-const OPACITY = { dark: 0.84, light: 0.68 };
 
 type Props = {
   muted: boolean;
@@ -45,7 +56,7 @@ export default function ElevationOverlay({
   map,
   dock,
   theme,
-  opacity: styleOpacity = 0.76,
+  opacity: styleOpacity = 0.75,
 }: Props) {
   const [failed, setFailed] = useState(false);
 
@@ -71,7 +82,7 @@ export default function ElevationOverlay({
         id: COLOR_LAYER,
         type: "color-relief",
         source: ELEVATION_SOURCE,
-        paint: { "color-relief-color": ELEVATION_COLORS },
+        paint: { "color-relief-color": elevationColors("dark") },
       },
       before,
     );
@@ -95,13 +106,18 @@ export default function ElevationOverlay({
 
   useEffect(() => {
     if (map?.getLayer(COLOR_LAYER)) {
-      const ratio = styleOpacity / 0.76;
+      map.setPaintProperty(COLOR_LAYER, "color-relief-color", elevationColors(theme));
       map.setPaintProperty(
         COLOR_LAYER,
         "color-relief-opacity",
-        Math.min(1, OPACITY[theme] * (muted ? 0.58 : 0.85) * ratio),
+        Math.min(1, muted ? styleOpacity * 0.58 : styleOpacity),
       );
-      map.setPaintProperty(SHADE_LAYER, "hillshade-exaggeration", muted ? 0.13 : 0.22);
+      const baseShade = muted ? 0.16 : theme === "light" ? 0.36 : 0.26;
+      map.setPaintProperty(
+        SHADE_LAYER,
+        "hillshade-exaggeration",
+        Math.min(0.55, baseShade * (styleOpacity / 0.75)),
+      );
     }
   }, [map, theme, muted, styleOpacity]);
 

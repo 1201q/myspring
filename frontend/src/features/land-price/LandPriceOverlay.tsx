@@ -74,9 +74,7 @@ export default function LandPriceOverlay({
     () => priceScale(theme, seoul ? SEOUL_BANDS : DEFAULT_BANDS, layerStyle),
     [theme, seoul, layerStyle],
   );
-  const baseOpacity = seoul
-    ? Math.min(1, layerStyle.opacity * 0.64)
-    : layerStyle.opacity;
+  const baseOpacity = layerStyle.opacity;
   const opacity = muted ? baseOpacity * 0.55 : baseOpacity;
   const [attempt, setAttempt] = useState(0);
   const [scope, setScope] = useState<Scope | null>(null);

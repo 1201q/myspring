@@ -56,6 +56,32 @@ const DONG_PALETTES: { key: DongPalette; label: string; vars: string[] }[] = [
       "var(--dong-safe-pos-3)",
     ],
   },
+  {
+    key: "mintRose",
+    label: "민트–장미",
+    vars: [
+      "var(--dong-mintrose-neg-3)",
+      "var(--dong-mintrose-neg-2)",
+      "var(--dong-mintrose-neg-1)",
+      "var(--dong-mintrose-even)",
+      "var(--dong-mintrose-pos-1)",
+      "var(--dong-mintrose-pos-2)",
+      "var(--dong-mintrose-pos-3)",
+    ],
+  },
+  {
+    key: "indigoAmber",
+    label: "남색–호박",
+    vars: [
+      "var(--dong-indigoamber-neg-3)",
+      "var(--dong-indigoamber-neg-2)",
+      "var(--dong-indigoamber-neg-1)",
+      "var(--dong-indigoamber-even)",
+      "var(--dong-indigoamber-pos-1)",
+      "var(--dong-indigoamber-pos-2)",
+      "var(--dong-indigoamber-pos-3)",
+    ],
+  },
 ];
 
 const STAT_PALETTES: { key: StatPalette; label: string; vars: string[] }[] = [
@@ -73,6 +99,39 @@ const STAT_PALETTES: { key: StatPalette; label: string; vars: string[] }[] = [
       "var(--stat-violet-3)",
       "var(--stat-violet-4)",
       "var(--stat-violet-5)",
+    ],
+  },
+  {
+    key: "emerald",
+    label: "초록",
+    vars: [
+      "var(--stat-emerald-1)",
+      "var(--stat-emerald-2)",
+      "var(--stat-emerald-3)",
+      "var(--stat-emerald-4)",
+      "var(--stat-emerald-5)",
+    ],
+  },
+  {
+    key: "amber",
+    label: "주황",
+    vars: [
+      "var(--stat-amber-1)",
+      "var(--stat-amber-2)",
+      "var(--stat-amber-3)",
+      "var(--stat-amber-4)",
+      "var(--stat-amber-5)",
+    ],
+  },
+  {
+    key: "rose",
+    label: "장미",
+    vars: [
+      "var(--stat-rose-1)",
+      "var(--stat-rose-2)",
+      "var(--stat-rose-3)",
+      "var(--stat-rose-4)",
+      "var(--stat-rose-5)",
     ],
   },
   {
@@ -119,7 +178,9 @@ function OpacityControl({
   onChange: (next: number) => void;
 }) {
   const pct = Math.round(value * 100);
+  const defaultPct = Math.round(defaultValue * 100);
   const fillPct = ((pct - 20) / 80) * 100;
+  const defaultPosPct = ((defaultPct - 20) / 80) * 100;
   return (
     <div className={styles.sec}>
       <div className={styles.lb}>
@@ -140,7 +201,14 @@ function OpacityControl({
       />
       <div className={`${styles.rangeEnds} dn-num`}>
         <span>20%</span>
-        <span>기본 {formatOpacityPct(defaultValue)}</span>
+        <button
+          type="button"
+          className={styles.rangeDefault}
+          style={{ left: `${defaultPosPct}%` }}
+          onClick={() => onChange(defaultValue)}
+        >
+          기본 {formatOpacityPct(defaultValue)}
+        </button>
         <span>100%</span>
       </div>
     </div>
@@ -210,12 +278,14 @@ export function LayerStyleContent({
         </div>
       );
     }
+    const currentDongLabel =
+      DONG_PALETTES.find((p) => p.key === cur.palette)?.label.split(" ")[0] ?? "기본";
     return (
       <div className={wrapClass}>
         <div className={styles.sec}>
           <div className={styles.lb}>
             <span>색 팔레트</span>
-            <span className={styles.lbVal}>{cur.palette === "safe" ? "색약 안전" : "기본"}</span>
+            <span className={styles.lbVal}>{currentDongLabel}</span>
           </div>
           <div className={styles.palOpts} role="radiogroup" aria-label="동별 분석 색 팔레트">
             {DONG_PALETTES.map((opt) => (

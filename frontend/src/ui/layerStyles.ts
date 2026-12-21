@@ -1,8 +1,8 @@
 import type { ColorRamp, DongRamp, MapPalette, MarkColorKey, RGB } from "../lib/theme";
 import type { LayerState } from "./layers";
 
-export type DongPalette = "default" | "safe";
-export type StatPalette = "blue" | "violet" | "gray";
+export type DongPalette = "default" | "safe" | "mintRose" | "indigoAmber";
+export type StatPalette = "blue" | "violet" | "emerald" | "amber" | "rose" | "gray";
 export type BizPalette = "default" | "safe";
 export type PoiShape =
   | "circle"
@@ -49,11 +49,11 @@ export type LayerStyles = {
 };
 
 export const DEFAULT_LAYER_STYLES: LayerStyles = {
-  dong: { palette: "default", statPalette: "blue", opacity: 0.72 },
-  population: { palette: "blue", opacity: 0.72 },
-  landPrice: { palette: "blue", opacity: 0.72 },
-  landZones: { opacity: 0.48 },
-  elevation: { opacity: 0.76 },
+  dong: { palette: "default", statPalette: "blue", opacity: 0.75 },
+  population: { palette: "blue", opacity: 0.75 },
+  landPrice: { palette: "blue", opacity: 0.75 },
+  landZones: { opacity: 0.5 },
+  elevation: { opacity: 0.75 },
   schools: { shape: "diamond", color: "blue", size: "md", showLabel: true },
   hospitals: { shape: "square", color: "red", size: "md", showLabel: true },
   markets: { shape: "rounded", color: "amber", size: "md", showLabel: true },
@@ -134,7 +134,8 @@ const STORAGE_KEY = "dn-layer-styles-v1";
 const VALID_SHAPES = new Set<string>(POI_SHAPES.map((s) => s.key));
 const VALID_COLORS = new Set<string>(MARK_COLORS.map((c) => c.key));
 const VALID_SIZES = new Set<string>(SIZE_OPTIONS.map((s) => s.key));
-const VALID_STAT_PALETTES = new Set<string>(["blue", "violet", "gray"]);
+const VALID_DONG_PALETTES = new Set<string>(["default", "safe", "mintRose", "indigoAmber"]);
+const VALID_STAT_PALETTES = new Set<string>(["blue", "violet", "emerald", "amber", "rose", "gray"]);
 
 function clampOpacity(value: unknown, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -175,7 +176,9 @@ export function parseLayerStyles(raw: unknown): LayerStyles {
 
   return {
     dong: {
-      palette: dongRaw?.palette === "safe" ? "safe" : "default",
+      palette: VALID_DONG_PALETTES.has(String(dongRaw?.palette))
+        ? (dongRaw?.palette as DongPalette)
+        : DEFAULT_LAYER_STYLES.dong.palette,
       statPalette: VALID_STAT_PALETTES.has(String(dongRaw?.statPalette))
         ? (dongRaw?.statPalette as StatPalette)
         : DEFAULT_LAYER_STYLES.dong.statPalette,
@@ -278,7 +281,10 @@ export function findPoiConflict(
 }
 
 export function resolveDongRamp(palette: MapPalette, style: DongStyle): DongRamp {
-  return style.palette === "safe" ? palette.dongSafe : palette.dong;
+  if (style.palette === "safe") return palette.dongSafe;
+  if (style.palette === "mintRose") return palette.dongMintRose;
+  if (style.palette === "indigoAmber") return palette.dongIndigoAmber;
+  return palette.dong;
 }
 
 export function resolveStatRamp(
@@ -287,6 +293,9 @@ export function resolveStatRamp(
 ): ColorRamp {
   const key = typeof style === "string" ? style : style.palette;
   if (key === "violet") return palette.statViolet;
+  if (key === "emerald") return palette.statEmerald;
+  if (key === "amber") return palette.statAmber;
+  if (key === "rose") return palette.statRose;
   if (key === "gray") return palette.statGray;
   return palette.stat;
 }
