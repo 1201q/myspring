@@ -34,20 +34,27 @@
   --play: var(--accent);
   --play-hi: #5b9cf8;
   --on-play: #ffffff;
-  --open: #15c47e;
-  --open-ink: #38d393;
-  --open-soft: rgba(21, 196, 126, 0.16);
-  --close: #f04452;
-  --close-ink: #f66570;
-  --close-soft: rgba(240, 68, 82, 0.16);
-  --dong-neg-3: #f04452;
-  --dong-neg-2: #a63a45;
-  --dong-neg-1: #5b2d34;
+  --open: #22c3a0;
+  --open-ink: #48d6b6;
+  --open-soft: rgba(34, 195, 160, 0.16);
+  --close: #f2763e;
+  --close-ink: #f78f5e;
+  --close-soft: rgba(242, 118, 62, 0.16);
+  --dong-neg-3: #f2763e;
+  --dong-neg-2: #a8532e;
+  --dong-neg-1: #5a3326;
   --dong-even: #33333d;
-  --dong-pos-1: #1e4639;
-  --dong-pos-2: #18805b;
-  --dong-pos-3: #15c47e;
+  --dong-pos-1: #1c4640;
+  --dong-pos-2: #178571;
+  --dong-pos-3: #22c3a0;
   --dong-empty: rgba(110, 125, 133, 0.1);
+  --dong-safe-neg-3: #f08c2e;
+  --dong-safe-neg-2: #a8611f;
+  --dong-safe-neg-1: #5a3a1f;
+  --dong-safe-even: var(--dong-even);
+  --dong-safe-pos-1: #1f3550;
+  --dong-safe-pos-2: #2a5f9e;
+  --dong-safe-pos-3: #4d9bf5;
   --stat-1: #1c2a40;
   --stat-2: #21406e;
   --stat-3: #255aa3;
@@ -57,12 +64,30 @@
   --stat-down-2: #3c3c47;
   --stat-down-3: #62626c;
   --stat-empty: var(--dong-empty);
+  --stat-violet-1: #2a2140;
+  --stat-violet-2: #3f2f6e;
+  --stat-violet-3: #5b43a3;
+  --stat-violet-4: #7a5bd4;
+  --stat-violet-5: #9a7cf6;
+  --stat-gray-1: #26262e;
+  --stat-gray-2: #3a3a45;
+  --stat-gray-3: #565663;
+  --stat-gray-4: #7c7c8a;
+  --stat-gray-5: #a9a9b6;
   --context-line: rgba(242, 244, 246, 0.55);
   --context-line-strong: rgba(242, 244, 246, 0.85);
   --poi-school: #3b82f6;
   --poi-hospital: #ef4444;
   --poi-market: #f59e0b;
   --poi-culture: #8b5cf6;
+  --mark-blue: #3b82f6;
+  --mark-red: #ef4444;
+  --mark-amber: #f59e0b;
+  --mark-violet: #8b5cf6;
+  --mark-pink: #ec4899;
+  --mark-brown: #8b5a3c;
+  --mark-slate: #64748b;
+  --mark-ink: #f2f2f5;
   --scrim: rgba(0, 0, 0, 0.56);
   --terrain-0: #235741;
   --terrain-1: #45703d;
@@ -137,6 +162,13 @@
   --dong-pos-2: #5cc2ae;
   --dong-pos-3: #0b8f7a;
   --dong-empty: rgba(110, 125, 133, 0.1);
+  --dong-safe-neg-3: #b35806;
+  --dong-safe-neg-2: #e7974a;
+  --dong-safe-neg-1: #f6d3ad;
+  --dong-safe-even: var(--dong-even);
+  --dong-safe-pos-1: #c6d9f0;
+  --dong-safe-pos-2: #6fa3dc;
+  --dong-safe-pos-3: #2f68b8;
   --stat-1: #edf2f8;
   --stat-2: #c7dbf2;
   --stat-3: #8bb4e8;
@@ -146,12 +178,30 @@
   --stat-down-2: #b3bec5;
   --stat-down-3: #7f8f99;
   --stat-empty: var(--dong-empty);
+  --stat-violet-1: #f1edf9;
+  --stat-violet-2: #d6caf0;
+  --stat-violet-3: #ac95e0;
+  --stat-violet-4: #7f60cc;
+  --stat-violet-5: #5b3fb0;
+  --stat-gray-1: #eef0f2;
+  --stat-gray-2: #cfd4d8;
+  --stat-gray-3: #a3abb2;
+  --stat-gray-4: #6f7880;
+  --stat-gray-5: #434a51;
   --context-line: rgba(17, 24, 39, 0.5);
   --context-line-strong: rgba(17, 24, 39, 0.78);
   --poi-school: #3b82f6;
   --poi-hospital: #ef4444;
   --poi-market: #f59e0b;
   --poi-culture: #8b5cf6;
+  --mark-blue: #3b82f6;
+  --mark-red: #ef4444;
+  --mark-amber: #f59e0b;
+  --mark-violet: #8b5cf6;
+  --mark-pink: #ec4899;
+  --mark-brown: #8b5a3c;
+  --mark-slate: #64748b;
+  --mark-ink: #17171c;
   --scrim: rgba(17, 24, 39, 0.34);
   --terrain-0: #2c6e49;
   --terrain-1: #5d8a4e;
@@ -206,6 +256,10 @@
   --panel-w: 312px;
   --layer-w: 284px;
   --card-w: 280px;
+  --style-w: 252px;
+  --mark-sm: 8px;
+  --mark-md: 10px;
+  --mark-lg: 13px;
   --menu-w: 212px;
   --region-w: 424px;
   --legend-w: 260px;
@@ -227,4 +281,34 @@
   --text-control: 600 11.5px/15px var(--font-sans);
   --text-caption: 600 11px/15px var(--font-sans);
   --text-micro: 600 10px/12px var(--font-sans);
+}
+
+/* LayerStyle palette overrides: re-point semantic tokens on an ancestor so map, legend and cards follow. */
+.pal-safe {
+  --dong-neg-3: var(--dong-safe-neg-3);
+  --dong-neg-2: var(--dong-safe-neg-2);
+  --dong-neg-1: var(--dong-safe-neg-1);
+  --dong-pos-1: var(--dong-safe-pos-1);
+  --dong-pos-2: var(--dong-safe-pos-2);
+  --dong-pos-3: var(--dong-safe-pos-3);
+}
+.pal-violet {
+  --stat-1: var(--stat-violet-1);
+  --stat-2: var(--stat-violet-2);
+  --stat-3: var(--stat-violet-3);
+  --stat-4: var(--stat-violet-4);
+  --stat-5: var(--stat-violet-5);
+}
+.pal-gray {
+  --stat-1: var(--stat-gray-1);
+  --stat-2: var(--stat-gray-2);
+  --stat-3: var(--stat-gray-3);
+  --stat-4: var(--stat-gray-4);
+  --stat-5: var(--stat-gray-5);
+}
+.biz-safe {
+  --open: var(--dong-safe-pos-3);
+  --close: var(--dong-safe-neg-3);
+  --open-ink: var(--dong-safe-pos-3);
+  --close-ink: var(--dong-safe-neg-3);
 }

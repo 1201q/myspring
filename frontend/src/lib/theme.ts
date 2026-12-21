@@ -3,13 +3,25 @@
 import type { LayerSpecification } from "maplibre-gl";
 
 export type Theme = "light" | "dark";
-type RGB = [number, number, number];
-type ColorRamp = [RGB, RGB, RGB, RGB, RGB];
+export type RGB = [number, number, number];
+export type ColorRamp = [RGB, RGB, RGB, RGB, RGB];
+export type DongRamp = [RGB, RGB, RGB, RGB, RGB, RGB, RGB];
+export type MarkColorKey =
+  | "blue"
+  | "red"
+  | "amber"
+  | "violet"
+  | "pink"
+  | "brown"
+  | "slate"
+  | "ink";
 
 export type MapPalette = {
   open: RGB;
   close: RGB;
   closeInk: RGB;
+  openSafe: RGB;
+  closeSafe: RGB;
   accent: RGB;
   accentHex: string;
   schoolHex: string;
@@ -23,15 +35,19 @@ export type MapPalette = {
   onSelected: RGB;
   dongStroke: RGB;
   /** neg-3, neg-2, neg-1, even, pos-1, pos-2, pos-3 */
-  dong: [RGB, RGB, RGB, RGB, RGB, RGB, RGB];
+  dong: DongRamp;
+  dongSafe: DongRamp;
   dongEmpty: [number, number, number, number];
   stat: ColorRamp;
+  statViolet: ColorRamp;
+  statGray: ColorRamp;
   landPrice: ColorRamp;
   commercialRent: ColorRamp;
   cultureHex: string;
   hospitalHex: string;
   tertiaryHospitalHex: string;
   marketHex: string;
+  mark: Record<MarkColorKey, string>;
   statDown: [RGB, RGB, RGB];
 };
 
@@ -53,9 +69,11 @@ const LIGHT_LAND_PRICE: ColorRamp = [
 
 export const MAP_PALETTE: Record<Theme, MapPalette> = {
   dark: {
-    open: [21, 196, 126],
-    close: [240, 68, 82],
-    closeInk: [246, 101, 112],
+    open: [34, 195, 160],
+    close: [242, 118, 62],
+    closeInk: [247, 143, 94],
+    openSafe: [77, 155, 245],
+    closeSafe: [240, 140, 46],
     accent: [49, 130, 246],
     accentHex: "#3182f6",
     schoolHex: "#3b82f6",
@@ -69,16 +87,39 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     onSelected: [23, 23, 28],
     dongStroke: [23, 23, 28],
     dong: [
-      [240, 68, 82],
-      [166, 58, 69],
-      [91, 45, 52],
+      [242, 118, 62],
+      [168, 83, 46],
+      [90, 51, 38],
       [51, 51, 61],
-      [30, 70, 57],
-      [24, 128, 91],
-      [21, 196, 126],
+      [28, 70, 64],
+      [23, 133, 113],
+      [34, 195, 160],
+    ],
+    dongSafe: [
+      [240, 140, 46],
+      [168, 97, 31],
+      [90, 58, 31],
+      [51, 51, 61],
+      [31, 53, 80],
+      [42, 95, 158],
+      [77, 155, 245],
     ],
     dongEmpty: [110, 125, 133, 26],
     stat: DARK_LAND_PRICE,
+    statViolet: [
+      [42, 33, 64],
+      [63, 47, 110],
+      [91, 67, 163],
+      [122, 91, 212],
+      [154, 124, 246],
+    ],
+    statGray: [
+      [38, 38, 46],
+      [58, 58, 69],
+      [86, 86, 99],
+      [124, 124, 138],
+      [169, 169, 182],
+    ],
     landPrice: DARK_LAND_PRICE,
     commercialRent: [
       [66, 49, 23],
@@ -91,6 +132,16 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     hospitalHex: "#ef4444",
     tertiaryHospitalHex: "#ef4444",
     marketHex: "#f59e0b",
+    mark: {
+      blue: "#3b82f6",
+      red: "#ef4444",
+      amber: "#f59e0b",
+      violet: "#8b5cf6",
+      pink: "#ec4899",
+      brown: "#8b5a3c",
+      slate: "#64748b",
+      ink: "#f2f2f5",
+    },
     statDown: [
       [37, 37, 45],
       [60, 60, 71],
@@ -101,6 +152,8 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     open: [11, 158, 130],
     close: [223, 82, 41],
     closeInk: [189, 62, 26],
+    openSafe: [47, 104, 184],
+    closeSafe: [179, 88, 6],
     accent: [37, 99, 235],
     accentHex: "#2563eb",
     schoolHex: "#3b82f6",
@@ -122,8 +175,31 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
       [92, 194, 174],
       [11, 143, 122],
     ],
+    dongSafe: [
+      [179, 88, 6],
+      [231, 151, 74],
+      [246, 211, 173],
+      [200, 206, 207],
+      [198, 217, 240],
+      [111, 163, 220],
+      [47, 104, 184],
+    ],
     dongEmpty: [110, 125, 133, 26],
     stat: LIGHT_LAND_PRICE,
+    statViolet: [
+      [241, 237, 249],
+      [214, 202, 240],
+      [172, 149, 224],
+      [127, 96, 204],
+      [91, 63, 176],
+    ],
+    statGray: [
+      [238, 240, 242],
+      [207, 212, 216],
+      [163, 171, 178],
+      [111, 120, 128],
+      [67, 74, 81],
+    ],
     landPrice: LIGHT_LAND_PRICE,
     commercialRent: [
       [255, 241, 194],
@@ -136,6 +212,16 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     hospitalHex: "#ef4444",
     tertiaryHospitalHex: "#ef4444",
     marketHex: "#f59e0b",
+    mark: {
+      blue: "#3b82f6",
+      red: "#ef4444",
+      amber: "#f59e0b",
+      violet: "#8b5cf6",
+      pink: "#ec4899",
+      brown: "#8b5a3c",
+      slate: "#64748b",
+      ink: "#17171c",
+    },
     statDown: [
       [221, 226, 229],
       [179, 190, 197],
