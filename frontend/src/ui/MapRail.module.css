@@ -52,6 +52,14 @@
   background: var(--fill-hover);
   color: var(--ink);
 }
+.ctl-btn.is-active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ctl-btn.is-active:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
 .ctl-btn:disabled {
   opacity: 0.35;
   cursor: default;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Map as LibreMap } from "maplibre-gl";
-import { LocateFixed, Minus, Moon, Plus, Sun } from "lucide-react";
+import { LocateFixed, Minus, Moon, MousePointerClick, Plus, Sun } from "lucide-react";
 import type { Theme } from "../lib/theme";
 import styles from "./MapRail.module.css";
 import { useIsMobile } from "./useIsMobile";
@@ -11,10 +11,20 @@ type Props = {
   onToggleTheme: () => void;
   regionBounds: [number, number, number, number] | null;
   layerOpen?: boolean;
+  regionSelectMode?: boolean;
+  onToggleRegionSelectMode?: () => void;
 };
 
 /** Bottom-right map controls (design system v2 c3: MapControls). */
-export default function MapRail({ map, theme, onToggleTheme, regionBounds, layerOpen }: Props) {
+export default function MapRail({
+  map,
+  theme,
+  onToggleTheme,
+  regionBounds,
+  layerOpen,
+  regionSelectMode = false,
+  onToggleRegionSelectMode,
+}: Props) {
   const [zoom, setZoom] = useState(() => map?.getZoom() ?? 10);
   const [limits, setLimits] = useState({ min: 0, max: 24 });
   useEffect(() => {
@@ -69,6 +79,19 @@ export default function MapRail({ map, theme, onToggleTheme, regionBounds, layer
     </button>
   );
 
+  const regionSelectBtn = onToggleRegionSelectMode ? (
+    <button
+      type="button"
+      className={`${styles["ctl-btn"]}${regionSelectMode ? ` ${styles["is-active"]}` : ""}`}
+      aria-pressed={regionSelectMode}
+      aria-label={regionSelectMode ? "지도 지역 선택 종료" : "지도에서 지역 선택"}
+      data-tip={regionSelectMode ? "지역 선택 모드 켜짐 · 누르면 종료" : "지도에서 지역 선택"}
+      onClick={onToggleRegionSelectMode}
+    >
+      <MousePointerClick aria-hidden="true" />
+    </button>
+  ) : null;
+
   if (mobile) {
     return (
       <div className={styles["ctl-stack"]}>
@@ -78,6 +101,7 @@ export default function MapRail({ map, theme, onToggleTheme, regionBounds, layer
           aria-orientation="vertical"
           aria-label="지도 조작"
         >
+          {regionSelectBtn}
           {themeBtn}
           {locateBtn}
         </div>
@@ -87,6 +111,16 @@ export default function MapRail({ map, theme, onToggleTheme, regionBounds, layer
 
   return (
     <div className={styles["ctl-stack"]} data-layer-open={layerOpen ? "true" : undefined}>
+      {regionSelectBtn && (
+        <div
+          className={`${styles["ctl-grp"]} dn-surface`}
+          role="toolbar"
+          aria-orientation="vertical"
+          aria-label="지역 선택 모드"
+        >
+          {regionSelectBtn}
+        </div>
+      )}
       <div
         className={`${styles["ctl-grp"]} dn-surface`}
         role="toolbar"

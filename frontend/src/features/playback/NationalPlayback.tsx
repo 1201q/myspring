@@ -73,6 +73,8 @@ import {
   areaOptions,
   areaPointFlags,
   loadSigungu,
+  nextAreaOnMapClick,
+  selectableAreaFeatures,
 } from "../../data/sigungu";
 import type { SigunguBoundaries, SigunguProperties } from "../../data/sigungu";
 import PlaybackBar, { PlaybackBarLoading } from "./PlaybackBar";
@@ -116,6 +118,8 @@ type Props = {
   layerStyles?: LayerStyles;
   onDongSequentialChange?: (sequential: boolean) => void;
   onLoadingChange?: (loading: boolean) => void;
+  regionSelectMode?: boolean;
+  onExitRegionSelectMode?: () => void;
   showMarkets: boolean;
   muteFill: boolean;
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
@@ -254,6 +258,8 @@ export default function NationalPlayback({
   layerStyles = DEFAULT_LAYER_STYLES,
   onDongSequentialChange,
   onLoadingChange,
+  regionSelectMode = false,
+  onExitRegionSelectMode,
   showMarkets,
   muteFill,
   showDongs,
@@ -321,8 +327,22 @@ export default function NationalPlayback({
   const [card, setCard] = useState<PlaceCard | null>(null);
   // 재생 지역 안에서 고른 시군구. 지역 id로 묶여 있어 지역을 바꾸면 풀립니다.
   const [area, setArea] = useState<{ code: string; regionId: string } | null>(null);
-  // 지역 시트에서 포인터나 포커스가 있는 시군구. 지도에서 배경색으로 강조합니다.
+  // 지역 시트에서 포인터나 포커스가 있는 시군구. 지도에서 배경색+보더로 강조합니다.
   const [previewArea, setPreviewArea] = useState<string | null>(null);
+  const [regionSheet, setRegionSheet] = useState<{ open: boolean; drilledCode: string | null }>({
+    open: false,
+    drilledCode: null,
+  });
+  const handleRegionSheetChange = useCallback((open: boolean, drilledCode: string | null) => {
+    setRegionSheet((prev) =>
+      prev.open === open && prev.drilledCode === drilledCode ? prev : { open, drilledCode },
+    );
+  }, []);
+  const [hoveredAreaCode, setHoveredAreaCode] = useState<string | null>(null);
+  const activeHoveredAreaCode = regionSelectMode ? hoveredAreaCode : null;
+  useEffect(() => {
+    if (regionSelectMode) onClearSelection();
+  }, [regionSelectMode, onClearSelection]);
   const [sigungu, setSigungu] = useState<{ regionId: string; data: SigunguBoundaries } | null>(
     null,
   );
@@ -1017,8 +1037,8 @@ export default function NationalPlayback({
           stroked: false,
           getFillColor: [0, 0, 0, 0],
           onClick: (info) => {
-            if (hasMarketAt(map, info.x, info.y)) return false;
-            if (info.object && !hasPointOverlayAt(info.x, info.y)) {
+            if (!regionSelectMode && hasMarketAt(map, info.x, info.y)) return false;
+            if (info.object && (regionSelectMode || !hasPointOverlayAt(info.x, info.y))) {
               changeRegion(info.object.properties.id);
               return true;
             }
@@ -1026,23 +1046,92 @@ export default function NationalPlayback({
           },
         })
       : null;
-    const regionOutline =
-      !areaFeature && regionFeature
-        ? new GeoJsonLayer<RegionProperties, PathStyleExtensionProps>({
-            id: "region-outline",
-            data: regionFeature,
-            pickable: false,
-            filled: false,
-            stroked: true,
-            getLineColor: theme === "dark" ? [163, 163, 163, 90] : [107, 107, 107, 90],
-            getLineWidth: 1.5,
-            lineWidthUnits: "pixels",
-            getDashArray: [2, 2],
-            dashUnits: "pixels",
-            extensions: [new PathStyleExtension({ dash: true })],
-            updateTriggers: { getLineColor: [theme] },
-          })
+    // 상위 시도 점선 보더는 세부 시군구 선택 시에도 항상 유지합니다.
+    const regionOutline = regionFeature
+      ? new GeoJsonLayer<RegionProperties, PathStyleExtensionProps>({
+          id: "region-outline",
+          data: regionFeature,
+          pickable: false,
+          filled: false,
+          stroked: true,
+          getLineColor: theme === "dark" ? [163, 163, 163, 110] : [107, 107, 107, 110],
+          getLineWidth: 1.5,
+          lineWidthUnits: "pixels",
+          getDashArray: [2, 2],
+          dashUnits: "pixels",
+          extensions: [new PathStyleExtension({ dash: true })],
+          updateTriggers: { getLineColor: [theme] },
+        })
+      : null;
+    const showAreaGrid = regionSelectMode || regionSheet.open;
+    const sheetDrillTarget =
+      regionSheet.open && regionSheet.drilledCode && sigunguData
+        ? (sigunguData.features.find((f) => f.properties.code === regionSheet.drilledCode)
+            ?.properties ?? null)
         : null;
+    const selectableAreas =
+      showAreaGrid && sigunguData
+        ? selectableAreaFeatures(
+            sigunguData,
+            regionSheet.open ? sheetDrillTarget : (areaFeature?.properties ?? null),
+          )
+        : null;
+    const highlightedAreaCode = activeHoveredAreaCode ?? previewArea;
+    const previewInSelectable =
+      !previewArea ||
+      !!selectableAreas?.features.some((f) => f.properties.code === previewArea);
+    const previewFallbackFeature =
+      previewArea && !previewInSelectable
+        ? sigunguData?.features.find((f) => f.properties.code === previewArea)
+        : null;
+    const previewOutlineLayer = previewFallbackFeature
+      ? new GeoJsonLayer<SigunguProperties>({
+          id: "sigungu-preview-outline",
+          data: previewFallbackFeature,
+          pickable: false,
+          filled: true,
+          stroked: true,
+          getFillColor: [...palette.accent, 42],
+          getLineColor: [...palette.accent, 230],
+          getLineWidth: 2.2,
+          lineWidthUnits: "pixels",
+          updateTriggers: { getFillColor: [palette], getLineColor: [palette] },
+        })
+      : null;
+    const sigunguSelectLayer = selectableAreas
+      ? new GeoJsonLayer<SigunguProperties>({
+          id: "sigungu-map-select",
+          data: selectableAreas,
+          pickable: regionSelectMode,
+          filled: true,
+          stroked: true,
+          getFillColor: (f) =>
+            f.properties.code === highlightedAreaCode ? [...palette.accent, 42] : [0, 0, 0, 0],
+          getLineColor: (f) =>
+            f.properties.code === highlightedAreaCode
+              ? [...palette.accent, 230]
+              : theme === "dark"
+                ? [242, 244, 246, 75]
+                : [17, 24, 39, 65],
+          getLineWidth: (f) => (f.properties.code === highlightedAreaCode ? 2.2 : 1),
+          lineWidthUnits: "pixels",
+          updateTriggers: {
+            getFillColor: [highlightedAreaCode, palette],
+            getLineColor: [highlightedAreaCode, palette, theme],
+            getLineWidth: [highlightedAreaCode],
+          },
+          onClick: (info) => {
+            if (!regionSelectMode || !info.object) return false;
+            setPlaying(false);
+            const nextCode = nextAreaOnMapClick(
+              info.object.properties,
+              areaFeature?.properties ?? null,
+            );
+            changeArea(nextCode);
+            return true;
+          },
+        })
+      : null;
     const areaOutline = areaFeature
       ? new GeoJsonLayer<SigunguProperties>({
           id: "sigungu-selected",
@@ -1061,7 +1150,7 @@ export default function NationalPlayback({
         ? new GeoJsonLayer<DongProperties & { open: number; close: number }>({
             id: "dong-net-change",
             data: dongFeatures,
-            pickable: true,
+            pickable: !regionSelectMode,
             filled: true,
             stroked: false,
             getFillColor: [0, 0, 0, 0],
@@ -1089,7 +1178,7 @@ export default function NationalPlayback({
         ? new GeoJsonLayer({
             id: "resident-population",
             data: populationFeatures,
-            pickable: true,
+            pickable: !regionSelectMode,
             filled: true,
             stroked: false,
             getFillColor: [0, 0, 0, 0],
@@ -1115,6 +1204,20 @@ export default function NationalPlayback({
         : null;
     overlay.current.setProps({
       onHover: (info) => {
+        if (regionSelectMode) {
+          hover.current(null, info.x, info.y);
+          setCard(null);
+          if (info.picked && info.layer?.id === "sigungu-map-select" && info.object) {
+            setHoveredAreaCode((info.object.properties as SigunguProperties).code);
+            setHoveredRegionId(null);
+          } else {
+            setHoveredAreaCode(null);
+            const id = info.object?.properties?.id;
+            setHoveredRegionId(typeof id === "string" && id !== regionId ? id : null);
+          }
+          if (map) map.getCanvas().style.cursor = info.picked ? "pointer" : "";
+          return;
+        }
         const overOverlayPoint = hasPointOverlayAt(info.x, info.y);
         let group: LocationGroup | undefined;
         if (info.picked && info.layer?.id === "same-location-counts") {
@@ -1186,15 +1289,27 @@ export default function NationalPlayback({
         if (map) map.getCanvas().style.cursor = info.picked || overOverlayPoint ? "pointer" : "";
       },
       getTooltip: (info) => {
-        if (hasPointOverlayAt(info.x, info.y)) return null;
+        if (regionSelectMode && info.layer?.id === "sigungu-map-select" && info.object) {
+          const props = info.object.properties as SigunguProperties;
+          const isSelected = areaFeature?.properties.code === props.code;
+          const hint = isSelected
+            ? "다시 클릭하면 상위 지역"
+            : props.kind === "si"
+              ? "클릭하여 선택 · 이후 구 단위 선택"
+              : "클릭하여 지역 선택";
+          return {
+            text: `${props.label} · ${hint}`,
+            style: { ...tooltipStyle, padding: "8px 10px" },
+          };
+        }
+        if (!regionSelectMode && hasPointOverlayAt(info.x, info.y)) return null;
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
         const feature = info.object as
           Feature<Polygon | MultiPolygon, RegionProperties> | undefined;
         if (
           !feature?.properties?.id ||
           feature.properties.id === regionId ||
-          overStation() ||
-          hasMarketAt(map, info.x, info.y)
+          (!regionSelectMode && (overStation() || hasMarketAt(map, info.x, info.y)))
         )
           return null;
         return {
@@ -1220,7 +1335,7 @@ export default function NationalPlayback({
                   extensions,
                   filterRange: [from - 0.5, currentMonth + 0.5],
                   filterCategories: [codes, [1]],
-                  pickable: true,
+                  pickable: !regionSelectMode,
                   filled: true,
                   stroked: kind === 1 || boostPoints,
                   opacity: pointOpacity,
@@ -1274,8 +1389,11 @@ export default function NationalPlayback({
         new TextLayer<LocationGroup>({
           id: "same-location-counts",
           data: overlappingLocations,
-          visible: showLocationCounts && (layerStyles.biz.showOpen || layerStyles.biz.showClose),
-          pickable: true,
+          visible:
+            !regionSelectMode &&
+            showLocationCounts &&
+            (layerStyles.biz.showOpen || layerStyles.biz.showClose),
+          pickable: !regionSelectMode,
           getPosition: (group) => group.position,
           getText: (group) => String(group.ids.length),
           getSize: 13,
@@ -1296,6 +1414,8 @@ export default function NationalPlayback({
             return true;
           },
         }),
+        sigunguSelectLayer,
+        previewOutlineLayer,
         areaOutline,
       ],
     });
@@ -1332,6 +1452,12 @@ export default function NationalPlayback({
     sgisYear,
     sgisMeters,
     layerStyles.biz,
+    regionSelectMode,
+    regionSheet,
+    previewArea,
+    sigunguData,
+    activeHoveredAreaCode,
+    changeArea,
   ]);
   useEffect(() => {
     onClearSelection();
@@ -1907,6 +2033,7 @@ export default function NationalPlayback({
           area={areaFeature?.properties ?? null}
           onAreaChange={changeArea}
           onAreaPreview={setPreviewArea}
+          onRegionSheetChange={handleRegionSheetChange}
           categories={categories}
           category={category}
           onCategoryChange={(value) => {
@@ -2050,7 +2177,33 @@ export default function NationalPlayback({
           dongDock,
         )}
       {placeCard}
-      {data && !error && opens === 0 && closes === 0 && (
+      {regionSelectMode && (
+        <MapNote
+          secondaryLabel={
+            areaFeature
+              ? areaFeature.properties.kind === "gu" && areaFeature.properties.parent
+                ? `${sigunguData?.features.find((f) => f.properties.code === areaFeature.properties.parent)?.properties.name ?? "상위 시"} 전체`
+                : `${name} 전체`
+              : undefined
+          }
+          onSecondaryAction={
+            areaFeature
+              ? () =>
+                  changeArea(
+                    areaFeature.properties.kind === "gu" ? areaFeature.properties.parent : null,
+                  )
+              : undefined
+          }
+          actionLabel="완료"
+          onAction={onExitRegionSelectMode}
+        >
+          <b>{areaFeature ? areaFeature.properties.label : `${name} 전체`}</b> ·{" "}
+          {areaFeature?.properties.kind === "si"
+            ? "하위 구 또는 다른 시군을 눌러 선택"
+            : "지도에서 시군구 또는 다른 시도를 눌러 선택"}
+        </MapNote>
+      )}
+      {!regionSelectMode && data && !error && opens === 0 && closes === 0 && (
         <MapNote
           actionLabel={category ? "전체 업종 보기" : unit !== 12 ? "12개월로 보기" : undefined}
           onAction={category ? () => changeCategory("") : unit !== 12 ? () => setUnit(12) : undefined}

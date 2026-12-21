@@ -10,6 +10,8 @@ import {
   areaOptions,
   areaPointFlags,
   dongInArea,
+  nextAreaOnMapClick,
+  selectableAreaFeatures,
 } from "./sigungu.ts";
 
 const square = (x, y, s = 1) => [
@@ -201,4 +203,44 @@ test("every 시군구 asset matches its recorded hash and covers the region dong
       for (const polygon of f.geometry.coordinates)
         for (const ring of polygon) assert.deepEqual(ring[0], ring.at(-1));
   }
+});
+
+test("selectableAreaFeatures drills from si to gu while keeping sibling cities selectable", () => {
+  const f = (code, name, label, parent, kind, members) => ({
+    type: "Feature",
+    properties: { code, name, label, parent, kind, members, boundaryVersion: "20261001" },
+    geometry: { type: "MultiPolygon", coordinates: [[square(0, 0)]] },
+  });
+  const boundaries = {
+    type: "FeatureCollection",
+    features: [
+      f("45110", "전주시", "전주시", null, "si", ["45111", "45113"]),
+      f("45111", "완산구", "전주시 완산구", "45110", "gu"),
+      f("45113", "덕진구", "전주시 덕진구", "45110", "gu"),
+      f("45140", "익산시", "익산시", null, "sgg"),
+    ],
+  };
+  const jeonju = boundaries.features[0].properties;
+  const wansan = boundaries.features[1].properties;
+  const iksan = boundaries.features[3].properties;
+
+  // At province level: top-level cities only (전주시, 익산시)
+  assert.deepEqual(
+    selectableAreaFeatures(boundaries, null).features.map((x) => x.properties.code),
+    ["45110", "45140"],
+  );
+  // After 1st click on 전주시: expands into 완산구/덕진구 while keeping 익산시 selectable
+  assert.deepEqual(
+    selectableAreaFeatures(boundaries, jeonju).features.map((x) => x.properties.code),
+    ["45111", "45113", "45140"],
+  );
+  // After 2nd click on 완산구: stays expanded on 전주시 children + 익산시
+  assert.deepEqual(
+    selectableAreaFeatures(boundaries, wansan).features.map((x) => x.properties.code),
+    ["45111", "45113", "45140"],
+  );
+  // Clicking already-selected area steps up one level
+  assert.equal(nextAreaOnMapClick(wansan, wansan), "45110");
+  assert.equal(nextAreaOnMapClick(iksan, iksan), null);
+  assert.equal(nextAreaOnMapClick(iksan, wansan), "45140");
 });

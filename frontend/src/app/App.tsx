@@ -86,7 +86,17 @@ export default function App() {
   const [layerStyles, setLayerStyles] = useState<LayerStyles>(loadLayerStyles);
   const [dongSequential, setDongSequential] = useState(false);
   const [mapLoading, setMapLoading] = useState(false);
+  const [regionSelectMode, setRegionSelectMode] = useState(false);
   const showLoadLine = useDelayedLoading(mapLoading);
+
+  useEffect(() => {
+    if (!regionSelectMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setRegionSelectMode(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [regionSelectMode]);
   const handleLayerStylesChange = useCallback((next: LayerStyles) => {
     setLayerStyles(next);
     saveLayerStyles(next);
@@ -537,6 +547,8 @@ export default function App() {
           onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
           regionBounds={regionBounds}
           layerOpen={desktopLayerOpen}
+          regionSelectMode={regionSelectMode}
+          onToggleRegionSelectMode={() => setRegionSelectMode((v) => !v)}
         />
         {activeDockTab !== null && (
           <InfoDock
@@ -628,6 +640,8 @@ export default function App() {
               layerStyles={layerStyles}
               onDongSequentialChange={setDongSequential}
               onLoadingChange={setMapLoading}
+              regionSelectMode={regionSelectMode}
+              onExitRegionSelectMode={() => setRegionSelectMode(false)}
               showMarkets={layers.commercialRent}
               muteFill={muteFill}
               showDongs={layers.dong}

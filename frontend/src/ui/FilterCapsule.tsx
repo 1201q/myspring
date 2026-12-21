@@ -26,6 +26,8 @@ type Props = {
   onAreaChange: (code: string | null) => void;
   /** 시트에서 포인터나 포커스가 있는 시군구(없으면 null). 지도에 윤곽을 그립니다. */
   onAreaPreview: (code: string | null) => void;
+  /** 지역 시트 열림 여부와 현재 드릴다운된 상위 시 코드. */
+  onRegionSheetChange?: (open: boolean, drilledCode: string | null) => void;
   categories: readonly DisplayCategory[];
   category: string;
   onCategoryChange: (id: string) => void;
@@ -57,6 +59,7 @@ export default function FilterCapsule({
   area,
   onAreaChange,
   onAreaPreview,
+  onRegionSheetChange,
   categories,
   category,
   onCategoryChange,
@@ -82,6 +85,10 @@ export default function FilterCapsule({
   useEffect(() => {
     if (open !== "region") onAreaPreview(null);
   }, [open, onAreaPreview]);
+
+  useEffect(() => {
+    onRegionSheetChange?.(open === "region", drilledCode);
+  }, [open, drilledCode, onRegionSheetChange]);
 
   // 지연 로드: 동 검색 칸을 열거나 입력할 때 행정동 경계가 없으면 불러옵니다.
   const activeDongs = dongBoundaries ?? dongCache[regionId] ?? null;

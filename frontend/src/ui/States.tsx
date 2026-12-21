@@ -83,15 +83,24 @@ export function MapNote({
   children,
   actionLabel,
   onAction,
+  secondaryLabel,
+  onSecondaryAction,
 }: {
   children: ReactNode;
   actionLabel?: string;
   onAction?: () => void;
+  secondaryLabel?: string;
+  onSecondaryAction?: () => void;
 }) {
   return (
     <div className="dn-mapnote-wrap">
       <div className="dn-mapnote" role="status">
         <span>{children}</span>
+        {secondaryLabel && onSecondaryAction && (
+          <button type="button" className="dn-btn is-xs is-ghost" onClick={onSecondaryAction}>
+            {secondaryLabel}
+          </button>
+        )}
         {actionLabel && onAction && (
           <button type="button" className="dn-btn is-xs" onClick={onAction}>
             {actionLabel}
