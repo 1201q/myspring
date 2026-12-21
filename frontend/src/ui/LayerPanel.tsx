@@ -41,7 +41,7 @@ const POI_ITEMS: { key: PoiStyleKey; label: string }[] = [
   { key: "schools", label: "학교" },
   { key: "hospitals", label: "종합병원" },
   { key: "markets", label: "전통시장" },
-  ...(import.meta.env.DEV ? [{ key: "culture" as const, label: "문화시설" }] : []),
+  { key: "culture", label: "문화시설" },
 ];
 
 const MARK_VAR = Object.fromEntries(MARK_COLORS.map((c) => [c.key, c.cssVar])) as Record<

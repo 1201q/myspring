@@ -530,10 +530,9 @@ def main():
     builder.seoul_legacy()
     builder.kric_tables()
     builder.incheon()
-    write_feed(builder, PUBLIC / "seoul-ridership.json")
     if args.with_korail:
         builder.korail()
-        write_feed(builder, ROOT / "data/seoul-ridership.local.json")
+    write_feed(builder, PUBLIC / "seoul-ridership.json")
 
 
 if __name__ == "__main__":

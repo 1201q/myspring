@@ -19,7 +19,7 @@ import { formatMonth } from "../playback/playbackSeries";
 import dockStyles from "../../ui/DockContent.module.css";
 import styles from "./SubwayOverlay.module.css";
 import { RankFoot, RankHint, RankRows, RankScope, RankSearch } from "../../ui/RankList";
-import { localFiles, publicFiles } from "./ridershipFeeds";
+import { publicFiles } from "./ridershipFeeds";
 import {
   RIDERSHIP_MIN_ZOOM as MIN_ZOOM,
   RIDERSHIP_SOURCE_ID,
@@ -162,15 +162,10 @@ export default function SubwayRidership({
         timeout: 15000,
         error: "승하차 자료를 불러오지 못했습니다.",
       });
-    const localFile = import.meta.env.DEV ? localFiles[region] : undefined;
-    const local = localFile ? load(localFile).catch(() => null) : Promise.resolve(null);
-    const feeds: Promise<(Ridership | null)[]> = metropolitan
-      ? local.then((feed) => (feed ? [feed] : Promise.all(files.map(load))))
-      : Promise.all([...files.map(load), local]);
-    feeds
+    Promise.all(files.map(load))
       .then((result) => {
         if (!controller.signal.aborted) {
-          setCache((current) => ({ ...current, [region]: result.filter((feed) => feed !== null) }));
+          setCache((current) => ({ ...current, [region]: result }));
           setErrors((current) => ({ ...current, [region]: "" }));
         }
       })
@@ -181,7 +176,7 @@ export default function SubwayRidership({
         }
       });
     return () => controller.abort();
-  }, [active, data, files, metropolitan, region, attempt]);
+  }, [active, data, files, region, attempt]);
 
   useEffect(() => {
     if (!map) return;

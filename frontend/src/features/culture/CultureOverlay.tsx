@@ -94,7 +94,7 @@ export default function CultureOverlay({
   useEffect(() => {
     if (data || failed) return;
     const controller = new AbortController();
-    fetchJson<CultureData>("/data/culture-facilities.local.geojson", {
+    fetchJson<CultureData>("/data/culture-facilities.geojson", {
       signal: controller.signal,
       timeout: 30000,
       error: "문화시설 자료를 불러오지 못했습니다.",
