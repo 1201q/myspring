@@ -294,6 +294,11 @@
 .toggleRow:hover {
   background: var(--fill-hover);
 }
+.toggleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
 .mobileBody .toggleRow {
   min-height: 40px;
   font-size: 13.5px;

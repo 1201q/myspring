@@ -334,6 +334,43 @@
   border-radius: 50%;
   border: 1.5px solid;
 }
+.bizToggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 4px;
+}
+.bizToggles > button {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sub);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  transition:
+    background 0.1s,
+    color 0.1s,
+    border-color 0.1s;
+}
+.bizToggles > button:hover {
+  background: var(--fill-hover);
+  color: var(--ink);
+}
+.bizToggles > button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-color: var(--accent-line);
+}
+.mobileBody .bizToggles > button {
+  height: 36px;
+  font-size: 13px;
+}
 .lbl {
   min-width: 0;
   flex: 1;

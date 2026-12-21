@@ -1215,6 +1215,7 @@ export default function NationalPlayback({
                 new ScatterplotLayer({
                   id: `region-events-${regionId}-${kind}`,
                   data: binaryData[kind],
+                  visible: kind === 0 ? layerStyles.biz.showOpen : layerStyles.biz.showClose,
                   extensions,
                   filterRange: [from - 0.5, currentMonth + 0.5],
                   filterCategories: [codes, [1]],
@@ -1272,7 +1273,7 @@ export default function NationalPlayback({
         new TextLayer<LocationGroup>({
           id: "same-location-counts",
           data: overlappingLocations,
-          visible: showLocationCounts,
+          visible: showLocationCounts && (layerStyles.biz.showOpen || layerStyles.biz.showClose),
           pickable: true,
           getPosition: (group) => group.position,
           getText: (group) => String(group.ids.length),

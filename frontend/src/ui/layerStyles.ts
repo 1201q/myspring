@@ -25,7 +25,12 @@ export type DongStyle = { palette: DongPalette; statPalette: StatPalette; opacit
 export type StatFillStyle = { palette: StatPalette; opacity: number };
 export type OpacityOnlyStyle = { opacity: number };
 export type PoiStyle = { shape: PoiShape; color: MarkColorKey; size: PoiSize; showLabel: boolean };
-export type BizStyle = { palette: BizPalette; size: PoiSize };
+export type BizStyle = {
+  palette: BizPalette;
+  size: PoiSize;
+  showOpen: boolean;
+  showClose: boolean;
+};
 
 export type SubwayStyle = { showLabel: boolean };
 
@@ -54,7 +59,7 @@ export const DEFAULT_LAYER_STYLES: LayerStyles = {
   markets: { shape: "rounded", color: "amber", size: "md", showLabel: true },
   culture: { shape: "circle", color: "violet", size: "md", showLabel: true },
   subway: { showLabel: true },
-  biz: { palette: "default", size: "md" },
+  biz: { palette: "default", size: "md", showOpen: true, showClose: true },
 };
 
 export const POI_STYLE_KEYS: PoiStyleKey[] = ["schools", "hospitals", "markets", "culture"];
@@ -197,6 +202,14 @@ export function parseLayerStyles(raw: unknown): LayerStyles {
     biz: {
       palette: bizRaw?.palette === "safe" ? "safe" : "default",
       size: VALID_SIZES.has(String(bizRaw?.size)) ? (bizRaw?.size as PoiSize) : "md",
+      showOpen:
+        typeof bizRaw?.showOpen === "boolean"
+          ? bizRaw.showOpen
+          : DEFAULT_LAYER_STYLES.biz.showOpen,
+      showClose:
+        typeof bizRaw?.showClose === "boolean"
+          ? bizRaw.showClose
+          : DEFAULT_LAYER_STYLES.biz.showClose,
     },
   };
 }

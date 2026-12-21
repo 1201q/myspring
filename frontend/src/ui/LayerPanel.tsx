@@ -377,10 +377,66 @@ export default function LayerPanel({
             onClick={(e) => openStyle("biz", e)}
           >
             <span className={styles.bizPair} aria-hidden="true">
-              <i className={styles.bizDot} style={{ background: bizOpenVar }} />
-              <i className={styles.bizRing} style={{ borderColor: bizCloseVar }} />
+              <i
+                className={styles.bizDot}
+                style={{
+                  background: bizOpenVar,
+                  opacity: layerStyles.biz.showOpen ? 1 : 0.22,
+                }}
+              />
+              <i
+                className={styles.bizRing}
+                style={{
+                  borderColor: bizCloseVar,
+                  opacity: layerStyles.biz.showClose ? 1 : 0.22,
+                }}
+              />
             </span>
-            <span>{bizSizeLabel}</span>
+            <span>
+              {!layerStyles.biz.showOpen && !layerStyles.biz.showClose ? "숨김" : bizSizeLabel}
+            </span>
+          </button>
+        </div>
+        <div className={styles.bizToggles} role="group" aria-label="개업·폐업 점 표시">
+          <button
+            type="button"
+            aria-pressed={layerStyles.biz.showOpen}
+            onClick={() =>
+              onLayerStylesChange({
+                ...layerStyles,
+                biz: { ...layerStyles.biz, showOpen: !layerStyles.biz.showOpen },
+              })
+            }
+          >
+            <i
+              className={styles.bizDot}
+              style={{
+                background: bizOpenVar,
+                opacity: layerStyles.biz.showOpen ? 1 : 0.35,
+              }}
+              aria-hidden="true"
+            />
+            <span>개업</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={layerStyles.biz.showClose}
+            onClick={() =>
+              onLayerStylesChange({
+                ...layerStyles,
+                biz: { ...layerStyles.biz, showClose: !layerStyles.biz.showClose },
+              })
+            }
+          >
+            <i
+              className={styles.bizRing}
+              style={{
+                borderColor: bizCloseVar,
+                opacity: layerStyles.biz.showClose ? 1 : 0.35,
+              }}
+              aria-hidden="true"
+            />
+            <span>폐업</span>
           </button>
         </div>
         <button

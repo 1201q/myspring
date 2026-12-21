@@ -17,7 +17,7 @@ test("parseLayerStyles falls back cleanly and clamps opacity to 0.2..1.0 in 5% s
     landPrice: { palette: "invalid", opacity: 1.5 },
     schools: { shape: "star", color: "emerald", size: "lg", showLabel: false },
     hospitals: { shape: "invalid-shape", color: "cyan", size: "xl" },
-    biz: { palette: "safe", size: "sm" },
+    biz: { palette: "safe", size: "sm", showOpen: true, showClose: false },
   });
 
   assert.deepEqual(parsed.dong, { palette: "safe", statPalette: "violet", opacity: 0.2 });
@@ -30,7 +30,12 @@ test("parseLayerStyles falls back cleanly and clamps opacity to 0.2..1.0 in 5% s
     showLabel: false,
   });
   assert.deepEqual(parsed.hospitals, DEFAULT_LAYER_STYLES.hospitals);
-  assert.deepEqual(parsed.biz, { palette: "safe", size: "sm" });
+  assert.deepEqual(parsed.biz, {
+    palette: "safe",
+    size: "sm",
+    showOpen: true,
+    showClose: false,
+  });
 });
 
 test("isDefaultLayerStyle and isAllDefaultStyles track per-layer and global defaults", () => {
