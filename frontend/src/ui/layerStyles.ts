@@ -24,8 +24,10 @@ export type StyleTargetKey = FillStyleKey | PoiStyleKey | "biz";
 export type DongStyle = { palette: DongPalette; statPalette: StatPalette; opacity: number };
 export type StatFillStyle = { palette: StatPalette; opacity: number };
 export type OpacityOnlyStyle = { opacity: number };
-export type PoiStyle = { shape: PoiShape; color: MarkColorKey; size: PoiSize };
+export type PoiStyle = { shape: PoiShape; color: MarkColorKey; size: PoiSize; showLabel: boolean };
 export type BizStyle = { palette: BizPalette; size: PoiSize };
+
+export type SubwayStyle = { showLabel: boolean };
 
 export type LayerStyles = {
   dong: DongStyle;
@@ -37,6 +39,7 @@ export type LayerStyles = {
   hospitals: PoiStyle;
   markets: PoiStyle;
   culture: PoiStyle;
+  subway: SubwayStyle;
   biz: BizStyle;
 };
 
@@ -46,10 +49,11 @@ export const DEFAULT_LAYER_STYLES: LayerStyles = {
   landPrice: { palette: "blue", opacity: 0.72 },
   landZones: { opacity: 0.48 },
   elevation: { opacity: 0.76 },
-  schools: { shape: "diamond", color: "blue", size: "md" },
-  hospitals: { shape: "square", color: "red", size: "md" },
-  markets: { shape: "rounded", color: "amber", size: "md" },
-  culture: { shape: "circle", color: "violet", size: "md" },
+  schools: { shape: "diamond", color: "blue", size: "md", showLabel: true },
+  hospitals: { shape: "square", color: "red", size: "md", showLabel: true },
+  markets: { shape: "rounded", color: "amber", size: "md", showLabel: true },
+  culture: { shape: "circle", color: "violet", size: "md", showLabel: true },
+  subway: { showLabel: true },
   biz: { palette: "default", size: "md" },
 };
 
@@ -94,6 +98,7 @@ export const SIZE_OPTIONS: { key: PoiSize; label: string }[] = [
 ];
 
 export const POI_SIZE_SCALE: Record<PoiSize, number> = { sm: 0.8, md: 1, lg: 1.3 };
+export const POI_LABEL_OFFSET: Record<PoiSize, number> = { sm: 0.75, md: 0.95, lg: 1.2 };
 export const BIZ_SIZE_SCALE: Record<PoiSize, number> = { sm: 0.8, md: 1, lg: 1.3 };
 
 export const POI_NAME_LABEL: Record<PoiStyleKey, string> = {
@@ -139,6 +144,7 @@ function parsePoiStyle(raw: unknown, fallback: PoiStyle): PoiStyle {
     shape: VALID_SHAPES.has(String(record.shape)) ? (record.shape as PoiShape) : fallback.shape,
     color: VALID_COLORS.has(String(record.color)) ? (record.color as MarkColorKey) : fallback.color,
     size: VALID_SIZES.has(String(record.size)) ? (record.size as PoiSize) : fallback.size,
+    showLabel: typeof record.showLabel === "boolean" ? record.showLabel : fallback.showLabel,
   };
 }
 
@@ -159,6 +165,7 @@ export function parseLayerStyles(raw: unknown): LayerStyles {
   const dongRaw = r.dong as Record<string, unknown> | undefined;
   const zonesRaw = r.landZones as Record<string, unknown> | undefined;
   const elevRaw = r.elevation as Record<string, unknown> | undefined;
+  const subwayRaw = r.subway as Record<string, unknown> | undefined;
   const bizRaw = r.biz as Record<string, unknown> | undefined;
 
   return {
@@ -181,6 +188,12 @@ export function parseLayerStyles(raw: unknown): LayerStyles {
     hospitals: parsePoiStyle(r.hospitals, DEFAULT_LAYER_STYLES.hospitals),
     markets: parsePoiStyle(r.markets, DEFAULT_LAYER_STYLES.markets),
     culture: parsePoiStyle(r.culture, DEFAULT_LAYER_STYLES.culture),
+    subway: {
+      showLabel:
+        typeof subwayRaw?.showLabel === "boolean"
+          ? subwayRaw.showLabel
+          : DEFAULT_LAYER_STYLES.subway.showLabel,
+    },
     biz: {
       palette: bizRaw?.palette === "safe" ? "safe" : "default",
       size: VALID_SIZES.has(String(bizRaw?.size)) ? (bizRaw?.size as PoiSize) : "md",
@@ -199,6 +212,7 @@ export function cloneDefaultStyles(): LayerStyles {
     hospitals: { ...DEFAULT_LAYER_STYLES.hospitals },
     markets: { ...DEFAULT_LAYER_STYLES.markets },
     culture: { ...DEFAULT_LAYER_STYLES.culture },
+    subway: { ...DEFAULT_LAYER_STYLES.subway },
     biz: { ...DEFAULT_LAYER_STYLES.biz },
   };
 }
@@ -228,8 +242,8 @@ export function isDefaultLayerStyle(styles: LayerStyles, key: StyleTargetKey): b
 }
 
 export function isAllDefaultStyles(styles: LayerStyles): boolean {
-  return (Object.keys(DEFAULT_LAYER_STYLES) as StyleTargetKey[]).every((key) =>
-    isDefaultLayerStyle(styles, key),
+  return (Object.keys(DEFAULT_LAYER_STYLES) as (keyof LayerStyles)[]).every(
+    (key) => JSON.stringify(styles[key]) === JSON.stringify(DEFAULT_LAYER_STYLES[key]),
   );
 }
 

@@ -562,6 +562,13 @@ export default function App() {
         )}
         <SubwayOverlay
           enabled={layers.subway}
+          showLabel={layerStyles.subway.showLabel}
+          onToggleLabel={() =>
+            handleLayerStylesChange({
+              ...layerStyles,
+              subway: { showLabel: !layerStyles.subway.showLabel },
+            })
+          }
           dock={dockOpen && activeDockTab === "subway" ? dockBody : null}
           menuSlot={menuSlots.subway}
           theme={theme}

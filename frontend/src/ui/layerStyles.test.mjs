@@ -15,7 +15,7 @@ test("parseLayerStyles falls back cleanly and clamps opacity to 0.2..1.0 in 5% s
     dong: { palette: "safe", statPalette: "violet", opacity: 0.05 },
     population: { palette: "violet", opacity: 0.83 },
     landPrice: { palette: "invalid", opacity: 1.5 },
-    schools: { shape: "star", color: "emerald", size: "lg" },
+    schools: { shape: "star", color: "emerald", size: "lg", showLabel: false },
     hospitals: { shape: "invalid-shape", color: "cyan", size: "xl" },
     biz: { palette: "safe", size: "sm" },
   });
@@ -23,7 +23,12 @@ test("parseLayerStyles falls back cleanly and clamps opacity to 0.2..1.0 in 5% s
   assert.deepEqual(parsed.dong, { palette: "safe", statPalette: "violet", opacity: 0.2 });
   assert.deepEqual(parsed.population, { palette: "violet", opacity: 0.85 });
   assert.deepEqual(parsed.landPrice, { palette: "blue", opacity: 1 });
-  assert.deepEqual(parsed.schools, { shape: "star", color: "emerald", size: "lg" });
+  assert.deepEqual(parsed.schools, {
+    shape: "star",
+    color: "emerald",
+    size: "lg",
+    showLabel: false,
+  });
   assert.deepEqual(parsed.hospitals, DEFAULT_LAYER_STYLES.hospitals);
   assert.deepEqual(parsed.biz, { palette: "safe", size: "sm" });
 });
@@ -41,7 +46,7 @@ test("isDefaultLayerStyle and isAllDefaultStyles track per-layer and global defa
 
 test("findPoiConflict detects identical shape + color only among enabled POI layers", () => {
   const styles = cloneDefaultStyles();
-  styles.schools = { shape: "square", color: "red", size: "md" };
+  styles.schools = { shape: "square", color: "red", size: "md", showLabel: true };
 
   // hospitals is disabled -> no conflict
   assert.equal(findPoiConflict(styles, { ...DEFAULT_LAYERS, schools: true }, "schools"), null);

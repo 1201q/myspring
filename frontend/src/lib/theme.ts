@@ -270,7 +270,7 @@ export function mutedBasemapPaint(layer: LayerSpecification, theme: Theme) {
     };
   }
   if (layer.id === "boundary_province_halo") return { "line-opacity": 0.24 };
-  if (layer.id === "highway-name-major") return { "text-opacity": 0.62 };
+  if (layer.id === "highway-name-major") return { "text-opacity": 0.28 };
   if (layer.type === "fill" && (layer.id === "building" || layer.id === "road_area_pier")) {
     return { "fill-opacity": 0.32 };
   }

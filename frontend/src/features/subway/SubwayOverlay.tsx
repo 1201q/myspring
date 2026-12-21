@@ -70,6 +70,9 @@ async function loadDataset(signal: AbortSignal): Promise<Dataset> {
 type Props = {
   /** 지하철 노선 레이어 켜짐(레이어 칩에서). */
   enabled: boolean;
+  /** 역 이름 라벨 표시 여부. */
+  showLabel?: boolean;
+  onToggleLabel?: () => void;
   /** 지하철 범례 본문. */
   dock: HTMLElement | null;
   /** 지하철 레이어 칩 메뉴 하위 슬롯. */
@@ -86,6 +89,8 @@ type Props = {
 
 export default function SubwayOverlay({
   enabled,
+  showLabel = true,
+  onToggleLabel,
   dock,
   menuSlot,
   theme,
@@ -232,10 +237,11 @@ export default function SubwayOverlay({
   useEffect(() => {
     if (!map || !dataset) return;
     for (const id of layerIds) {
-      map.setLayoutProperty(id, "visibility", enabled ? "visible" : "none");
+      const visible = id === layerIds[3] ? enabled && showLabel : enabled;
+      map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
       map.setFilter(id, selected ? ["==", ["get", "routeId"], selected] : null);
     }
-  }, [map, dataset, enabled, selected]);
+  }, [map, dataset, enabled, showLabel, selected]);
 
   useEffect(() => {
     if (!map || !dataset || !map.getLayer(layerIds[3])) return;
@@ -286,6 +292,18 @@ export default function SubwayOverlay({
               onClick={() => setRidershipOn((v) => !v)}
             >
               <span>역별 승하차 원</span>
+              <span className="dn-switch" aria-hidden="true" />
+            </button>
+          )}
+          {onToggleLabel && (
+            <button
+              type="button"
+              className="dn-lp-subrow"
+              role="switch"
+              aria-checked={showLabel}
+              onClick={onToggleLabel}
+            >
+              <span>역 이름 표시</span>
               <span className="dn-switch" aria-hidden="true" />
             </button>
           )}

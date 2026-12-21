@@ -391,7 +391,9 @@ export function LayerStyleContent({
     const sizeLabel = SIZE_OPTIONS.find((s) => s.key === cur.size)?.label ?? "보통";
     const conflict = findPoiConflict(layerStyles, layers, target);
 
-    const updatePoi = (patch: Partial<{ shape: PoiShape; color: MarkColorKey; size: PoiSize }>) => {
+    const updatePoi = (
+      patch: Partial<{ shape: PoiShape; color: MarkColorKey; size: PoiSize; showLabel: boolean }>,
+    ) => {
       onChange({ ...layerStyles, [target]: { ...cur, ...patch } });
     };
 
@@ -471,6 +473,16 @@ export function LayerStyleContent({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className={styles.toggleRow}
+            role="switch"
+            aria-checked={cur.showLabel}
+            onClick={() => updatePoi({ showLabel: !cur.showLabel })}
+          >
+            <span>이름 표시</span>
+            <span className="dn-switch" aria-hidden="true" />
+          </button>
           {conflict && (
             <div className={styles.warn} role="status">
               <Info aria-hidden="true" />

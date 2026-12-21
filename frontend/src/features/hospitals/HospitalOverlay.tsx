@@ -7,7 +7,12 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
-import { DEFAULT_LAYER_STYLES, POI_SIZE_SCALE, type PoiStyle } from "../../ui/layerStyles";
+import {
+  DEFAULT_LAYER_STYLES,
+  POI_LABEL_OFFSET,
+  POI_SIZE_SCALE,
+  type PoiStyle,
+} from "../../ui/layerStyles";
 import { createPoiMarkerImage } from "../../ui/poiCanvas";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import { LayerInlineError } from "../../ui/States";
@@ -212,8 +217,10 @@ export default function HospitalOverlay({
         ],
         "text-font": ["Noto Sans Regular"],
         "text-size": 11,
+        "text-max-width": 8,
+        "text-padding": 4,
         "text-anchor": "top",
-        "text-offset": [0, 0.9],
+        "text-offset": [0, 0.95],
       },
       paint: { "text-halo-width": 1.5 },
     });
@@ -302,8 +309,11 @@ export default function HospitalOverlay({
         ["match", ["get", "grade"], "상급종합", 0.88 * scale, 0.72 * scale],
       ]);
     }
-    map.setPaintProperty(LABELS_ID, "text-color", palette.inkHex);
-    map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
+    if (map.getLayer(LABELS_ID)) {
+      map.setLayoutProperty(LABELS_ID, "text-offset", [0, POI_LABEL_OFFSET[poiStyle.size]]);
+      map.setPaintProperty(LABELS_ID, "text-color", palette.inkMutedHex);
+      map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
+    }
   }, [map, hasData, theme, poiStyle]);
 
   useEffect(() => {
@@ -317,10 +327,13 @@ export default function HospitalOverlay({
       dim ? 0.5 : 0.88,
     ]);
     map.setPaintProperty(LABELS_ID, "text-opacity", dim ? 0.55 : 1);
-    for (const id of [HOSPITAL_POINTS_ID, LABELS_ID]) {
-      map.setLayoutProperty(id, "visibility", enabled ? "visible" : "none");
-    }
-  }, [map, hasData, enabled, muted, selection]);
+    map.setLayoutProperty(HOSPITAL_POINTS_ID, "visibility", enabled ? "visible" : "none");
+    map.setLayoutProperty(
+      LABELS_ID,
+      "visibility",
+      enabled && poiStyle.showLabel ? "visible" : "none",
+    );
+  }, [map, hasData, enabled, muted, selection, poiStyle.showLabel]);
 
   if (!enabled) return null;
 
