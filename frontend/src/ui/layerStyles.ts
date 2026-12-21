@@ -1,9 +1,23 @@
 import type { ColorRamp, DongRamp, MapPalette, MarkColorKey, RGB } from "../lib/theme";
-import type { LayerState } from "./layers";
+import {
+  FILL_ITEMS,
+  POI_ITEMS,
+  LAYER_LABEL,
+  type FillKey,
+  type PoiKey,
+  type LayerState,
+} from "./layers.ts";
+import {
+  DONG_PALETTES,
+  STAT_PALETTES,
+  dongPalette,
+  statPalette,
+  type DongPalette,
+  type StatPalette,
+  type BizPalette,
+} from "./palettes.ts";
+export type { DongPalette, StatPalette, BizPalette } from "./palettes.ts";
 
-export type DongPalette = "default" | "safe" | "mintRose" | "indigoAmber";
-export type StatPalette = "blue" | "violet" | "emerald" | "amber" | "rose" | "gray";
-export type BizPalette = "default" | "safe";
 export type PoiShape =
   | "circle"
   | "rounded"
@@ -17,8 +31,8 @@ export type PoiShape =
   | "plus";
 export type PoiSize = "sm" | "md" | "lg";
 
-export type FillStyleKey = "dong" | "population" | "landPrice" | "landZones" | "elevation";
-export type PoiStyleKey = "schools" | "hospitals" | "markets" | "culture";
+export type FillStyleKey = FillKey;
+export type PoiStyleKey = PoiKey;
 export type StyleTargetKey = FillStyleKey | PoiStyleKey | "biz";
 
 export type DongStyle = { palette: DongPalette; statPalette: StatPalette; opacity: number };
@@ -64,7 +78,9 @@ export const DEFAULT_LAYER_STYLES: LayerStyles = {
   showLegend: true,
 };
 
-export const POI_STYLE_KEYS: PoiStyleKey[] = ["schools", "hospitals", "markets", "culture"];
+export function isPoiTarget(key: StyleTargetKey): key is PoiStyleKey {
+  return POI_ITEMS.some((item) => item.key === key);
+}
 
 export const POI_SHAPES: { key: PoiShape; label: string }[] = [
   { key: "circle", label: "원" },
@@ -108,25 +124,11 @@ export const POI_SIZE_SCALE: Record<PoiSize, number> = { sm: 0.8, md: 1, lg: 1.3
 export const POI_LABEL_OFFSET: Record<PoiSize, number> = { sm: 0.75, md: 0.95, lg: 1.2 };
 export const BIZ_SIZE_SCALE: Record<PoiSize, number> = { sm: 0.8, md: 1, lg: 1.3 };
 
-export const POI_NAME_LABEL: Record<PoiStyleKey, string> = {
-  schools: "학교",
-  hospitals: "종합병원",
-  markets: "전통시장",
-  culture: "문화시설",
-};
-
-export const STYLE_TARGET_META: Record<StyleTargetKey, { title: string; section: string }> = {
-  dong: { title: "동별 분석", section: "배경 지도" },
-  population: { title: "인구", section: "배경 지도" },
-  landPrice: { title: "공시지가", section: "배경 지도" },
-  landZones: { title: "용도지역", section: "배경 지도" },
-  elevation: { title: "고도", section: "배경 지도" },
-  schools: { title: "학교", section: "주변 시설" },
-  hospitals: { title: "종합병원", section: "주변 시설" },
-  markets: { title: "전통시장", section: "주변 시설" },
-  culture: { title: "문화시설", section: "주변 시설" },
-  biz: { title: "개업·폐업 점", section: "표시" },
-};
+export const STYLE_TARGET_META = Object.fromEntries([
+  ...FILL_ITEMS.map(({ key }) => [key, { title: LAYER_LABEL[key], section: "배경 지도" }]),
+  ...POI_ITEMS.map(({ key, label }) => [key, { title: label, section: "주변 시설" }]),
+  ["biz", { title: "개업·폐업 점", section: "표시" }],
+]) as Record<StyleTargetKey, { title: string; section: string }>;
 
 export function styleTargetTitle(target: StyleTargetKey): string {
   return STYLE_TARGET_META[target].title;
@@ -136,8 +138,8 @@ const STORAGE_KEY = "dn-layer-styles-v1";
 const VALID_SHAPES = new Set<string>(POI_SHAPES.map((s) => s.key));
 const VALID_COLORS = new Set<string>(MARK_COLORS.map((c) => c.key));
 const VALID_SIZES = new Set<string>(SIZE_OPTIONS.map((s) => s.key));
-const VALID_DONG_PALETTES = new Set<string>(["default", "safe", "mintRose", "indigoAmber"]);
-const VALID_STAT_PALETTES = new Set<string>(["blue", "violet", "emerald", "amber", "rose", "gray"]);
+const VALID_DONG_PALETTES = new Set<string>(DONG_PALETTES.map((p) => p.key));
+const VALID_STAT_PALETTES = new Set<string>(STAT_PALETTES.map((p) => p.key));
 
 function clampOpacity(value: unknown, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -275,21 +277,18 @@ export function findPoiConflict(
   key: PoiStyleKey,
 ): string | null {
   const mine = styles[key];
-  for (const other of POI_STYLE_KEYS) {
+  for (const { key: other, label } of POI_ITEMS) {
     if (other === key || !layers[other]) continue;
     const theirs = styles[other];
     if (theirs.shape === mine.shape && theirs.color === mine.color) {
-      return POI_NAME_LABEL[other];
+      return label;
     }
   }
   return null;
 }
 
 export function resolveDongRamp(palette: MapPalette, style: DongStyle): DongRamp {
-  if (style.palette === "safe") return palette.dongSafe;
-  if (style.palette === "mintRose") return palette.dongMintRose;
-  if (style.palette === "indigoAmber") return palette.dongIndigoAmber;
-  return palette.dong;
+  return palette[dongPalette(style.palette).ramp];
 }
 
 export function resolveStatRamp(
@@ -297,12 +296,7 @@ export function resolveStatRamp(
   style: { palette: StatPalette } | StatPalette,
 ): ColorRamp {
   const key = typeof style === "string" ? style : style.palette;
-  if (key === "violet") return palette.statViolet;
-  if (key === "emerald") return palette.statEmerald;
-  if (key === "amber") return palette.statAmber;
-  if (key === "rose") return palette.statRose;
-  if (key === "gray") return palette.statGray;
-  return palette.stat;
+  return palette[statPalette(key).ramp];
 }
 
 export function resolveBizColors(

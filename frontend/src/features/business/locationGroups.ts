@@ -11,10 +11,12 @@ export function groupLocations(
   to: number,
   codes: number[],
   inArea?: Float32Array[] | null,
+  visibleKinds?: readonly boolean[],
 ) {
   const groups = new Map<string, LocationGroup>();
   const allowed = new Set(codes);
   for (const [kind, entries] of points.entries()) {
+    if (visibleKinds && !visibleKinds[kind]) continue;
     const area = inArea?.[kind];
     for (let i = 0; i < entries.length; i++) {
       if (entries.month[i] < from || entries.month[i] > to || !allowed.has(entries.cat[i]))

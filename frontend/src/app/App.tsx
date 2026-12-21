@@ -1,3 +1,4 @@
+import { dongPalette, statPalette } from "../ui/palettes";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FeatureCollection, Point } from "geojson";
 import * as maplibregl from "maplibre-gl";
@@ -30,12 +31,21 @@ import LandZonesOverlay from "../features/land-zones/LandZonesOverlay";
 import LandPriceOverlay from "../features/land-price/LandPriceOverlay";
 import CommercialRentOverlay from "../features/commercial-rent/CommercialRentOverlay";
 import MapRail from "../ui/MapRail";
-import LayerPanel, { countActiveMapLayers, type LayerSection } from "../ui/LayerPanel";
+import LayerPanel from "../ui/LayerPanel";
 import InfoDock from "../ui/InfoDock";
 import { stackMapPanel } from "../ui/mapPanelStack";
 import { holdMobileSlot, onMobileSlotHeld } from "../ui/mobileSlot";
 import { useIsMobile } from "../ui/useIsMobile";
-import { DEFAULT_LAYERS, FILL_KEYS, LEGEND_KEYS, toggleLayerState } from "../ui/layers";
+import {
+  countActiveMapLayers,
+  type LayerSection,
+  type FillKey,
+  isFillKey,
+  DEFAULT_LAYERS,
+  FILL_KEYS,
+  LEGEND_KEYS,
+  toggleLayerState,
+} from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
 import type { RankTab } from "../ui/RankPanel";
 import { DISPLAY_CATEGORIES } from "../data/displayCategories";
@@ -79,7 +89,6 @@ export default function App() {
   const [playbackRegionId, setPlaybackRegionId] = useState("seoul");
   const [areaCode, setAreaCode] = useState<string | null>(null);
   const [playbackMonth, setPlaybackMonth] = useState<number | null>(null);
-  const [, setRegionBounds] = useState<[number, number, number, number] | null>(null);
   const mobile = useIsMobile();
   // 레이어 패널, 레이어 스타일, 하위 컨트롤 슬롯, 틀 없는 범례.
   const [layers, setLayers] = useState<LayerState>(DEFAULT_LAYERS);
@@ -104,6 +113,7 @@ export default function App() {
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
+        if (map.current !== mapInstance) return;
         const { longitude: lng, latitude: lat } = coords;
         setLocating(false);
         setGpsTarget({ lng, lat, seq: Date.now() });
@@ -118,8 +128,7 @@ export default function App() {
           ],
         };
         const existing = mapInstance.getSource("user-location") as
-          | maplibregl.GeoJSONSource
-          | undefined;
+          maplibregl.GeoJSONSource | undefined;
         if (existing) {
           existing.setData(pointData);
         } else {
@@ -259,7 +268,7 @@ export default function App() {
       setDockTab(key as DockKey);
     }
   };
-  const selectFillLayer = (key: LayerKey | null) => {
+  const selectFillLayer = (key: FillKey | null) => {
     setLayers((current) => {
       if (key === null) {
         const next = { ...current };
@@ -288,7 +297,7 @@ export default function App() {
         handleLayerOpenChange(true);
       }
       setLayerScroll({
-        section: FILL_KEYS.includes(key) ? "fill" : "overlay",
+        section: isFillKey(key) ? "fill" : "overlay",
         seq: Date.now(),
       });
     },
@@ -584,14 +593,8 @@ export default function App() {
           : null;
   const paletteScopeClass = [
     layerStyles.biz.palette === "safe" ? "biz-safe" : "",
-    layers.dong && !dongSequential && layerStyles.dong.palette === "safe" ? "pal-safe" : "",
-    layers.dong && !dongSequential && layerStyles.dong.palette === "mintRose"
-      ? "pal-mintrose"
-      : "",
-    layers.dong && !dongSequential && layerStyles.dong.palette === "indigoAmber"
-      ? "pal-indigoamber"
-      : "",
-    activeStatPalette && activeStatPalette !== "blue" ? `pal-${activeStatPalette}` : "",
+    layers.dong && !dongSequential ? dongPalette(layerStyles.dong.palette).scope : "",
+    activeStatPalette ? statPalette(activeStatPalette).scope : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -761,7 +764,6 @@ export default function App() {
               rankBodyRef={setRankBody}
               dongDock={dockOpen && activeDockTab === "dong" ? dockBody : null}
               theme={theme}
-              onRegionBoundsChange={setRegionBounds}
               map={mapInstance}
               onRegionChange={onPlaybackRegionChange}
               onAreaCodeChange={setAreaCode}

@@ -1,9 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { dongPalette, statPalette, bizPalette } from "./palettes";
+import { Fragment, useEffect, useCallback, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { Info, Layers, ListOrdered, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
 import type { LayerKey, LayerState } from "./layers";
-import { DEFAULT_LAYERS, FILL_KEYS } from "./layers";
+import {
+  type LayerSection,
+  countActiveMapLayers,
+  isDefaultLayers,
+  FILL_KEYS,
+  FILL_ITEMS,
+  OVERLAY_ITEMS,
+  POI_ITEMS,
+} from "./layers";
 import {
   DEFAULT_LAYER_STYLES,
   MARK_COLORS,
@@ -13,90 +22,19 @@ import {
   isDefaultLayerStyle,
   styleTargetTitle,
 } from "./layerStyles";
-import type {
-  FillStyleKey,
-  LayerStyles,
-  PoiStyleKey,
-  StatPalette,
-  StyleTargetKey,
-} from "./layerStyles";
+import type { FillStyleKey, LayerStyles, StyleTargetKey } from "./layerStyles";
 import LayerStylePopover, { LayerStyleContent } from "./LayerStylePopover";
 import PoiShapeIcon from "./PoiShapeIcon";
 import styles from "./LayerPanel.module.css";
 import { useIsMobile } from "./useIsMobile";
 import { useScrollFade } from "./useScrollFade";
 
-export type LayerSection = "fill" | "overlay" | "poi" | "display";
-
-const FILL_OPTIONS: { key: LayerKey | null; label: string }[] = [
-  { key: "dong", label: "동별" },
-  { key: "population", label: "인구" },
-  { key: "landPrice", label: "공시지가" },
-  { key: "landZones", label: "용도지역" },
-  { key: "elevation", label: "고도" },
-  { key: null, label: "없음" },
-];
-
-const POI_ITEMS: { key: PoiStyleKey; label: string }[] = [
-  { key: "schools", label: "학교" },
-  { key: "hospitals", label: "종합병원" },
-  { key: "markets", label: "전통시장" },
-  { key: "culture", label: "문화시설" },
-];
+const FILL_OPTIONS = [...FILL_ITEMS, { key: null, label: "없음" }];
 
 const MARK_VAR = Object.fromEntries(MARK_COLORS.map((c) => [c.key, c.cssVar])) as Record<
   string,
   string
 >;
-
-function statStripVars(pal: StatPalette): string[] {
-  if (pal === "violet") {
-    return [
-      "var(--stat-violet-1)",
-      "var(--stat-violet-2)",
-      "var(--stat-violet-3)",
-      "var(--stat-violet-4)",
-      "var(--stat-violet-5)",
-    ];
-  }
-  if (pal === "emerald") {
-    return [
-      "var(--stat-emerald-1)",
-      "var(--stat-emerald-2)",
-      "var(--stat-emerald-3)",
-      "var(--stat-emerald-4)",
-      "var(--stat-emerald-5)",
-    ];
-  }
-  if (pal === "amber") {
-    return [
-      "var(--stat-amber-1)",
-      "var(--stat-amber-2)",
-      "var(--stat-amber-3)",
-      "var(--stat-amber-4)",
-      "var(--stat-amber-5)",
-    ];
-  }
-  if (pal === "rose") {
-    return [
-      "var(--stat-rose-1)",
-      "var(--stat-rose-2)",
-      "var(--stat-rose-3)",
-      "var(--stat-rose-4)",
-      "var(--stat-rose-5)",
-    ];
-  }
-  if (pal === "gray") {
-    return [
-      "var(--stat-gray-1)",
-      "var(--stat-gray-2)",
-      "var(--stat-gray-3)",
-      "var(--stat-gray-4)",
-      "var(--stat-gray-5)",
-    ];
-  }
-  return ["var(--stat-1)", "var(--stat-2)", "var(--stat-3)", "var(--stat-4)", "var(--stat-5)"];
-}
 
 function fillStripVars(
   fill: FillStyleKey,
@@ -104,76 +42,22 @@ function fillStripVars(
   dongSequential: boolean,
 ): string[] | null {
   if (fill === "dong") {
-    if (dongSequential) return statStripVars(layerStyles.dong.statPalette);
-    if (layerStyles.dong.palette === "safe") {
-      return [
-        "var(--dong-safe-neg-3)",
-        "var(--dong-safe-neg-2)",
-        "var(--dong-safe-even)",
-        "var(--dong-safe-pos-2)",
-        "var(--dong-safe-pos-3)",
-      ];
-    }
-    if (layerStyles.dong.palette === "mintRose") {
-      return [
-        "var(--dong-mintrose-neg-3)",
-        "var(--dong-mintrose-neg-2)",
-        "var(--dong-mintrose-even)",
-        "var(--dong-mintrose-pos-2)",
-        "var(--dong-mintrose-pos-3)",
-      ];
-    }
-    if (layerStyles.dong.palette === "indigoAmber") {
-      return [
-        "var(--dong-indigoamber-neg-3)",
-        "var(--dong-indigoamber-neg-2)",
-        "var(--dong-indigoamber-even)",
-        "var(--dong-indigoamber-pos-2)",
-        "var(--dong-indigoamber-pos-3)",
-      ];
-    }
-    return [
-      "var(--dong-neg-3)",
-      "var(--dong-neg-2)",
-      "var(--dong-even)",
-      "var(--dong-pos-2)",
-      "var(--dong-pos-3)",
-    ];
+    return dongSequential
+      ? statPalette(layerStyles.dong.statPalette).vars
+      : dongPalette(layerStyles.dong.palette).strip;
   }
   if (fill === "population" || fill === "landPrice") {
-    return statStripVars(layerStyles[fill].palette);
+    return statPalette(layerStyles[fill].palette).vars;
   }
   return null;
 }
 
-const SUB_KEYS: LayerKey[] = [
-  "dong",
-  "population",
-  "elevation",
-  "landZones",
-  "landPrice",
-  "commercialRent",
-  "subway",
-  "schools",
-  "hospitals",
-  "markets",
-  "culture",
-];
-
-/** Active map layer count: fill (0–1) + rent + subway + POI layers (excludes temporary/rank). */
-export function countActiveMapLayers(layers: LayerState): number {
-  let count = FILL_KEYS.some((key) => layers[key]) ? 1 : 0;
-  if (layers.commercialRent) count += 1;
-  if (layers.subway) count += 1;
-  for (const item of POI_ITEMS) if (layers[item.key]) count += 1;
-  return count;
-}
-
-/** True when every layer matches DEFAULT_LAYERS. */
-export function isDefaultLayers(layers: LayerState): boolean {
-  return (Object.keys(DEFAULT_LAYERS) as LayerKey[]).every(
-    (key) => layers[key] === DEFAULT_LAYERS[key],
+function LayerSlot({ layer, onSubSlot }: { layer: LayerKey; onSubSlot: Props["onSubSlot"] }) {
+  const bind = useCallback(
+    (node: HTMLDivElement | null) => onSubSlot(layer, node),
+    [layer, onSubSlot],
   );
+  return <div className={styles.sub} ref={bind} />;
 }
 
 type Props = {
@@ -182,7 +66,7 @@ type Props = {
   onLayerStylesChange: (next: LayerStyles) => void;
   dongSequential?: boolean;
   onToggle: (key: LayerKey) => void;
-  onSelectFill: (key: LayerKey | null) => void;
+  onSelectFill: (key: FillStyleKey | null) => void;
   onReset: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -219,7 +103,7 @@ export default function LayerPanel({
   const [styleAnchorTop, setStyleAnchorTop] = useState(64);
 
   const activeCount = countActiveMapLayers(layers);
-  const activeFill = (FILL_KEYS.find((k) => layers[k]) ?? null) as FillStyleKey | null;
+  const activeFill = FILL_KEYS.find((k) => layers[k]) ?? null;
   const isDefault = isDefaultLayers(layers) && isAllDefaultStyles(layerStyles);
 
   // Clear open style target if panel closes or the target layer is turned off.
@@ -263,12 +147,6 @@ export default function LayerPanel({
     return () => window.clearTimeout(timer);
   }, [scrollToSection, mobile, mobileOpen, open]);
 
-  const bindSubSlot = useMemo(() => {
-    return Object.fromEntries(
-      SUB_KEYS.map((key) => [key, (el: HTMLDivElement | null) => onSubSlot(key, el)]),
-    ) as Record<LayerKey, (el: HTMLDivElement | null) => void>;
-  }, [onSubSlot]);
-
   const resetButton = !isDefault ? (
     <button
       type="button"
@@ -284,9 +162,7 @@ export default function LayerPanel({
 
   const fillStrip = activeFill ? fillStripVars(activeFill, layerStyles, dongSequential) : null;
   const bizSizeLabel = SIZE_OPTIONS.find((s) => s.key === layerStyles.biz.size)?.label ?? "보통";
-  const bizOpenVar = layerStyles.biz.palette === "safe" ? "var(--dong-safe-pos-3)" : "var(--open)";
-  const bizCloseVar =
-    layerStyles.biz.palette === "safe" ? "var(--dong-safe-neg-3)" : "var(--close)";
+  const { openVar: bizOpenVar, closeVar: bizCloseVar } = bizPalette(layerStyles.biz.palette);
 
   const sections = (
     <>
@@ -333,39 +209,29 @@ export default function LayerPanel({
             );
           })}
         </div>
-        {layers.dong && <div className={styles.sub} ref={bindSubSlot.dong} />}
-        {layers.population && <div className={styles.sub} ref={bindSubSlot.population} />}
+        {layers.dong && <LayerSlot layer="dong" onSubSlot={onSubSlot} />}
+        {layers.population && <LayerSlot layer="population" onSubSlot={onSubSlot} />}
       </section>
 
       <section className={styles.sec} data-section="overlay" aria-label="겹쳐 보기">
         <div className={styles.secHead}>
           <span>겹쳐 보기</span>
         </div>
-        <button
-          type="button"
-          className={styles.row}
-          role="switch"
-          aria-checked={layers.commercialRent}
-          onClick={() => onToggle("commercialRent")}
-        >
-          <span className={styles.lbl}>상가 임대료·공실률</span>
-          <span className="dn-switch" aria-hidden="true" />
-        </button>
-        {layers.commercialRent && (
-          <div className={styles.sub} ref={bindSubSlot.commercialRent} />
-        )}
-
-        <button
-          type="button"
-          className={styles.row}
-          role="switch"
-          aria-checked={layers.subway}
-          onClick={() => onToggle("subway")}
-        >
-          <span className={styles.lbl}>지하철 노선</span>
-          <span className="dn-switch" aria-hidden="true" />
-        </button>
-        {layers.subway && <div className={styles.sub} ref={bindSubSlot.subway} />}
+        {OVERLAY_ITEMS.map(({ key, title }) => (
+          <Fragment key={key}>
+            <button
+              type="button"
+              className={styles.row}
+              role="switch"
+              aria-checked={layers[key]}
+              onClick={() => onToggle(key)}
+            >
+              <span className={styles.lbl}>{title}</span>
+              <span className="dn-switch" aria-hidden="true" />
+            </button>
+            {layers[key] && <LayerSlot layer={key} onSubSlot={onSubSlot} />}
+          </Fragment>
+        ))}
       </section>
 
       <section className={styles.sec} data-section="poi" aria-label="주변 시설">
@@ -408,7 +274,7 @@ export default function LayerPanel({
                   <span className="dn-switch" aria-hidden="true" />
                 </button>
               </div>
-              {on && <div className={styles.sub} ref={bindSubSlot[key]} />}
+              {on && <LayerSlot layer={key} onSubSlot={onSubSlot} />}
             </div>
           );
         })}

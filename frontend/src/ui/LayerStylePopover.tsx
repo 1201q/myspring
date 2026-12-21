@@ -1,3 +1,4 @@
+import { DONG_PALETTES, STAT_PALETTES, BIZ_PALETTES, statPalette, dongPalette } from "./palettes";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Check, Info, X } from "lucide-react";
@@ -5,157 +6,20 @@ import type { LayerState } from "./layers";
 import {
   DEFAULT_LAYER_STYLES,
   MARK_COLORS,
-  POI_NAME_LABEL,
   POI_SHAPES,
   SIZE_OPTIONS,
   STYLE_TARGET_META,
+  isPoiTarget,
   findPoiConflict,
   formatOpacityPct,
   isDefaultLayerStyle,
 } from "./layerStyles";
-import type {
-  BizPalette,
-  DongPalette,
-  LayerStyles,
-  PoiShape,
-  PoiSize,
-  PoiStyleKey,
-  StatPalette,
-  StyleTargetKey,
-} from "./layerStyles";
+import type { LayerStyles, PoiShape, PoiSize, StyleTargetKey } from "./layerStyles";
 import type { MarkColorKey } from "../lib/theme";
 import PoiShapeIcon from "./PoiShapeIcon";
 import styles from "./LayerStyle.module.css";
 
 const TARGET_META = STYLE_TARGET_META;
-
-const DONG_PALETTES: { key: DongPalette; label: string; vars: string[] }[] = [
-  {
-    key: "default",
-    label: "기본 (청록–주황)",
-    vars: [
-      "var(--dong-neg-3)",
-      "var(--dong-neg-2)",
-      "var(--dong-neg-1)",
-      "var(--dong-even)",
-      "var(--dong-pos-1)",
-      "var(--dong-pos-2)",
-      "var(--dong-pos-3)",
-    ],
-  },
-  {
-    key: "safe",
-    label: "색약 안전 (파랑–주황)",
-    vars: [
-      "var(--dong-safe-neg-3)",
-      "var(--dong-safe-neg-2)",
-      "var(--dong-safe-neg-1)",
-      "var(--dong-safe-even)",
-      "var(--dong-safe-pos-1)",
-      "var(--dong-safe-pos-2)",
-      "var(--dong-safe-pos-3)",
-    ],
-  },
-  {
-    key: "mintRose",
-    label: "민트–장미",
-    vars: [
-      "var(--dong-mintrose-neg-3)",
-      "var(--dong-mintrose-neg-2)",
-      "var(--dong-mintrose-neg-1)",
-      "var(--dong-mintrose-even)",
-      "var(--dong-mintrose-pos-1)",
-      "var(--dong-mintrose-pos-2)",
-      "var(--dong-mintrose-pos-3)",
-    ],
-  },
-  {
-    key: "indigoAmber",
-    label: "남색–호박",
-    vars: [
-      "var(--dong-indigoamber-neg-3)",
-      "var(--dong-indigoamber-neg-2)",
-      "var(--dong-indigoamber-neg-1)",
-      "var(--dong-indigoamber-even)",
-      "var(--dong-indigoamber-pos-1)",
-      "var(--dong-indigoamber-pos-2)",
-      "var(--dong-indigoamber-pos-3)",
-    ],
-  },
-];
-
-const STAT_PALETTES: { key: StatPalette; label: string; vars: string[] }[] = [
-  {
-    key: "blue",
-    label: "파랑",
-    vars: ["var(--stat-1)", "var(--stat-2)", "var(--stat-3)", "var(--stat-4)", "var(--stat-5)"],
-  },
-  {
-    key: "violet",
-    label: "보라",
-    vars: [
-      "var(--stat-violet-1)",
-      "var(--stat-violet-2)",
-      "var(--stat-violet-3)",
-      "var(--stat-violet-4)",
-      "var(--stat-violet-5)",
-    ],
-  },
-  {
-    key: "emerald",
-    label: "초록",
-    vars: [
-      "var(--stat-emerald-1)",
-      "var(--stat-emerald-2)",
-      "var(--stat-emerald-3)",
-      "var(--stat-emerald-4)",
-      "var(--stat-emerald-5)",
-    ],
-  },
-  {
-    key: "amber",
-    label: "주황",
-    vars: [
-      "var(--stat-amber-1)",
-      "var(--stat-amber-2)",
-      "var(--stat-amber-3)",
-      "var(--stat-amber-4)",
-      "var(--stat-amber-5)",
-    ],
-  },
-  {
-    key: "rose",
-    label: "장미",
-    vars: [
-      "var(--stat-rose-1)",
-      "var(--stat-rose-2)",
-      "var(--stat-rose-3)",
-      "var(--stat-rose-4)",
-      "var(--stat-rose-5)",
-    ],
-  },
-  {
-    key: "gray",
-    label: "회색",
-    vars: [
-      "var(--stat-gray-1)",
-      "var(--stat-gray-2)",
-      "var(--stat-gray-3)",
-      "var(--stat-gray-4)",
-      "var(--stat-gray-5)",
-    ],
-  },
-];
-
-const BIZ_PALETTES: { key: BizPalette; label: string; openVar: string; closeVar: string }[] = [
-  { key: "default", label: "기본 (청록 · 주황)", openVar: "var(--open)", closeVar: "var(--close)" },
-  {
-    key: "safe",
-    label: "색약 안전 (파랑 · 주황)",
-    openVar: "var(--dong-safe-pos-3)",
-    closeVar: "var(--dong-safe-neg-3)",
-  },
-];
 
 function withGwaWa(word: string): string {
   const code = word.charCodeAt(word.length - 1);
@@ -164,10 +28,6 @@ function withGwaWa(word: string): string {
   }
   return `${word}와`;
 }
-function isPoiTarget(key: StyleTargetKey): key is PoiStyleKey {
-  return key === "schools" || key === "hospitals" || key === "markets" || key === "culture";
-}
-
 function OpacityControl({
   value,
   defaultValue,
@@ -235,8 +95,7 @@ export function LayerStyleContent({
   if (target === "dong") {
     const cur = layerStyles.dong;
     if (dongSequential) {
-      const currentLabel =
-        STAT_PALETTES.find((p) => p.key === cur.statPalette)?.label ?? "파랑";
+      const currentLabel = statPalette(cur.statPalette).label;
       return (
         <div className={wrapClass}>
           <div className={styles.sec}>
@@ -278,8 +137,7 @@ export function LayerStyleContent({
         </div>
       );
     }
-    const currentDongLabel =
-      DONG_PALETTES.find((p) => p.key === cur.palette)?.label.split(" ")[0] ?? "기본";
+    const currentDongLabel = dongPalette(cur.palette).label.split(" ")[0];
     return (
       <div className={wrapClass}>
         <div className={styles.sec}>
@@ -325,7 +183,7 @@ export function LayerStyleContent({
   if (target === "population" || target === "landPrice") {
     const cur = layerStyles[target];
     const defOpacity = DEFAULT_LAYER_STYLES[target].opacity;
-    const currentLabel = STAT_PALETTES.find((p) => p.key === cur.palette)?.label ?? "파랑";
+    const currentLabel = statPalette(cur.palette).label;
     return (
       <div className={wrapClass}>
         <div className={styles.sec}>
@@ -477,7 +335,7 @@ export function LayerStyleContent({
           <div
             className={styles.shapes}
             role="radiogroup"
-            aria-label={`${POI_NAME_LABEL[target]} 모양`}
+            aria-label={`${TARGET_META[target].title} 모양`}
           >
             {POI_SHAPES.map((opt) => (
               <button
@@ -503,7 +361,7 @@ export function LayerStyleContent({
           <div
             className={styles.swatches}
             role="radiogroup"
-            aria-label={`${POI_NAME_LABEL[target]} 색`}
+            aria-label={`${TARGET_META[target].title} 색`}
           >
             {MARK_COLORS.map((opt) => (
               <button
@@ -528,7 +386,7 @@ export function LayerStyleContent({
           <div
             className="dn-seg is-full"
             role="radiogroup"
-            aria-label={`${POI_NAME_LABEL[target]} 크기`}
+            aria-label={`${TARGET_META[target].title} 크기`}
           >
             {SIZE_OPTIONS.map((opt) => (
               <button

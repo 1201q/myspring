@@ -1,3 +1,4 @@
+import { planCamera, type CameraState } from "./mapCamera";
 import type { DockKey, LayerKey } from "../../ui/layers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapboxOverlay } from "@deck.gl/mapbox";
@@ -153,8 +154,6 @@ type Props = {
   rankBodyRef: (el: HTMLDivElement | null) => void;
   /** 동별 증감 탭이 보일 때의 정보 독 본문. 범례와 상세를 여기에 그립니다. */
   dongDock: HTMLElement | null;
-  /** 현재 지역 범위. 레일의 '지역 전체 보기' 버튼에 씁니다. */
-  onRegionBoundsChange: (bbox: [number, number, number, number]) => void;
   theme: Theme;
   onRegionChange: (id: string) => void;
   onAreaCodeChange: (code: string | null) => void;
@@ -289,7 +288,6 @@ export default function NationalPlayback({
   rankBodyRef,
   dongDock,
   theme,
-  onRegionBoundsChange,
   map,
   onRegionChange,
   onAreaCodeChange,
@@ -350,9 +348,7 @@ export default function NationalPlayback({
   );
   const [sigunguError, setSigunguError] = useState("");
   const [sigunguAttempt, setSigunguAttempt] = useState(0);
-  const areaFit = useRef<string | null>(null);
-  const skipNextFitRef = useRef(false);
-  const lastGpsSeqRef = useRef(0);
+  const camera = useRef<CameraState | null>(null);
   const overlay = useRef<MapboxOverlay | null>(null);
   const gridOverlay = useRef<MapboxOverlay | null>(null);
   const locationClick = useRef(onSelectLocation);
@@ -389,6 +385,8 @@ export default function NationalPlayback({
       setLoaded(null);
       setHoveredRegionId(null);
       onClearSelection();
+      setArea(null);
+      setPreviewArea(null);
       setRegionId(id);
       onRegionChange(id);
     },
@@ -475,24 +473,6 @@ export default function NationalPlayback({
       });
     return () => controller.abort();
   }, [regions.length, attempt]);
-  useEffect(() => {
-    if (!map || !selectedRegion) return;
-    const [west, south, east, north] = selectedRegion.bbox;
-    onRegionBoundsChange(selectedRegion.bbox);
-    if (skipNextFitRef.current) {
-      skipNextFitRef.current = false;
-      return;
-    }
-    // 좁은 화면에서는 크기 변경과 지역 클릭이 같은 프레임에 일어날 수 있습니다.
-    map.resize();
-    map.fitBounds(
-      [
-        [west, south],
-        [east, north],
-      ],
-      { padding: 45, duration: 600, maxZoom: 11 },
-    );
-  }, [map, selectedRegion, onRegionBoundsChange]);
   useEffect(() => {
     if (!selectedRegion) return;
     const controller = new AbortController();
@@ -698,45 +678,48 @@ export default function NationalPlayback({
     },
     [regionId, onClearSelection],
   );
-  // GPS 위치로 이동 시 해당 좌표가 속한 시도로 자동 전환(현재 카메라 위치 유지).
-  useEffect(() => {
-    if (!gpsTarget || !boundaries || gpsTarget.seq === lastGpsSeqRef.current) return;
-    lastGpsSeqRef.current = gpsTarget.seq;
-    const locate = createPolygonLocator(boundaries.features.map((f) => f.geometry));
-    const idx = locate(gpsTarget.lng, gpsTarget.lat);
-    if (idx < 0) return;
-    const targetRegionId = boundaries.features[idx].properties.id;
-    if (targetRegionId !== regionId) {
-      skipNextFitRef.current = true;
-      // oxlint-disable-next-line react/set-state-in-effect
-      changeRegion(targetRegionId);
-    } else if (area) {
-      skipNextFitRef.current = true;
-      changeArea(null);
-    }
-  }, [gpsTarget, boundaries, regionId, area, changeRegion, changeArea]);
   useEffect(() => {
     if (!map || !selectedRegion) return;
-    const key = areaFeature?.properties.code ?? null;
-    if (areaFit.current === key) return;
-    const previous = areaFit.current;
-    areaFit.current = key;
-    // 지역 단위 맞춤은 지역 effect가 합니다. 여기서는 시군구를 벗어날 때만 다시 맞춥니다.
-    if (!areaFeature && previous === null) return;
-    const bbox = areaFeature ? areaBounds(areaFeature.geometry) : selectedRegion.bbox;
-    onRegionBoundsChange(bbox);
-    if (skipNextFitRef.current) {
-      skipNextFitRef.current = false;
-      return;
+    let gps;
+    if (gpsTarget && gpsTarget.seq !== camera.current?.gpsSeq) {
+      // Region metadata and polygon boundaries load independently.
+      if (!boundaries && !boundaryError) return;
+      const features = boundaries?.features ?? [];
+      const locate = createPolygonLocator(features.map((f) => f.geometry));
+      const id = features[locate(gpsTarget.lng, gpsTarget.lat)]?.properties.id;
+      gps = { seq: gpsTarget.seq, regionId: regions.find((r) => r.id === id)?.id ?? null };
     }
+    const { state, fit } = planCamera(camera.current, { regionId, areaCode }, gps);
+    camera.current = state;
+    if (gps?.regionId) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      if (state.regionId !== regionId) changeRegion(state.regionId);
+      else if (area) changeArea(null);
+    }
+    if (!fit) return;
+    const bbox = areaFeature ? areaBounds(areaFeature.geometry) : selectedRegion.bbox;
+    if (fit === "region") map.resize();
     map.fitBounds(
       [
         [bbox[0], bbox[1]],
         [bbox[2], bbox[3]],
       ],
-      { padding: 60, duration: 600, maxZoom: areaFeature ? 14 : 11 },
+      { padding: fit === "region" ? 45 : 60, duration: 600, maxZoom: areaFeature ? 14 : 11 },
     );
-  }, [map, selectedRegion, areaFeature, onRegionBoundsChange]);
+  }, [
+    map,
+    selectedRegion,
+    regions,
+    gpsTarget,
+    boundaries,
+    boundaryError,
+    regionId,
+    area,
+    areaCode,
+    areaFeature,
+    changeRegion,
+    changeArea,
+  ]);
   const ledgerPopulation = useMemo(() => {
     const dataset = population.data;
     if (!dataset || !dataset.months.length) {
@@ -965,12 +948,21 @@ export default function NationalPlayback({
       return flags;
     });
   }, [data, areaFlags, includeTemporary]);
+  const { showOpen, showClose } = layerStyles.biz;
+  const visibleKinds = useMemo(() => [showOpen, showClose], [showOpen, showClose]);
   const locations = useMemo(
     () =>
       data
-        ? groupLocations([data.open, data.close], from, currentMonth, codes, visibleFlags)
+        ? groupLocations(
+            [data.open, data.close],
+            from,
+            currentMonth,
+            codes,
+            visibleFlags,
+            visibleKinds,
+          )
         : new Map<string, LocationGroup>(),
-    [data, from, currentMonth, codes, visibleFlags],
+    [data, from, currentMonth, codes, visibleFlags, visibleKinds],
   );
   const overlappingLocations = useMemo(
     () => [...locations.values()].filter((group) => group.ids.length > 1),
@@ -1360,7 +1352,7 @@ export default function NationalPlayback({
                 new ScatterplotLayer({
                   id: `region-events-${regionId}-${kind}`,
                   data: binaryData[kind],
-                  visible: kind === 0 ? layerStyles.biz.showOpen : layerStyles.biz.showClose,
+                  visible: visibleKinds[kind],
                   extensions,
                   filterRange: [from - 0.5, currentMonth + 0.5],
                   filterCategories: [codes, [1]],
@@ -1372,13 +1364,8 @@ export default function NationalPlayback({
                   highlightColor: [...palette.accent, 230],
                   getRadius: 16 * bizScale,
                   radiusMinPixels:
-                    (boostPoints
-                      ? kind === 0
-                        ? 2
-                        : 1.6
-                      : pointOpacity < 1
-                        ? 1.25
-                        : 1.5) * bizScale,
+                    (boostPoints ? (kind === 0 ? 2 : 1.6) : pointOpacity < 1 ? 1.25 : 1.5) *
+                    bizScale,
                   radiusMaxPixels: 6 * bizScale,
                   getFillColor: kind === 0 ? openColor : [0, 0, 0, 0],
                   getLineColor: kind === 0 ? openOutline : closeColor,
@@ -1418,10 +1405,7 @@ export default function NationalPlayback({
         new TextLayer<LocationGroup>({
           id: "same-location-counts",
           data: overlappingLocations,
-          visible:
-            !regionSelectMode &&
-            showLocationCounts &&
-            (layerStyles.biz.showOpen || layerStyles.biz.showClose),
+          visible: !regionSelectMode && showLocationCounts && visibleKinds.some(Boolean),
           pickable: !regionSelectMode,
           getPosition: (group) => group.position,
           getText: (group) => String(group.ids.length),
@@ -1461,6 +1445,7 @@ export default function NationalPlayback({
     changeRegion,
     locations,
     overlappingLocations,
+    visibleKinds,
     showLocationCounts,
     pointOpacity,
     boostPoints,
@@ -1490,7 +1475,16 @@ export default function NationalPlayback({
   ]);
   useEffect(() => {
     onClearSelection();
-  }, [currentMonth, unit, category, includeTemporary, regionId, areaCode, onClearSelection]);
+  }, [
+    currentMonth,
+    unit,
+    category,
+    includeTemporary,
+    regionId,
+    areaCode,
+    visibleKinds,
+    onClearSelection,
+  ]);
   // A pinned map card stays where it was pressed; moving the map closes it.
   useEffect(() => {
     if (!map) return;
