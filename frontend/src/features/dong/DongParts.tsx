@@ -298,6 +298,7 @@ export function DongCard({
   currentMonth,
   period,
   rank,
+  rankScope,
   detail,
   point,
   pinned,
@@ -312,6 +313,7 @@ export function DongCard({
   currentMonth: number;
   period: string;
   rank: { at: number; of: number } | null;
+  rankScope: string;
   detail: DongDetail | null;
   point: CardPoint;
   pinned: boolean;
@@ -370,7 +372,7 @@ export function DongCard({
               <span
                 className={`dn-tag dn-num ${net > 0 ? "is-up" : net < 0 ? "is-down" : "is-flat"}`}
               >
-                구 안 {rank.at}위 / {rank.of}
+                {rankScope} {rank.at}위 / {rank.of}
               </span>
             )}
           </div>
@@ -395,7 +397,7 @@ export function DongCard({
             </div>
             {rank && (
               <span className="dn-tag is-flat dn-num">
-                구 안 {rank.at}위 / {rank.of}
+                {rankScope} {rank.at}위 / {rank.of}
               </span>
             )}
           </div>

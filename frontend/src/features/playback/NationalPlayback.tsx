@@ -1573,21 +1573,15 @@ export default function NationalPlayback({
         : [],
     [dongFeatures, dongMetric],
   );
-  // 시군구(코드 앞 5자리) 안에서의 현재 지표 순위. 지도 카드의 '구 안 n위'.
-  const districtRank = useMemo(() => {
-    const groups = new Map<string, string[]>();
-    for (const row of dongRows) {
-      if (dongMetric !== "net" && row.metricValue === null) continue;
-      const key = row.code.slice(0, 5);
-      const list = groups.get(key);
-      if (list) list.push(row.code);
-      else groups.set(key, [row.code]);
-    }
+  // 현재 선택된 지역 범위(시도 전체 또는 시군구·구) 안에서의 현재 지표 순위. 왼쪽 순위 패널과 일치합니다.
+  const scopeRank = useMemo(() => {
+    const eligible =
+      dongMetric === "net" ? dongRows : dongRows.filter((row) => row.metricValue !== null);
     const ranks = new Map<string, { at: number; of: number }>();
-    for (const list of groups.values())
-      list.forEach((code, index) => ranks.set(code, { at: index + 1, of: list.length }));
+    eligible.forEach((row, index) => ranks.set(row.code, { at: index + 1, of: eligible.length }));
     return ranks;
   }, [dongRows, dongMetric]);
+  const rankScopeName = areaFeature ? areaFeature.properties.name : name;
   const dongMatched = useMemo(
     () =>
       dongMetric === "net"
@@ -1721,7 +1715,8 @@ export default function NationalPlayback({
         statColors={statColors}
         currentMonth={currentMonth}
         period={period}
-        rank={districtRank.get(dongSelection.code) ?? null}
+        rank={scopeRank.get(dongSelection.code) ?? null}
+        rankScope={rankScopeName}
         detail={dong.detail}
         point={card.point}
         pinned={card.pinned}
