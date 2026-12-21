@@ -4,7 +4,17 @@ import type { LayerState } from "./layers";
 export type DongPalette = "default" | "safe";
 export type StatPalette = "blue" | "violet" | "gray";
 export type BizPalette = "default" | "safe";
-export type PoiShape = "circle" | "rounded" | "square" | "diamond" | "triangle";
+export type PoiShape =
+  | "circle"
+  | "rounded"
+  | "square"
+  | "diamond"
+  | "triangle"
+  | "inverted"
+  | "pentagon"
+  | "hexagon"
+  | "star"
+  | "plus";
 export type PoiSize = "sm" | "md" | "lg";
 
 export type FillStyleKey = "dong" | "population" | "landPrice" | "landZones" | "elevation";
@@ -51,14 +61,27 @@ export const POI_SHAPES: { key: PoiShape; label: string }[] = [
   { key: "square", label: "네모" },
   { key: "diamond", label: "마름모" },
   { key: "triangle", label: "삼각형" },
+  { key: "inverted", label: "역삼각형" },
+  { key: "pentagon", label: "오각형" },
+  { key: "hexagon", label: "육각형" },
+  { key: "star", label: "별" },
+  { key: "plus", label: "십자" },
 ];
 
 export const MARK_COLORS: { key: MarkColorKey; label: string; cssVar: string }[] = [
   { key: "blue", label: "파랑", cssVar: "var(--mark-blue)" },
-  { key: "red", label: "빨강", cssVar: "var(--mark-red)" },
-  { key: "amber", label: "주황", cssVar: "var(--mark-amber)" },
+  { key: "sky", label: "하늘", cssVar: "var(--mark-sky)" },
+  { key: "indigo", label: "남색", cssVar: "var(--mark-indigo)" },
   { key: "violet", label: "보라", cssVar: "var(--mark-violet)" },
+  { key: "purple", label: "자주", cssVar: "var(--mark-purple)" },
   { key: "pink", label: "분홍", cssVar: "var(--mark-pink)" },
+  { key: "rose", label: "장미", cssVar: "var(--mark-rose)" },
+  { key: "red", label: "빨강", cssVar: "var(--mark-red)" },
+  { key: "orange", label: "주황", cssVar: "var(--mark-orange)" },
+  { key: "amber", label: "호박", cssVar: "var(--mark-amber)" },
+  { key: "yellow", label: "노랑", cssVar: "var(--mark-yellow)" },
+  { key: "lime", label: "연두", cssVar: "var(--mark-lime)" },
+  { key: "emerald", label: "초록", cssVar: "var(--mark-emerald)" },
   { key: "brown", label: "갈색", cssVar: "var(--mark-brown)" },
   { key: "slate", label: "회색", cssVar: "var(--mark-slate)" },
   { key: "ink", label: "대비", cssVar: "var(--mark-ink)" },

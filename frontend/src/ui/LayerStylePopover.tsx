@@ -98,6 +98,13 @@ const BIZ_PALETTES: { key: BizPalette; label: string; openVar: string; closeVar:
   },
 ];
 
+function withGwaWa(word: string): string {
+  const code = word.charCodeAt(word.length - 1);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    return (code - 0xac00) % 28 === 0 ? `${word}와` : `${word}과`;
+  }
+  return `${word}와`;
+}
 function isPoiTarget(key: StyleTargetKey): key is PoiStyleKey {
   return key === "schools" || key === "hospitals" || key === "markets" || key === "culture";
 }
@@ -467,7 +474,7 @@ export function LayerStyleContent({
           {conflict && (
             <div className={styles.warn} role="status">
               <Info aria-hidden="true" />
-              <span>{conflict}과 모양·색이 같아 지도에서 구분되지 않습니다.</span>
+              <span>{withGwaWa(conflict)} 모양·색이 같아 지도에서 구분되지 않습니다.</span>
             </div>
           )}
         </div>
@@ -506,10 +513,19 @@ export default function LayerStylePopover({
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const vh = window.innerHeight;
-    const h = el.offsetHeight;
-    const clamped = Math.max(14, Math.min(anchorTop, vh - h - 14));
-    setTop(clamped);
+    const clamp = () => {
+      const vh = window.innerHeight;
+      const h = el.offsetHeight;
+      setTop(Math.max(14, Math.min(anchorTop, vh - h - 14)));
+    };
+    clamp();
+    const ro = new ResizeObserver(clamp);
+    ro.observe(el);
+    window.addEventListener("resize", clamp);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", clamp);
+    };
   }, [anchorTop, target]);
 
   useEffect(() => {

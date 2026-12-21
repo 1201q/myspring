@@ -362,9 +362,7 @@ export default function SchoolOverlay({
       : `학교 · ${data?.statsYear ? `${data.statsYear}년 공시` : (referenceDate ?? "")}`
     : "";
   const cardSwatch = first
-    ? first.kind === "university"
-      ? MAP_PALETTE[theme].universityHex
-      : MAP_PALETTE[theme].schoolHex
+    ? (MAP_PALETTE[theme].mark[poiStyle.color] ?? MAP_PALETTE[theme].schoolHex)
     : undefined;
 
   return (
@@ -376,6 +374,7 @@ export default function SchoolOverlay({
           title={schoolTitle(first)}
           sub={schoolSubtitle(first) || undefined}
           swatch={cardSwatch}
+          swatchShape={poiStyle.shape}
           point={selection.point}
           pinned={selection.pinned}
           onClose={selection.pinned ? () => setSelection(null) : undefined}

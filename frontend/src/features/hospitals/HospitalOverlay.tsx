@@ -337,11 +337,8 @@ export default function HospitalOverlay({
           sub={[first.grade === "상급종합" ? "상급종합병원" : "종합병원", first.establishment]
             .filter(Boolean)
             .join(" · ")}
-          swatch={
-            first.grade === "상급종합"
-              ? MAP_PALETTE[theme].tertiaryHospitalHex
-              : MAP_PALETTE[theme].hospitalHex
-          }
+          swatch={MAP_PALETTE[theme].mark[poiStyle.color] ?? MAP_PALETTE[theme].hospitalHex}
+          swatchShape={poiStyle.shape}
           point={selection.point}
           pinned={selection.pinned}
           onClose={selection.pinned ? () => setSelection(null) : undefined}

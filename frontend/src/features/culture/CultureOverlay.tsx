@@ -182,6 +182,8 @@ export default function CultureOverlay({
           layer={`문화시설 · ${referenceDate}`}
           title={first.name}
           sub={first.category}
+          swatch={MAP_PALETTE[theme].mark[poiStyle.color] ?? MAP_PALETTE[theme].cultureHex}
+          swatchShape={poiStyle.shape}
           point={selection.point}
           pinned
           onClose={() => setSelection(null)}

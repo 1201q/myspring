@@ -237,7 +237,7 @@
 .shapes {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  gap: 5px 4px;
 }
 .shapes > button {
   height: 32px;
@@ -258,7 +258,7 @@
 .swatches {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 4px;
+  gap: 7px 4px;
   justify-items: center;
   padding: 2px 0;
 }

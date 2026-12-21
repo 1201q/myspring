@@ -15,15 +15,15 @@ test("parseLayerStyles falls back cleanly and clamps opacity to 0.2..1.0 in 5% s
     dong: { palette: "safe", statPalette: "violet", opacity: 0.05 },
     population: { palette: "violet", opacity: 0.83 },
     landPrice: { palette: "invalid", opacity: 1.5 },
-    schools: { shape: "triangle", color: "pink", size: "lg" },
-    hospitals: { shape: "star", color: "cyan", size: "xl" },
+    schools: { shape: "star", color: "emerald", size: "lg" },
+    hospitals: { shape: "invalid-shape", color: "cyan", size: "xl" },
     biz: { palette: "safe", size: "sm" },
   });
 
   assert.deepEqual(parsed.dong, { palette: "safe", statPalette: "violet", opacity: 0.2 });
   assert.deepEqual(parsed.population, { palette: "violet", opacity: 0.85 });
   assert.deepEqual(parsed.landPrice, { palette: "blue", opacity: 1 });
-  assert.deepEqual(parsed.schools, { shape: "triangle", color: "pink", size: "lg" });
+  assert.deepEqual(parsed.schools, { shape: "star", color: "emerald", size: "lg" });
   assert.deepEqual(parsed.hospitals, DEFAULT_LAYER_STYLES.hospitals);
   assert.deepEqual(parsed.biz, { palette: "safe", size: "sm" });
 });

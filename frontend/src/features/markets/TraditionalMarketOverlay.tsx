@@ -321,7 +321,8 @@ export default function TraditionalMarketOverlay({
           layer={`전통시장${referenceDate ? ` · ${referenceDate}` : ""}`}
           title={first.name}
           sub={marketSubtitle(first) || undefined}
-          swatch={MAP_PALETTE[theme].marketHex}
+          swatch={MAP_PALETTE[theme].mark[poiStyle.color] ?? MAP_PALETTE[theme].marketHex}
+          swatchShape={poiStyle.shape}
           point={selection.point}
           pinned={selection.pinned}
           onClose={selection.pinned ? () => setSelection(null) : undefined}

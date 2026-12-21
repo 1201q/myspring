@@ -8,10 +8,18 @@ export type ColorRamp = [RGB, RGB, RGB, RGB, RGB];
 export type DongRamp = [RGB, RGB, RGB, RGB, RGB, RGB, RGB];
 export type MarkColorKey =
   | "blue"
-  | "red"
-  | "amber"
+  | "sky"
+  | "indigo"
   | "violet"
+  | "purple"
   | "pink"
+  | "rose"
+  | "red"
+  | "orange"
+  | "amber"
+  | "yellow"
+  | "lime"
+  | "emerald"
   | "brown"
   | "slate"
   | "ink";
@@ -134,10 +142,18 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     marketHex: "#f59e0b",
     mark: {
       blue: "#3b82f6",
-      red: "#ef4444",
-      amber: "#f59e0b",
+      sky: "#0ea5e9",
+      indigo: "#6366f1",
       violet: "#8b5cf6",
+      purple: "#a855f7",
       pink: "#ec4899",
+      rose: "#f43f5e",
+      red: "#ef4444",
+      orange: "#f97316",
+      amber: "#f59e0b",
+      yellow: "#eab308",
+      lime: "#84cc16",
+      emerald: "#10b981",
       brown: "#8b5a3c",
       slate: "#64748b",
       ink: "#f2f2f5",
@@ -214,10 +230,18 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     marketHex: "#f59e0b",
     mark: {
       blue: "#3b82f6",
-      red: "#ef4444",
-      amber: "#f59e0b",
+      sky: "#0ea5e9",
+      indigo: "#6366f1",
       violet: "#8b5cf6",
+      purple: "#a855f7",
       pink: "#ec4899",
+      rose: "#f43f5e",
+      red: "#ef4444",
+      orange: "#f97316",
+      amber: "#f59e0b",
+      yellow: "#eab308",
+      lime: "#84cc16",
+      emerald: "#10b981",
       brown: "#8b5a3c",
       slate: "#64748b",
       ink: "#17171c",
