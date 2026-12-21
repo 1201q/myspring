@@ -513,6 +513,18 @@ export default function LayerPanel({
         </button>
         <button
           type="button"
+          className={styles.row}
+          role="switch"
+          aria-checked={layerStyles.showLegend}
+          onClick={() =>
+            onLayerStylesChange({ ...layerStyles, showLegend: !layerStyles.showLegend })
+          }
+        >
+          <span className={styles.lbl}>범례 표시</span>
+          <span className="dn-switch" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           className={styles.notebtn}
           aria-expanded={showNote}
           onClick={() => setShowNote((v) => !v)}

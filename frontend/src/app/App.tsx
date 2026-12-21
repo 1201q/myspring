@@ -370,13 +370,17 @@ export default function App() {
         style: "/styles/quiet-" + initialTheme.current + ".json",
       });
       map.current = instance;
+      const collapseAttrib = () => {
+        const attrib = container.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+        if (attrib) {
+          attrib.classList.remove("maplibregl-compact-show");
+          if (attrib instanceof HTMLDetailsElement) attrib.open = false;
+        }
+      };
+      collapseAttrib();
       instance.on("load", () => {
         if (!disposed) {
-          const attrib = container.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
-          if (attrib) {
-            attrib.classList.remove("maplibregl-compact-show");
-            if (attrib instanceof HTMLDetailsElement) attrib.open = false;
-          }
+          collapseAttrib();
           setMapInstance(instance);
         }
       });
@@ -637,7 +641,7 @@ export default function App() {
             </button>
           </div>
         )}
-        {activeDockTab !== null && (
+        {layerStyles.showLegend && activeDockTab !== null && (
           <InfoDock
             tabs={dockTabs}
             active={activeDockTab}

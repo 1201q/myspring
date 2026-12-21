@@ -46,6 +46,7 @@ export type LayerStyles = {
   culture: PoiStyle;
   subway: SubwayStyle;
   biz: BizStyle;
+  showLegend: boolean;
 };
 
 export const DEFAULT_LAYER_STYLES: LayerStyles = {
@@ -60,6 +61,7 @@ export const DEFAULT_LAYER_STYLES: LayerStyles = {
   culture: { shape: "circle", color: "violet", size: "md", showLabel: true },
   subway: { showLabel: true },
   biz: { palette: "default", size: "md", showOpen: true, showClose: true },
+  showLegend: true,
 };
 
 export const POI_STYLE_KEYS: PoiStyleKey[] = ["schools", "hospitals", "markets", "culture"];
@@ -214,6 +216,8 @@ export function parseLayerStyles(raw: unknown): LayerStyles {
           ? bizRaw.showClose
           : DEFAULT_LAYER_STYLES.biz.showClose,
     },
+    showLegend:
+      typeof r.showLegend === "boolean" ? r.showLegend : DEFAULT_LAYER_STYLES.showLegend,
   };
 }
 
@@ -230,6 +234,7 @@ export function cloneDefaultStyles(): LayerStyles {
     culture: { ...DEFAULT_LAYER_STYLES.culture },
     subway: { ...DEFAULT_LAYER_STYLES.subway },
     biz: { ...DEFAULT_LAYER_STYLES.biz },
+    showLegend: DEFAULT_LAYER_STYLES.showLegend,
   };
 }
 
