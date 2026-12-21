@@ -1,0 +1,68 @@
+import { useCallback, useReducer, useState } from "react";
+import { countActiveMapLayers, type LayerKey, type FillKey, type DockKey } from "../ui/layers";
+import { initialLayers, layerReducer, legendTabs } from "./panelState";
+import { dongPalette, statPalette } from "../ui/palettes";
+import {
+  cloneDefaultStyles,
+  loadLayerStyles,
+  saveLayerStyles,
+  type LayerStyles,
+} from "../ui/layerStyles";
+
+export function useLayerSettings() {
+  const [state, dispatch] = useReducer(layerReducer, initialLayers);
+  const { layers } = state;
+  const { dockTabs, activeDockTab } = legendTabs(state);
+  const [layerStyles, setLayerStyles] = useState<LayerStyles>(loadLayerStyles);
+  const [dongSequential, setDongSequential] = useState(false);
+  const handleLayerStylesChange = useCallback((next: LayerStyles) => {
+    setLayerStyles(next);
+    saveLayerStyles(next);
+  }, []);
+  const [dockBody, setDockBody] = useState<HTMLDivElement | null>(null);
+  const muteFill = activeDockTab === "commercialRent";
+
+  const toggleLayer = (key: LayerKey) => dispatch({ type: "toggle", key });
+  const selectFillLayer = (key: FillKey | null) => dispatch({ type: "fill", key });
+  const setDockTab = (key: DockKey) => dispatch({ type: "tab", key });
+  const dockPortal = (key: DockKey) => (activeDockTab === key ? dockBody : null);
+  const resetLayers = () => {
+    dispatch({ type: "reset" });
+    handleLayerStylesChange(cloneDefaultStyles());
+  };
+  const activeLayerCount = countActiveMapLayers(layers);
+  const activeStatPalette =
+    layers.dong && dongSequential
+      ? layerStyles.dong.statPalette
+      : layers.population
+        ? layerStyles.population.palette
+        : layers.landPrice
+          ? layerStyles.landPrice.palette
+          : null;
+  const paletteScopeClass = [
+    layerStyles.biz.palette === "safe" ? "biz-safe" : "",
+    layers.dong && !dongSequential ? dongPalette(layerStyles.dong.palette).scope : "",
+    activeStatPalette ? statPalette(activeStatPalette).scope : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    layers,
+    layerStyles,
+    handleLayerStylesChange,
+    dongSequential,
+    setDongSequential,
+    toggleLayer,
+    selectFillLayer,
+    resetLayers,
+    activeLayerCount,
+    paletteScopeClass,
+    dockTabs,
+    activeDockTab,
+    setDockTab,
+    setDockBody,
+    dockPortal,
+    muteFill,
+  };
+}
