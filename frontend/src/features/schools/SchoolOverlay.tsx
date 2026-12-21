@@ -7,12 +7,17 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
-import dockStyles from "../../ui/DockContent.module.css";
+import {
+  DEFAULT_LAYER_STYLES,
+  POI_LABEL_OFFSET,
+  POI_SIZE_SCALE,
+  type PoiStyle,
+} from "../../ui/layerStyles";
+import { createPoiMarkerImage } from "../../ui/poiCanvas";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
+import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
-import { DataDetails, MarkerRow, Note, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
-import { Select } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 import { hasHospitalAt } from "../hospitals/hospitalLayers";
 import { hasTraditionalMarketAt } from "../markets/marketLayers";
@@ -54,36 +59,11 @@ const SOURCE_ID = "schools";
 const LABELS_ID = "school-labels";
 const MARKER_IMAGE_ID = "school-diamond";
 const UNIVERSITY_MARKER_IMAGE_ID = "university-diamond";
-const SOURCE_URL = "https://www.data.go.kr/data/15021148/standard.do";
-const SCHOOLINFO_URL = "https://www.schoolinfo.go.kr/ng/go/pnnggo_a01_l2.do";
-const UNIVERSITY_SOURCE_URL = "https://www.data.go.kr/data/15138981/fileData.do";
-const ACADEMYINFO_URL = "https://www.academyinfo.go.kr/main/main0830/main0830.do";
-const UNIVERSITY_DISCLOSURE_URL =
-  "https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=294&boardSeq=107515&lev=0&m=020402&s=moe";
 const POINT_ZOOM = 10;
 const NAME_ZOOM = 14;
 const LEVELS = ["전체", "초등학교", "중학교", "고등학교", "대학"] as const;
 type Level = (typeof LEVELS)[number];
-const LEVEL_OPTIONS = LEVELS.map((value) => ({
-  value,
-  label: value === "대학" ? "대학·전문대학" : value,
-}));
 const EMPTY_SCHOOLS: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
-
-function schoolMarkerImage(fill: string, outline: string, size: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 32;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  context.translate(16, 16);
-  context.rotate(Math.PI / 4);
-  context.fillStyle = fill;
-  context.strokeStyle = outline;
-  context.lineWidth = 2;
-  context.fillRect(-size / 2, -size / 2, size, size);
-  context.strokeRect(-size / 2, -size / 2, size, size);
-  return context.getImageData(0, 0, canvas.width, canvas.height);
-}
 
 function schoolTitle(item: SchoolCardItem) {
   return item.kind === "university" ? formatUniversityName(item) : item.name;
@@ -115,23 +95,23 @@ function formatHomepageHost(url: string) {
 type Props = {
   muted: boolean;
   enabled: boolean;
-  dock: HTMLElement | null;
+  menuSlot?: HTMLElement | null;
   map: LibreMap | null;
   theme: Theme;
-  zoom: number;
   boundary?: Polygon | MultiPolygon;
   areaName: string;
+  poiStyle?: PoiStyle;
 };
 
 export default function SchoolOverlay({
   muted,
   enabled,
-  dock,
+  menuSlot,
   map,
   theme,
-  zoom,
   boundary,
   areaName,
+  poiStyle = DEFAULT_LAYER_STYLES.schools,
 }: Props) {
   const [data, setData] = useState<SchoolData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -139,7 +119,6 @@ export default function SchoolOverlay({
   const [selection, setSelection] = useState<Selection | null>(null);
   const showSchools = level !== "대학";
   const showUniversities = level === "전체" || level === "대학";
-  const schoolLabel = level === "전체" ? "초·중·고" : level;
   const locate = useMemo(
     () => (enabled && boundary ? createPolygonLocator([boundary]) : null),
     [boundary, enabled],
@@ -253,20 +232,16 @@ export default function SchoolOverlay({
       id: LABELS_ID,
       type: "symbol",
       source: SOURCE_ID,
-      minzoom: 12,
+      minzoom: NAME_ZOOM,
       layout: {
         visibility: "none",
-        "text-field": [
-          "step",
-          ["zoom"],
-          ["slice", ["get", "level"], 0, 1],
-          NAME_ZOOM,
-          ["get", "name"],
-        ],
+        "text-field": ["get", "name"],
         "text-font": ["Noto Sans Regular"],
         "text-size": 11,
+        "text-max-width": 8,
+        "text-padding": 4,
         "text-anchor": "top",
-        "text-offset": [0, 0.8],
+        "text-offset": [0, 0.95],
       },
       paint: { "text-halo-width": 1.5 },
     });
@@ -334,18 +309,37 @@ export default function SchoolOverlay({
   useEffect(() => {
     if (!map || !hasData) return;
     const palette = MAP_PALETTE[theme];
-    for (const [id, color, size] of [
-      [MARKER_IMAGE_ID, palette.accentHex, 18],
-      [UNIVERSITY_MARKER_IMAGE_ID, palette.universityHex, 20],
+    const fill = palette.mark[poiStyle.color] ?? palette.schoolHex;
+    for (const [id, size, innerDot] of [
+      [MARKER_IMAGE_ID, 20, false],
+      [UNIVERSITY_MARKER_IMAGE_ID, 24, true],
     ] as const) {
-      const marker = schoolMarkerImage(color, palette.mapLandHex, size);
+      const marker = createPoiMarkerImage(poiStyle.shape, fill, palette.mapLandHex, {
+        size,
+        innerDot,
+      });
       if (!marker) continue;
       if (map.hasImage(id)) map.updateImage(id, marker);
       else map.addImage(id, marker, { pixelRatio: 2 });
     }
-    map.setPaintProperty(LABELS_ID, "text-color", palette.inkHex);
-    map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
-  }, [map, hasData, theme]);
+    const scale = POI_SIZE_SCALE[poiStyle.size];
+    if (map.getLayer(SCHOOL_POINTS_ID)) {
+      map.setLayoutProperty(SCHOOL_POINTS_ID, "icon-size", [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        POINT_ZOOM,
+        0.32 * scale,
+        NAME_ZOOM,
+        0.64 * scale,
+      ]);
+    }
+    if (map.getLayer(LABELS_ID)) {
+      map.setLayoutProperty(LABELS_ID, "text-offset", [0, POI_LABEL_OFFSET[poiStyle.size]]);
+      map.setPaintProperty(LABELS_ID, "text-color", palette.inkMutedHex);
+      map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
+    }
+  }, [map, hasData, theme, poiStyle]);
 
   useEffect(() => {
     if (!map || !hasData) return;
@@ -358,10 +352,13 @@ export default function SchoolOverlay({
       dim ? 0.45 : 0.75,
     ]);
     map.setPaintProperty(LABELS_ID, "text-opacity", dim ? 0.55 : 1);
-    for (const id of [SCHOOL_POINTS_ID, LABELS_ID]) {
-      map.setLayoutProperty(id, "visibility", enabled ? "visible" : "none");
-    }
-  }, [map, hasData, enabled, muted, selection]);
+    map.setLayoutProperty(SCHOOL_POINTS_ID, "visibility", enabled ? "visible" : "none");
+    map.setLayoutProperty(
+      LABELS_ID,
+      "visibility",
+      enabled && poiStyle.showLabel ? "visible" : "none",
+    );
+  }, [map, hasData, enabled, muted, selection, poiStyle.showLabel]);
 
   if (!enabled) return null;
   const referenceDate = formatDate(data?.referenceDate ?? null);
@@ -372,9 +369,7 @@ export default function SchoolOverlay({
       : `학교 · ${data?.statsYear ? `${data.statsYear}년 공시` : (referenceDate ?? "")}`
     : "";
   const cardSwatch = first
-    ? first.kind === "university"
-      ? MAP_PALETTE[theme].universityHex
-      : MAP_PALETTE[theme].accentHex
+    ? (MAP_PALETTE[theme].mark[poiStyle.color] ?? MAP_PALETTE[theme].schoolHex)
     : undefined;
 
   return (
@@ -386,6 +381,7 @@ export default function SchoolOverlay({
           title={schoolTitle(first)}
           sub={schoolSubtitle(first) || undefined}
           swatch={cardSwatch}
+          swatchShape={poiStyle.shape}
           point={selection.point}
           pinned={selection.pinned}
           onClose={selection.pinned ? () => setSelection(null) : undefined}
@@ -509,116 +505,52 @@ export default function SchoolOverlay({
           })}
         </MapCard>
       )}
-      {dock &&
+      {menuSlot &&
         createPortal(
-          <div className={parts.stack}>
-            <div className={parts.ctl}>
-              <Select<Level>
-                label="학교급"
-                prefix="학교급"
-                options={LEVEL_OPTIONS}
-                value={level}
-                onChange={(next) => {
-                  setSelection(null);
-                  setLevel(next);
+          <>
+            <span className="lb">학교급</span>
+            <div className="dn-pchips" role="group" aria-label="학교급">
+              {LEVELS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={level === value}
+                  onClick={() => {
+                    setSelection(null);
+                    setLevel(value);
+                  }}
+                >
+                  {value === "대학" ? "대학" : value === "초등학교" ? "초" : value === "중학교" ? "중" : value === "고등학교" ? "고" : "전체"}
+                </button>
+              ))}
+            </div>
+            {(failed || universities.error) && (
+              <LayerInlineError
+                message="일부 학교 자료를 불러오지 못했습니다."
+                onRetry={() => {
+                  if (failed) setFailed(false);
+                  if (universities.error) universities.retry();
                 }}
               />
-            </div>
-            {showSchools && (
-              <>
-                <StatHead
-                  title={schoolLabel}
-                  when={referenceDate && <When label="기준" value={referenceDate} />}
-                />
-                {!data && !failed && (
-                  <p className={dockStyles["dock-hint"]} role="status">
-                    학교 위치를 불러오는 중…
-                  </p>
-                )}
-                {failed && (
-                  <div className={dockStyles["dock-error"]} role="alert">
-                    학교 위치를 불러오지 못했습니다.
-                    <button type="button" onClick={() => setFailed(false)}>
-                      다시 시도
-                    </button>
-                  </div>
-                )}
-                {data && !visibleSchools && (
-                  <p className={dockStyles["dock-hint"]} role="status">
-                    선택 지역 경계를 불러오는 중…
-                  </p>
-                )}
-                {visibleSchools && (
-                  <MarkerRow
-                    diamond
-                    color={MAP_PALETTE[theme].accentHex}
-                    count={`${formatCount(visibleSchools.length)}곳`}
-                  >
-                    {areaName} {schoolLabel}
-                  </MarkerRow>
-                )}
-              </>
             )}
-            {showUniversities && (
-              <div className={parts.stack}>
-                <StatHead
-                  title="대학·전문대학"
-                  when={
-                    universities.referenceDate && (
-                      <When label="좌표 기준" value={universities.referenceDate} />
-                    )
-                  }
-                />
-                {universities.error ? (
-                  <div className={dockStyles["dock-error"]} role="alert">
-                    {universities.error}
-                    <button type="button" onClick={universities.retry}>
-                      다시 시도
-                    </button>
-                  </div>
-                ) : universities.count === undefined ? (
-                  <p className={dockStyles["dock-hint"]} role="status">
-                    {universities.referenceDate
-                      ? "선택 지역 경계를 불러오는 중…"
-                      : "대학교 위치를 불러오는 중…"}
-                  </p>
-                ) : (
-                  <MarkerRow
-                    diamond
-                    color={MAP_PALETTE[theme].universityHex}
-                    count={`${formatCount(universities.count)}곳`}
-                  >
-                    {areaName} 대학·전문대학
-                  </MarkerRow>
-                )}
-              </div>
-            )}
-            {visiblePoints.features.length > 0 &&
-              (zoom < NAME_ZOOM ? (
-                <ZoomHint onZoom={map ? () => map.easeTo({ zoom: NAME_ZOOM }) : undefined}>
-                  {zoom < POINT_ZOOM
-                    ? "확대하면 학교 위치가 보입니다."
-                    : "확대하면 학교 이름이 보입니다."}
-                </ZoomHint>
-              ) : (
-                <Note>지도에서 학교를 가리키거나 누르면 상세 정보가 열립니다.</Note>
-              ))}
-            <DataDetails>
-              <p>
-                초·중·고는 기준일에 운영 중인 학교만 집계하며, 학생·학급·교원 수는 2026년
-                학교알리미·대학알리미 공시를 결합했습니다.
+            {!failed && !universities.error && (
+              <p className="dn-menu-note dn-num">
+                {areaName} ·{" "}
+                {showSchools && visibleSchools
+                  ? `초·중·고 ${formatCount(visibleSchools.length)}곳`
+                  : showSchools
+                    ? "불러오는 중…"
+                    : ""}
+                {showSchools && showUniversities ? " · " : ""}
+                {showUniversities
+                  ? universities.count !== undefined
+                    ? `대학 ${formatCount(universities.count)}곳`
+                    : "대학 불러오는 중…"
+                  : ""}
               </p>
-              <Source label="한국교육시설안전원 전국초중등학교위치표준데이터" href={SOURCE_URL} />
-              <Source label="학교알리미 공개용 데이터 (2026년 공시)" href={SCHOOLINFO_URL} />
-              <Source label="교육부 대학교 주소기반 좌표정보" href={UNIVERSITY_SOURCE_URL} />
-              <Source label="대학알리미 재적 학생 현황 (2026년 공시)" href={ACADEMYINFO_URL} />
-              <Source
-                label="2026년 10월 대학정보공시의 폐교·통합 반영"
-                href={UNIVERSITY_DISCLOSURE_URL}
-              />
-            </DataDetails>
-          </div>,
-          dock,
+            )}
+          </>,
+          menuSlot,
         )}
     </>
   );

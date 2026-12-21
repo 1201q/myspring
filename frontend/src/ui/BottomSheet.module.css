@@ -1,8 +1,8 @@
-/* Phone bottom sheet. See the design system's ScreenMobile component. */
+/* Phone bottom sheet. See the design system's ScreenMobile / BottomSheet component. */
 .scrim {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--z-tooltip) - 2);
+  z-index: calc(var(--z-tooltip) + 6);
   background: var(--scrim);
   animation: fade 0.16s ease-out;
 }
@@ -11,14 +11,25 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: calc(var(--z-tooltip) - 1);
-  max-height: 78dvh;
+  z-index: calc(var(--z-tooltip) + 7);
+  max-height: 74dvh;
   display: flex;
   flex-direction: column;
   --scroll-pad: var(--space-3);
   padding: 0 var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--shadow-sheet);
   animation: rise 0.2s ease-out;
+  transition: max-height 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sheet.isLayer {
+  max-height: 54dvh;
+}
+.sheet.isLayer.isTall {
+  max-height: 78dvh;
 }
 .head {
   position: relative;
@@ -32,25 +43,54 @@
 }
 .grab {
   position: absolute;
-  top: 6px;
+  top: 8px;
   left: 50%;
   width: 36px;
   height: 4px;
   margin-left: -18px;
   border-radius: 2px;
-  background: var(--ink-subtle);
-  opacity: 0.6;
+  background: var(--fill-pressed);
+}
+.grabBtn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.grabBtn .grab {
+  position: static;
+  margin: 0;
 }
 .head h2 {
   margin: 0;
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.acts {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 .body {
   min-height: 0;
   flex: 1 1 auto;
+}
+.bodyFlush {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin-inline: calc(-1 * var(--space-3));
 }
 @keyframes rise {
   from {
@@ -67,5 +107,6 @@
   .sheet,
   .scrim {
     animation: none;
+    transition: none;
   }
 }

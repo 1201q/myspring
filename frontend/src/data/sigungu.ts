@@ -113,3 +113,47 @@ export function areaPointFlags(assignments: Int32Array, mask: Uint8Array) {
 /** MultiPolygon의 [west, south, east, north]. */
 export const areaBounds = (geometry: MultiPolygon) =>
   ringBounds(geometry.coordinates.map((polygon) => polygon[0]));
+
+/**
+ * 지도 지역 선택 모드에서 현재 클릭 가능한 시군구/일반구 피처 목록.
+ * - 기본(시도 전체 또는 일반구 없는 시군 선택): 최상위 시군구(kind !== "gu")만 표시.
+ * - 일반구가 있는 시(kind === "si") 또는 그 하위 구(kind === "gu")를 선택한 상태:
+ *   해당 시는 하위 구(children)로 펼쳐서 2차 구 선택이 가능하게 하고, 같은 시도 내 다른 시군도 계속 클릭 가능.
+ */
+export function selectableAreaFeatures(
+  boundaries: SigunguBoundaries,
+  selected: SigunguProperties | null,
+): SigunguBoundaries {
+  const expandedSi =
+    selected?.kind === "si" ? selected.code : selected?.kind === "gu" ? selected.parent : null;
+  const hasChildren =
+    expandedSi !== null &&
+    boundaries.features.some((f) => f.properties.kind === "gu" && f.properties.parent === expandedSi);
+  const expandCode = hasChildren ? expandedSi : null;
+
+  return {
+    type: "FeatureCollection",
+    features: boundaries.features.filter((f) => {
+      const p = f.properties;
+      if (expandCode) {
+        if (p.kind === "gu") return p.parent === expandCode;
+        return p.code !== expandCode;
+      }
+      return p.kind !== "gu";
+    }),
+  };
+}
+
+/**
+ * 지도 지역 선택 모드에서 시군구/구 클릭 시 다음 선택 코드 계산.
+ * 이미 선택된 지역을 다시 누르면 한 단계 위로(구 → 시, 시/군 → 시도 전체) 복귀.
+ */
+export function nextAreaOnMapClick(
+  clicked: SigunguProperties,
+  selected: SigunguProperties | null,
+): string | null {
+  if (selected && clicked.code === selected.code) {
+    return clicked.kind === "gu" ? clicked.parent : null;
+  }
+  return clicked.code;
+}

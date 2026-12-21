@@ -8,8 +8,8 @@ import { formatCount, formatDelta } from "../../lib/format";
 import { isFeatureCollection, polygonsOf, ringBounds } from "../../lib/geo";
 import { MAP_PALETTE, rgb, type Theme } from "../../lib/theme";
 import { areaFillAnchor, COMMERCIAL_RENT_FILL } from "../areaLayers";
-import { ClassLegend, DataDetails, Note, Source, StatHead, When } from "../../ui/StatParts";
-import { Select, Strip, Trend } from "../../ui/parts";
+import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
+import { Strip, Trend } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 import { hasHospitalAt } from "../hospitals/hospitalLayers";
 import { hasTraditionalMarketAt } from "../markets/marketLayers";
@@ -68,6 +68,7 @@ type Props = {
   playbackMonth: number | null;
   map: LibreMap | null;
   dock: HTMLDivElement | null;
+  menuSlot?: HTMLDivElement | null;
   theme: Theme;
   /** 순위 패널 '상권' 탭 본문. */
   rankBody: HTMLDivElement | null;
@@ -78,6 +79,7 @@ export default function CommercialRentOverlay({
   muted,
   map,
   dock,
+  menuSlot,
   theme,
   rankBody,
   playbackMonth,
@@ -339,23 +341,17 @@ export default function CommercialRentOverlay({
         100;
   return (
     <>
-      {dock &&
+      {menuSlot &&
         createPortal(
-          <div className={parts.stack}>
-            <StatHead
-              title={`상가 ${measure.label}`}
-              when={
-                survey && (
-                  <When
-                    linked={!survey.latest}
-                    label={survey.latest ? "최신 조사" : "재생 분기"}
-                    value={quarter.label}
-                  />
-                )
-              }
-            />
-            <div className={parts.marketControls}>
-              <div className="dn-seg is-full" role="group" aria-label="상가 지표">
+          <>
+            {available && (
+              <p className="dn-note dn-num">
+                {quarter.label} · {survey?.latest ? "최신" : "재생 월 연동"}
+              </p>
+            )}
+            <div className="dn-lp-ctl">
+              <span>지표</span>
+              <div className="dn-seg" role="group" aria-label="상가 지표">
                 {METRIC_OPTIONS.map((option) => (
                   <button
                     key={option.value}
@@ -367,13 +363,55 @@ export default function CommercialRentOverlay({
                   </button>
                 ))}
               </div>
-              <Select<Kind>
-                label="상가 유형"
-                options={TYPES.map(({ value, label }) => ({ value, label }))}
-                value={kind}
-                onChange={setKind}
-              />
             </div>
+            <div className="dn-pchips" role="group" aria-label="상가 유형">
+              {TYPES.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={kind === value}
+                  onClick={() => setKind(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>,
+          menuSlot,
+        )}
+      {dock &&
+        createPortal(
+          <div className={parts.stack}>
+            <StatHead
+              title={`상권 · ${measure.label}`}
+              when={
+                survey && (
+                  <When
+                    linked={!survey.latest}
+                    label={survey.latest ? "최신" : "재생"}
+                    value={quarter.label}
+                  />
+                )
+              }
+              details={
+                available ? (
+                  <>
+                    <Note>
+                      {startYear === 2020
+                        ? "2020년 일반상가는 2020년 구획, 집합상가는 2019년 구획을 적용합니다."
+                        : `${boundaryYear}년 상권 구획을 적용합니다.`}
+                      {boundaryChanged && " 조사 개편에 따라 전 분기 비교를 생략합니다."}
+                    </Note>
+                    {table && (
+                      <Source
+                        label={`한국부동산원 R-ONE · ${activeType.label}`}
+                        href={`${TABLE_ROOT}${table}.do`}
+                      />
+                    )}
+                  </>
+                ) : undefined
+              }
+            />
             {!available && <Note>{unavailable}</Note>}
             {available && !markets && !failed && <p role="status">상권 통계를 불러오는 중…</p>}
             {failed && (
@@ -391,43 +429,10 @@ export default function CommercialRentOverlay({
                   colors={colors}
                   breaks={measure.breaks.map(String)}
                   unit={measure.unit}
-                  empty="회색 · 미공표"
+                  empty="미공표"
                 />
                 {noCollectiveVacancy && <Note>집합상가 공실률은 2022년 4분기부터 공표됩니다.</Note>}
-                <div className={parts.zoom}>
-                  <span>
-                    전국 조사 상권{" "}
-                    <b className="dn-num">{formatCount(markets.features.length)}곳</b>
-                  </span>
-                  <button
-                    type="button"
-                    disabled={!map}
-                    onClick={() =>
-                      map?.fitBounds(markets.bbox, {
-                        padding: { top: 48, right: 32, bottom: 112, left: 32 },
-                      })
-                    }
-                  >
-                    전국 보기
-                  </button>
-                </div>
               </>
-            )}
-            {available && (
-              <DataDetails>
-                <Note>
-                  {startYear === 2020
-                    ? "2020년 일반상가는 2020년 구획, 집합상가는 2019년 구획을 적용합니다."
-                    : `${boundaryYear}년 상권 구획을 적용합니다.`}
-                  {boundaryChanged && " 조사 개편에 따라 전 분기 비교를 생략합니다."}
-                </Note>
-                {table && (
-                  <Source
-                    label={`한국부동산원 R-ONE · ${activeType.label}`}
-                    href={`${TABLE_ROOT}${table}.do`}
-                  />
-                )}
-              </DataDetails>
             )}
           </div>,
           dock,

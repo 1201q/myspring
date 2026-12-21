@@ -1,36 +1,37 @@
-.toast button {
-  flex: none;
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--fill-pressed);
-  color: var(--ink);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 650;
-}
-
+/* Top-center error toast (design system v2: Toast). */
 .toast {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
   margin: 0;
-  min-height: var(--control-md);
-  padding: 5px 6px 5px var(--space-3);
-  border-radius: 18px;
-  font-size: 12px;
-  line-height: 16px;
+  min-height: 40px;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
+  line-height: 17px;
   font-weight: 600;
   color: var(--danger);
 }
-
 .toast svg {
   width: 16px;
   height: 16px;
   flex: none;
 }
-
 .toast span {
   color: var(--ink);
+}
+.toast button {
+  flex: none;
+  height: var(--control-sm);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sub);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+}
+.toast button:hover {
+  background: var(--fill-pressed);
 }

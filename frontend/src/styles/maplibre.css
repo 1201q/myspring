@@ -1,12 +1,35 @@
-/* MapLibre attribution on glass */
-/* Two classes, to beat maplibre-gl.css's `.maplibregl-ctrl.maplibregl-ctrl-attrib` white background. */
+/* MapLibre attribution on opaque surface, tucked left of bottom-right MapControls */
+.maplibregl-ctrl-bottom-right {
+  z-index: calc(var(--z-chrome) + 1);
+  right: var(--edge);
+  bottom: 204px;
+  transition: right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-layer-open="true"] .maplibregl-ctrl-bottom-right {
+  right: 312px;
+}
 .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact,
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(var(--blur-sm));
-  backdrop-filter: blur(var(--blur-sm));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-float);
   color: var(--ink-subtle);
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 20px;
+  margin: 0;
+  max-width: calc(100vw - 80px);
+}
+html[data-layer-open="true"] .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact,
+html[data-layer-open="true"] .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  max-width: calc(100vw - 350px);
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding: 2px 28px 2px 10px;
+}
+.maplibregl-ctrl-attrib-inner {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .maplibregl-ctrl .maplibregl-ctrl-attrib-inner a,
 .maplibregl-ctrl-attrib a {
@@ -14,4 +37,9 @@
 }
 [data-theme="dark"] .maplibregl-ctrl-attrib-button {
   filter: invert(1);
+}
+@media (max-width: 760px) {
+  .maplibregl-ctrl-bottom-right {
+    display: none;
+  }
 }

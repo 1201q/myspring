@@ -30,16 +30,25 @@ import LandZonesOverlay from "../features/land-zones/LandZonesOverlay";
 import LandPriceOverlay from "../features/land-price/LandPriceOverlay";
 import CommercialRentOverlay from "../features/commercial-rent/CommercialRentOverlay";
 import MapRail from "../ui/MapRail";
-import LayerSheet from "../ui/LayerSheet";
+import LayerPanel, { countActiveMapLayers, type LayerSection } from "../ui/LayerPanel";
 import InfoDock from "../ui/InfoDock";
 import { stackMapPanel } from "../ui/mapPanelStack";
-import { holdMobileSlot } from "../ui/mobileSlot";
-import { DEFAULT_LAYERS, DOCK_KEYS, FILL_KEYS, toggleLayerState } from "../ui/layers";
+import { holdMobileSlot, onMobileSlotHeld } from "../ui/mobileSlot";
+import { useIsMobile } from "../ui/useIsMobile";
+import { DEFAULT_LAYERS, FILL_KEYS, LEGEND_KEYS, toggleLayerState } from "../ui/layers";
 import type { DockKey, LayerKey, LayerState } from "../ui/layers";
 import type { RankTab } from "../ui/RankPanel";
 import { DISPLAY_CATEGORIES } from "../data/displayCategories";
 import { MAP_PALETTE, mutedBasemapPaint } from "../lib/theme";
 import type { Theme } from "../lib/theme";
+import { useDelayedLoading } from "../lib/useDelayedLoading";
+import { LoadLine } from "../ui/States";
+import {
+  cloneDefaultStyles,
+  loadLayerStyles,
+  saveLayerStyles,
+  type LayerStyles,
+} from "../ui/layerStyles";
 
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
 maplibregl.setWorkerUrl(mapWorkerUrl);
@@ -70,29 +79,167 @@ export default function App() {
   const [playbackRegionId, setPlaybackRegionId] = useState("seoul");
   const [areaCode, setAreaCode] = useState<string | null>(null);
   const [playbackMonth, setPlaybackMonth] = useState<number | null>(null);
-  const [regionBounds, setRegionBounds] = useState<[number, number, number, number] | null>(null);
-  // 레이어, 레이어 시트, 정보 독. 독은 켜진 독 레이어마다 탭을 하나씩 보여 주고,
-  // 닫으면 레이어를 다시 켤 때까지 숨깁니다.
+  const [, setRegionBounds] = useState<[number, number, number, number] | null>(null);
+  const mobile = useIsMobile();
+  // 레이어 패널, 레이어 스타일, 하위 컨트롤 슬롯, 틀 없는 범례.
   const [layers, setLayers] = useState<LayerState>(DEFAULT_LAYERS);
-  const showElevation = layers.elevation;
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [dockTab, setDockTab] = useState<DockKey | null>(null);
-  // 범례 독을 손으로 접었는지. 휴대폰에서는 알약으로 시작합니다.
-  const [dockFolded, setDockFolded] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches,
+  const [layerStyles, setLayerStyles] = useState<LayerStyles>(loadLayerStyles);
+  const [dongSequential, setDongSequential] = useState(false);
+  const [mapLoading, setMapLoading] = useState(false);
+  const [regionSelectMode, setRegionSelectMode] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [gpsError, setGpsError] = useState("");
+  const [gpsTarget, setGpsTarget] = useState<{ lng: number; lat: number; seq: number } | null>(
+    null,
   );
+  const showLoadLine = useDelayedLoading(mapLoading);
+
+  const locateMe = useCallback(() => {
+    if (!mapInstance) return;
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setGpsError("이 브라우저에서는 위치 기능을 지원하지 않습니다.");
+      return;
+    }
+    setGpsError("");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const { longitude: lng, latitude: lat } = coords;
+        setLocating(false);
+        setGpsTarget({ lng, lat, seq: Date.now() });
+        const pointData = {
+          type: "FeatureCollection" as const,
+          features: [
+            {
+              type: "Feature" as const,
+              properties: {},
+              geometry: { type: "Point" as const, coordinates: [lng, lat] },
+            },
+          ],
+        };
+        const existing = mapInstance.getSource("user-location") as
+          | maplibregl.GeoJSONSource
+          | undefined;
+        if (existing) {
+          existing.setData(pointData);
+        } else {
+          const palette = MAP_PALETTE[theme];
+          mapInstance.addSource("user-location", { type: "geojson", data: pointData });
+          mapInstance.addLayer({
+            id: "user-location-halo",
+            type: "circle",
+            source: "user-location",
+            paint: {
+              "circle-radius": 16,
+              "circle-color": palette.accentHex,
+              "circle-opacity": 0.22,
+            },
+          });
+          mapInstance.addLayer({
+            id: "user-location-dot",
+            type: "circle",
+            source: "user-location",
+            paint: {
+              "circle-radius": 6,
+              "circle-color": palette.accentHex,
+              "circle-stroke-width": 2,
+              "circle-stroke-color": "#ffffff",
+            },
+          });
+        }
+        mapInstance.flyTo({
+          center: [lng, lat],
+          zoom: Math.max(mapInstance.getZoom(), 14),
+          duration: 700,
+        });
+      },
+      (err) => {
+        setLocating(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsError("위치 권한이 거부되었습니다. 브라우저 설정에서 허용해 주세요.");
+        } else if (err.code === err.TIMEOUT) {
+          setGpsError("현재 위치를 가져오는 데 시간이 초과되었습니다.");
+        } else {
+          setGpsError("현재 위치를 확인할 수 없습니다.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  }, [mapInstance, theme]);
+
+  useEffect(() => {
+    if (!regionSelectMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setRegionSelectMode(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [regionSelectMode]);
+  const handleLayerStylesChange = useCallback((next: LayerStyles) => {
+    setLayerStyles(next);
+    saveLayerStyles(next);
+  }, []);
+  const showElevation = layers.elevation;
+  const [layerOpen, setLayerOpen] = useState(
+    () => typeof window !== "undefined" && window.innerWidth > 760,
+  );
+  const [mobileLayerOpen, setMobileLayerOpen] = useState(false);
+  const [layerScroll, setLayerScroll] = useState<{ section: LayerSection; seq: number } | null>(
+    null,
+  );
+  const [menuSlots, setMenuSlots] = useState<Partial<Record<LayerKey, HTMLDivElement | null>>>({});
+  const handleSubSlot = useCallback((key: LayerKey, el: HTMLDivElement | null) => {
+    setMenuSlots((prev) => (prev[key] === el ? prev : { ...prev, [key]: el }));
+  }, []);
+  const [dockTab, setDockTab] = useState<DockKey | null>(null);
   const [dockBody, setDockBody] = useState<HTMLDivElement | null>(null);
-  const dockTabs = DOCK_KEYS.filter((key) => layers[key]);
+  const dockTabs = LEGEND_KEYS.filter((key) => layers[key]);
   const activeDockTab = dockTab && dockTabs.includes(dockTab) ? dockTab : (dockTabs.at(-1) ?? null);
-  const muteFill =
-    activeDockTab === "commercialRent" ||
-    activeDockTab === "schools" ||
-    activeDockTab === "hospitals" ||
-    activeDockTab === "markets" ||
-    activeDockTab === "culture";
-  // 오른쪽 열은 한 번에 하나만 펼칩니다: 레이어 시트가 열려 있으면 독은 알약으로 접힙니다.
-  const dockCollapsed = dockFolded || sheetOpen;
-  const dockOpen = activeDockTab !== null && !dockCollapsed;
+  const muteFill = activeDockTab === "commercialRent";
+  const dockOpen = activeDockTab !== null;
+  // 순위 패널: 데스크톱 열림 상태(범례·재생 바 비켜섬) + 모바일 시트 열림 상태.
+  const [rankOpen, setRankOpen] = useState(
+    () => typeof window !== "undefined" && window.innerWidth >= 1160,
+  );
+  const [mobileRankOpen, setMobileRankOpen] = useState(false);
+  const handleLayerOpenChange = useCallback((next: boolean) => {
+    setLayerOpen(next);
+    if (next && typeof window !== "undefined" && window.innerWidth < 1160) {
+      setRankOpen(false);
+    }
+  }, []);
+  const handleRankOpenChange = useCallback((next: boolean) => {
+    setRankOpen(next);
+    if (next && typeof window !== "undefined" && window.innerWidth < 1160) {
+      setLayerOpen(false);
+    }
+  }, []);
+  const layerOpenRef = useRef(layerOpen);
+  useEffect(() => {
+    layerOpenRef.current = layerOpen;
+  }, [layerOpen]);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 1159px)");
+    const onChange = () => {
+      if (query.matches && layerOpenRef.current) {
+        setRankOpen(false);
+      }
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  useEffect(() => onMobileSlotHeld(() => setMobileLayerOpen(false)), []);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!mobile && layerOpen) root.dataset.layerOpen = "true";
+    else delete root.dataset.layerOpen;
+    if (!mobile && layers.rank && rankOpen) root.dataset.rankOpen = "true";
+    else delete root.dataset.rankOpen;
+    return () => {
+      delete root.dataset.layerOpen;
+      delete root.dataset.rankOpen;
+    };
+  }, [mobile, layerOpen, layers.rank, rankOpen]);
   // 순위 패널: 업종은 늘, 동·역·상권은 그 레이어가 켜졌을 때.
   const [rankTab, setRankTab] = useState<RankTab>("biz");
   const [rankBody, setRankBody] = useState<HTMLDivElement | null>(null);
@@ -108,11 +255,45 @@ export default function App() {
   const toggleLayer = (key: LayerKey) => {
     const on = !layers[key];
     setLayers((current) => toggleLayerState(current, key));
-    if (on && key !== "rank" && key !== "temporary") {
-      setDockTab(key);
-      if (!window.matchMedia("(max-width: 760px)").matches) setDockFolded(false);
+    if (on && LEGEND_KEYS.includes(key as DockKey)) {
+      setDockTab(key as DockKey);
     }
   };
+  const selectFillLayer = (key: LayerKey | null) => {
+    setLayers((current) => {
+      if (key === null) {
+        const next = { ...current };
+        for (const fill of FILL_KEYS) next[fill] = false;
+        return next;
+      }
+      if (current[key]) return current;
+      return toggleLayerState(current, key);
+    });
+    if (key && LEGEND_KEYS.includes(key as DockKey)) {
+      setDockTab(key as DockKey);
+    }
+  };
+  const resetLayers = () => {
+    setLayers(DEFAULT_LAYERS);
+    handleLayerStylesChange(cloneDefaultStyles());
+  };
+  const activeLayerCount = countActiveMapLayers(layers);
+  const desktopLayerOpen = !mobile && layerOpen;
+  const openLayerMenu = useCallback(
+    (key: DockKey) => {
+      if (mobile) {
+        setMobileRankOpen(false);
+        setMobileLayerOpen(true);
+      } else {
+        handleLayerOpenChange(true);
+      }
+      setLayerScroll({
+        section: FILL_KEYS.includes(key) ? "fill" : "overlay",
+        seq: Date.now(),
+      });
+    },
+    [mobile, handleLayerOpenChange],
+  );
   const onPlaybackRegionChange = useCallback((id: string) => {
     setAreaCode(null);
     setPlaybackRegionId(id);
@@ -182,14 +363,26 @@ export default function App() {
         zoom: 10,
         minZoom: 6,
         attributionControl: {
+          compact: true,
           customAttribution:
             '자료: <a href="https://www.localdata.go.kr/" target="_blank" rel="noreferrer">행정안전부 LOCALDATA</a> · 경계: <a href="https://sgis.kostat.go.kr/" target="_blank" rel="noreferrer">SGIS</a> / <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noreferrer">vuski</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>)',
         },
         style: "/styles/quiet-" + initialTheme.current + ".json",
       });
       map.current = instance;
+      const collapseAttrib = () => {
+        const attrib = container.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+        if (attrib) {
+          attrib.classList.remove("maplibregl-compact-show");
+          if (attrib instanceof HTMLDetailsElement) attrib.open = false;
+        }
+      };
+      collapseAttrib();
       instance.on("load", () => {
-        if (!disposed) setMapInstance(instance);
+        if (!disposed) {
+          collapseAttrib();
+          setMapInstance(instance);
+        }
       });
       instance.on("zoom", () => {
         if (!disposed) setZoom(instance.getZoom());
@@ -213,6 +406,34 @@ export default function App() {
       map.current = null;
     };
   }, []);
+
+  // Show MapLibre attribution on hover (and keyboard focus) instead of requiring a click.
+  useEffect(() => {
+    if (!mapInstance) return;
+    const attrib = container.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+    if (!attrib) return;
+    const show = () => {
+      attrib.classList.add("maplibregl-compact-show");
+      if (attrib instanceof HTMLDetailsElement) attrib.open = true;
+    };
+    const hide = () => {
+      attrib.classList.remove("maplibregl-compact-show");
+      if (attrib instanceof HTMLDetailsElement) attrib.open = false;
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      if (!attrib.contains(e.relatedTarget as Node | null)) hide();
+    };
+    attrib.addEventListener("mouseenter", show);
+    attrib.addEventListener("mouseleave", hide);
+    attrib.addEventListener("focusin", show);
+    attrib.addEventListener("focusout", onFocusOut);
+    return () => {
+      attrib.removeEventListener("mouseenter", show);
+      attrib.removeEventListener("mouseleave", hide);
+      attrib.removeEventListener("focusin", show);
+      attrib.removeEventListener("focusout", onFocusOut);
+    };
+  }, [mapInstance]);
 
   useEffect(() => {
     if (!mapInstance) return;
@@ -353,38 +574,80 @@ export default function App() {
   const above = hoverPoint && hoverPoint.y > popupHeight / 2;
   const detailTop = above && selected && locationIds.length > 1 ? listTop : null;
 
+  const activeStatPalette =
+    layers.dong && dongSequential
+      ? layerStyles.dong.statPalette
+      : layers.population
+        ? layerStyles.population.palette
+        : layers.landPrice
+          ? layerStyles.landPrice.palette
+          : null;
+  const paletteScopeClass = [
+    layerStyles.biz.palette === "safe" ? "biz-safe" : "",
+    layers.dong && !dongSequential && layerStyles.dong.palette === "safe" ? "pal-safe" : "",
+    layers.dong && !dongSequential && layerStyles.dong.palette === "mintRose"
+      ? "pal-mintrose"
+      : "",
+    layers.dong && !dongSequential && layerStyles.dong.palette === "indigoAmber"
+      ? "pal-indigoamber"
+      : "",
+    activeStatPalette && activeStatPalette !== "blue" ? `pal-${activeStatPalette}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <main className={styles.app} data-theme={theme} data-playback="true">
       <section className={styles["map-panel"]} aria-label="전국 인허가 지도">
+        <LoadLine active={showLoadLine} />
+        <LayerPanel
+          layers={layers}
+          layerStyles={layerStyles}
+          onLayerStylesChange={handleLayerStylesChange}
+          dongSequential={dongSequential}
+          onToggle={toggleLayer}
+          onSelectFill={selectFillLayer}
+          onReset={resetLayers}
+          open={layerOpen}
+          onOpenChange={handleLayerOpenChange}
+          mobileOpen={mobileLayerOpen}
+          onMobileOpenChange={setMobileLayerOpen}
+          scrollToSection={layerScroll}
+          onSubSlot={handleSubSlot}
+        />
+        <div className={paletteScopeClass || undefined} style={{ display: "contents" }}>
         <div
           ref={container}
-          className={styles.map}
+          className={`${styles.map}${showLoadLine ? " dn-map-stale" : ""}`}
           onPointerLeave={() => hoverLocation(null, 0, 0)}
         />
+        <div className="dn-mapfade" aria-hidden="true" />
         <h1 className="visually-hidden">동네의 기록</h1>
         <MapRail
           map={mapInstance}
           theme={theme}
           onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
-          regionBounds={regionBounds}
-          layersActive={dockTabs.length > 0}
-          sheetOpen={sheetOpen}
-          onToggleSheet={() => setSheetOpen((open) => !open)}
+          layerOpen={desktopLayerOpen}
+          regionSelectMode={regionSelectMode}
+          onToggleRegionSelectMode={() => setRegionSelectMode((v) => !v)}
+          onLocateMe={locateMe}
+          locating={locating}
         />
-        {sheetOpen && (
-          <LayerSheet layers={layers} onToggle={toggleLayer} onClose={() => setSheetOpen(false)} />
+        {gpsError && (
+          <div className={styles["map-error"]} role="alert">
+            <span>{gpsError}</span>
+            <button type="button" onClick={() => setGpsError("")}>
+              닫기
+            </button>
+          </div>
         )}
-        {activeDockTab !== null && (
+        {layerStyles.showLegend && activeDockTab !== null && (
           <InfoDock
-            theme={theme}
             tabs={dockTabs}
             active={activeDockTab}
             onTab={setDockTab}
-            collapsed={dockCollapsed}
-            onCollapsedChange={(collapsed) => {
-              setDockFolded(collapsed);
-              if (!collapsed) setSheetOpen(false);
-            }}
+            onOpenLayerMenu={openLayerMenu}
+            rankOpen={layers.rank && rankOpen}
             bodyRef={setDockBody}
           />
         )}
@@ -394,6 +657,7 @@ export default function App() {
             map={mapInstance}
             dock={dockOpen && activeDockTab === "elevation" ? dockBody : null}
             theme={theme}
+            opacity={layerStyles.elevation.opacity}
           />
         )}
         {layers.landZones && (
@@ -406,6 +670,7 @@ export default function App() {
             regionId={playbackRegionId}
             areaCode={areaCode}
             dock={dockOpen && activeDockTab === "landZones" ? dockBody : null}
+            opacity={layerStyles.landZones.opacity}
           />
         )}
         {layers.landPrice && (
@@ -418,6 +683,7 @@ export default function App() {
             regionId={playbackRegionId}
             areaCode={areaCode}
             dock={dockOpen && activeDockTab === "landPrice" ? dockBody : null}
+            layerStyle={layerStyles.landPrice}
           />
         )}
         {layers.commercialRent && (
@@ -427,13 +693,22 @@ export default function App() {
             playbackMonth={playbackMonth}
             map={mapInstance}
             dock={dockOpen && activeDockTab === "commercialRent" ? dockBody : null}
+            menuSlot={menuSlots.commercialRent}
             theme={theme}
             rankBody={rankPortal("market")}
           />
         )}
         <SubwayOverlay
           enabled={layers.subway}
+          showLabel={layerStyles.subway.showLabel}
+          onToggleLabel={() =>
+            handleLayerStylesChange({
+              ...layerStyles,
+              subway: { showLabel: !layerStyles.subway.showLabel },
+            })
+          }
           dock={dockOpen && activeDockTab === "subway" ? dockBody : null}
+          menuSlot={menuSlots.subway}
           theme={theme}
           map={mapInstance}
           playbackRegionId={playbackRegionId}
@@ -445,7 +720,7 @@ export default function App() {
         <PlaybackBoundary>
           <Suspense
             fallback={
-              <section className={`${fallbackStyles.playback} dn-glass`} role="status">
+              <section className={`${fallbackStyles.playback} dn-docked`} role="status">
                 지역과 시간 재생을 준비하는 중…
               </section>
             }
@@ -453,6 +728,12 @@ export default function App() {
             <NationalPlayback
               activeLayer={activeDockTab === "subway" ? null : activeDockTab}
               showFill={FILL_KEYS.some((key) => layers[key])}
+              layerStyles={layerStyles}
+              onDongSequentialChange={setDongSequential}
+              onLoadingChange={setMapLoading}
+              regionSelectMode={regionSelectMode}
+              onExitRegionSelectMode={() => setRegionSelectMode(false)}
+              gpsTarget={gpsTarget}
               showMarkets={layers.commercialRent}
               muteFill={muteFill}
               showDongs={layers.dong}
@@ -460,14 +741,19 @@ export default function App() {
               showPopulation={layers.population}
               populationDock={dockOpen && activeDockTab === "population" ? dockBody : null}
               showSchools={layers.schools}
-              schoolsDock={dockOpen && activeDockTab === "schools" ? dockBody : null}
               showHospitals={layers.hospitals}
-              hospitalsDock={dockOpen && activeDockTab === "hospitals" ? dockBody : null}
               showTraditionalMarkets={layers.markets}
-              traditionalMarketsDock={dockOpen && activeDockTab === "markets" ? dockBody : null}
               showCulture={layers.culture}
-              cultureDock={dockOpen && activeDockTab === "culture" ? dockBody : null}
               showRanks={layers.rank}
+              rankOpen={layers.rank && rankOpen}
+              onRankOpenChange={handleRankOpenChange}
+              layerOpen={desktopLayerOpen}
+              mobileRankOpen={mobileRankOpen}
+              onMobileRankOpenChange={setMobileRankOpen}
+              mobileLayerOpen={mobileLayerOpen}
+              onMobileLayerOpenChange={setMobileLayerOpen}
+              activeLayerCount={activeLayerCount}
+              menuSlots={menuSlots}
               includeTemporary={layers.temporary}
               rankTabs={rankTabs}
               rankTab={activeRankTab}
@@ -496,7 +782,7 @@ export default function App() {
           </Suspense>
         </PlaybackBoundary>
         {mapError && (
-          <p className={`${styles["map-error"]} dn-glass-strong`} role="alert">
+          <p className={`${styles["map-error"]} dn-raised`} role="alert">
             {mapError}
             <button onClick={() => window.location.reload()}>새로고침</button>
           </p>
@@ -543,7 +829,7 @@ export default function App() {
           )}
           {selected && (
             <article
-              className={`${popupStyles.detail} ${cardStyles.surface} dn-glass-strong`}
+              className={`${popupStyles.detail} ${cardStyles.surface} dn-raised`}
               inert={!isPinned}
               role={isPinned ? undefined : "tooltip"}
               aria-label="인허가 상세"
@@ -646,6 +932,7 @@ export default function App() {
               )}
             </article>
           )}
+        </div>
         </div>
       </section>
     </main>

@@ -1,8 +1,10 @@
 // Contents of the rank panel's tabs (design system: RankPanel). Every tab: scope line → (stats) →
 // list of rows → one foot line.
+import { useRef } from "react";
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 import styles from "./RankPanel.module.css";
+import { useScrollFade } from "./useScrollFade";
 
 /** Scope: what is ranked by what, and when. Optional control (노선 셀렉트, 검색) on the right. */
 export function RankScope({ children, control }: { children: ReactNode; control?: ReactNode }) {
@@ -68,8 +70,10 @@ export function RankStats({ opens, closes }: { opens: number; closes: number }) 
 }
 
 export function RankRows({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useScrollFade(ref, [label]);
   return (
-    <div className={`dn-scroll ${styles.list}`}>
+    <div ref={ref} className={`dn-scroll dn-scroll-fade ${styles.list}`}>
       <ol className="dn-items" aria-label={label}>
         {children}
       </ol>

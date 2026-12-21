@@ -608,9 +608,14 @@ export function sgisGridLayer(
   palette: MapPalette,
   beforeId: string,
   muted: boolean,
+  fillOpacity = 0.75,
 ) {
   const bins = sgisBins(metric, meters);
-  const colors = sgisColors(metric, meters, palette);
+  const fillAlpha = Math.round(fillOpacity * 255);
+  const colors = sgisColors(metric, meters, palette).map((c): [number, number, number, number] => {
+    const a = c[3] ?? 255;
+    return [c[0], c[1], c[2], a <= 40 ? a : fillAlpha];
+  });
   return new GeoJsonLayer<SgisProperties, { beforeId: string }>({
     id: "sgis-grid",
     opacity: muted ? 0.28 : 1,
@@ -630,6 +635,6 @@ export function sgisGridLayer(
               bins.findLastIndex((minimum) => properties.value >= minimum),
             )
           ],
-    updateTriggers: { getFillColor: [metric, meters, palette] },
+    updateTriggers: { getFillColor: [metric, meters, palette, fillOpacity] },
   });
 }

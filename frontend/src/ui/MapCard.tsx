@@ -5,6 +5,8 @@ import { X } from "lucide-react";
 import styles from "./MapCard.module.css";
 import { holdMobileSlot } from "./mobileSlot";
 import { popupLeft, POPUP_WIDTH, GAP } from "./popupPosition";
+import type { PoiShape } from "./layerStyles";
+import PoiShapeIcon from "./PoiShapeIcon";
 
 export type CardPoint = { x: number; y: number };
 
@@ -15,6 +17,7 @@ type Props = {
   title: string;
   sub?: string;
   swatch?: string;
+  swatchShape?: PoiShape;
   /** Pointer position in map coordinates. */
   point: CardPoint;
   /** Pinned cards stay put, take clicks, and close with × / Escape / a press outside. */
@@ -33,6 +36,7 @@ export default function MapCard({
   title,
   sub,
   swatch,
+  swatchShape,
   point,
   pinned,
   onClose,
@@ -68,7 +72,7 @@ export default function MapCard({
   return (
     <article
       ref={root}
-      className={`${styles.surface} ${styles.card}${pinned ? ` ${styles.pinned}` : ""} dn-glass-strong`}
+      className={`${styles.surface} ${styles.card}${pinned ? ` ${styles.pinned}` : ""} dn-raised`}
       aria-label={`${title} ${layer}`}
       inert={!pinned}
       role={pinned ? "dialog" : "tooltip"}
@@ -96,9 +100,14 @@ export default function MapCard({
         )}
       </div>
       <h3 className={styles.title}>
-        {swatch && (
-          <i aria-hidden="true" className={styles.swatch} style={{ backgroundColor: swatch }} />
-        )}
+        {swatch &&
+          (swatchShape ? (
+            <span className={styles.swatchShape} aria-hidden="true">
+              <PoiShapeIcon shape={swatchShape} color={swatch} size={12} />
+            </span>
+          ) : (
+            <i aria-hidden="true" className={styles.swatch} style={{ backgroundColor: swatch }} />
+          ))}
         {title}
         {sub && <small>{sub}</small>}
       </h3>

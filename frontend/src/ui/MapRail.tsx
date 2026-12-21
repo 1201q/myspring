@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Map as LibreMap } from "maplibre-gl";
-import { Layers, LocateFixed, Minus, Moon, Plus, Sun } from "lucide-react";
+import { LocateFixed, Minus, Moon, MousePointerClick, Plus, Sun } from "lucide-react";
 import type { Theme } from "../lib/theme";
 import styles from "./MapRail.module.css";
 import { useIsMobile } from "./useIsMobile";
@@ -9,22 +9,23 @@ type Props = {
   map: LibreMap | null;
   theme: Theme;
   onToggleTheme: () => void;
-  regionBounds: [number, number, number, number] | null;
-  /** True while any dock layer (동별 증감, 지하철) is on. */
-  layersActive: boolean;
-  sheetOpen: boolean;
-  onToggleSheet: () => void;
+  layerOpen?: boolean;
+  regionSelectMode?: boolean;
+  onToggleRegionSelectMode?: () => void;
+  onLocateMe?: () => void;
+  locating?: boolean;
 };
 
-/** Top-right tool rail: layers and theme on top, then zoom in · zoom out · fit the playback region. */
+/** Bottom-right map controls (design system v2 c3: MapControls). */
 export default function MapRail({
   map,
   theme,
   onToggleTheme,
-  regionBounds,
-  layersActive,
-  sheetOpen,
-  onToggleSheet,
+  layerOpen,
+  regionSelectMode = false,
+  onToggleRegionSelectMode,
+  onLocateMe,
+  locating = false,
 }: Props) {
   const [zoom, setZoom] = useState(() => map?.getZoom() ?? 10);
   const [limits, setLimits] = useState({ min: 0, max: 24 });
@@ -43,98 +44,115 @@ export default function MapRail({
   const mobile = useIsMobile();
   const zoomText = `줌 ${zoom.toFixed(1)}`;
   const nextTheme = theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환";
-  const locate = (
+
+  const themeBtn = (
     <button
       type="button"
-      className={styles["rail-btn"]}
-      aria-label="재생 지역 전체 보기"
-      data-tip="재생 지역 전체 보기"
-      disabled={!map || !regionBounds}
-      onClick={() => {
-        if (!map || !regionBounds) return;
-        const [west, south, east, north] = regionBounds;
-        map.fitBounds(
-          [
-            [west, south],
-            [east, north],
-          ],
-          { padding: 45, duration: 600, maxZoom: 11 },
-        );
-      }}
+      className={styles["ctl-btn"]}
+      aria-label={nextTheme}
+      data-tip={nextTheme}
+      onClick={onToggleTheme}
     >
-      <LocateFixed aria-hidden="true" />
+      {/* Icon shows the theme it will switch to: Sun in dark, Moon in light. */}
+      {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
     </button>
   );
+
+  const locateBtn = (
+    <button
+      type="button"
+      className={styles["ctl-btn"]}
+      aria-label={locating ? "현재 위치를 찾는 중" : "현재 위치로 이동"}
+      data-tip={locating ? "현재 위치를 찾는 중…" : "현재 위치로 이동"}
+      disabled={!map || locating || !onLocateMe}
+      onClick={onLocateMe}
+    >
+      {locating ? (
+        <span className="dn-spin" aria-hidden="true" />
+      ) : (
+        <LocateFixed aria-hidden="true" />
+      )}
+    </button>
+  );
+
+  const regionSelectBtn = onToggleRegionSelectMode ? (
+    <button
+      type="button"
+      className={`${styles["ctl-btn"]}${regionSelectMode ? ` ${styles["is-active"]}` : ""}`}
+      aria-pressed={regionSelectMode}
+      aria-label={regionSelectMode ? "지도 지역 선택 종료" : "지도에서 지역 선택"}
+      data-tip={regionSelectMode ? "지역 선택 모드 켜짐 · 누르면 종료" : "지도에서 지역 선택"}
+      onClick={onToggleRegionSelectMode}
+    >
+      <MousePointerClick aria-hidden="true" />
+    </button>
+  ) : null;
+
+  if (mobile) {
+    return (
+      <div className={styles["ctl-stack"]}>
+        <div
+          className={`${styles["ctl-grp"]} dn-surface`}
+          role="toolbar"
+          aria-orientation="vertical"
+          aria-label="지도 조작"
+        >
+          {regionSelectBtn}
+          {themeBtn}
+          {locateBtn}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={styles["rail-stack"]}>
+    <div className={styles["ctl-stack"]} data-layer-open={layerOpen ? "true" : undefined}>
+      {regionSelectBtn && (
+        <div
+          className={`${styles["ctl-grp"]} dn-surface`}
+          role="toolbar"
+          aria-orientation="vertical"
+          aria-label="지역 선택 모드"
+        >
+          {regionSelectBtn}
+        </div>
+      )}
       <div
-        className={`${styles["rail"]} dn-glass`}
+        className={`${styles["ctl-grp"]} dn-surface`}
         role="toolbar"
         aria-orientation="vertical"
-        aria-label="지도 표시"
+        aria-label="화면 테마"
+      >
+        {themeBtn}
+      </div>
+      <div
+        className={`${styles["ctl-grp"]} dn-surface`}
+        role="toolbar"
+        aria-orientation="vertical"
+        aria-label="확대·축소 및 범위"
       >
         <button
           type="button"
-          className={`${styles["rail-btn"]}${layersActive || sheetOpen ? ` ${styles["is-active"]}` : ""}`}
-          data-layer-trigger
-          aria-label="지도 레이어"
-          aria-haspopup="dialog"
-          aria-expanded={sheetOpen}
-          aria-controls={sheetOpen ? "layer-sheet" : undefined}
-          data-tip={sheetOpen ? undefined : "지도 레이어"}
-          onClick={onToggleSheet}
+          className={styles["ctl-btn"]}
+          aria-label={`확대 (현재 ${zoomText})`}
+          data-tip={`확대 · ${zoomText}`}
+          disabled={!map || zoom >= limits.max}
+          onClick={() => map?.zoomIn()}
         >
-          <Layers aria-hidden="true" className={styles["rail-ico-lg"]} />
+          <Plus aria-hidden="true" />
         </button>
         <button
           type="button"
-          className={styles["rail-btn"]}
-          aria-label={nextTheme}
-          data-tip={nextTheme}
-          onClick={onToggleTheme}
+          className={styles["ctl-btn"]}
+          aria-label={`축소 (현재 ${zoomText})`}
+          data-tip={`축소 · ${zoomText}`}
+          disabled={!map || zoom <= limits.min}
+          onClick={() => map?.zoomOut()}
         >
-          {theme === "dark" ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+          <Minus aria-hidden="true" />
         </button>
-        {/* Phones: one group. Zoom is a pinch, so only the fit button stays. */}
-        {mobile && (
-          <>
-            <span className={styles["rail-sep"]} aria-hidden="true" />
-            {locate}
-          </>
-        )}
+        {locateBtn}
       </div>
-      {!mobile && (
-        <div
-          className={`${styles["rail"]} dn-glass`}
-          role="toolbar"
-          aria-orientation="vertical"
-          aria-label="확대·축소"
-        >
-          <button
-            type="button"
-            className={styles["rail-btn"]}
-            aria-label={`확대 (현재 ${zoomText})`}
-            data-tip={`확대 · ${zoomText}`}
-            disabled={!map || zoom >= limits.max}
-            onClick={() => map?.zoomIn()}
-          >
-            <Plus aria-hidden="true" />
-          </button>
-          <span className={styles["rail-sep"]} aria-hidden="true" />
-          <button
-            type="button"
-            className={styles["rail-btn"]}
-            aria-label={`축소 (현재 ${zoomText})`}
-            data-tip={`축소 · ${zoomText}`}
-            disabled={!map || zoom <= limits.min}
-            onClick={() => map?.zoomOut()}
-          >
-            <Minus aria-hidden="true" />
-          </button>
-          <span className={styles["rail-sep"]} aria-hidden="true" />
-          {locate}
-        </div>
-      )}
     </div>
   );
 }

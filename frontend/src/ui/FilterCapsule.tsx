@@ -1,14 +1,19 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, MapPin, Search, Store } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, ChevronLeft, Search } from "lucide-react";
+import { EmptyState } from "./States";
 import type { AreaOption, SigunguProperties } from "../data/sigungu";
-import { matchesDisplayCategoryQuery } from "../data/displayCategories";
 import type { DisplayCategory } from "../data/displayCategories";
-import styles from "./FilterCapsule.module.css";
+import type { DongBoundaries } from "../features/dong/dongStatistics";
+import { fetchJson } from "../lib/fetchJson";
+import { isFeatureCollection } from "../lib/geo";
 import { formatCount } from "../lib/format";
 import { useDismiss } from "../lib/useDismiss";
-import { stackMapPanel } from "./mapPanelStack";
+import BottomSheet from "./BottomSheet";
+import styles from "./FilterCapsule.module.css";
+import { useIsMobile } from "./useIsMobile";
 
 type Option = { id: string; name: string };
+export type DongFeature = DongBoundaries["features"][number];
 
 type Props = {
   regions: Option[];
@@ -21,6 +26,8 @@ type Props = {
   onAreaChange: (code: string | null) => void;
   /** 시트에서 포인터나 포커스가 있는 시군구(없으면 null). 지도에 윤곽을 그립니다. */
   onAreaPreview: (code: string | null) => void;
+  /** 지역 시트 열림 여부와 현재 드릴다운된 상위 시 코드. */
+  onRegionSheetChange?: (open: boolean, drilledCode: string | null) => void;
   categories: readonly DisplayCategory[];
   category: string;
   onCategoryChange: (id: string) => void;
@@ -28,17 +35,21 @@ type Props = {
   categoryCounts: Map<string, number> | null;
   categoryError: string;
   onRetryCategories: () => void;
+  /** 이미 불러온 행정동 경계(있으면 동 검색에서 재사용). */
+  dongBoundaries?: DongBoundaries | null;
+  /** 동 검색 결과 선택 시 지도를 그 동으로 이동. */
+  onSelectDong?: (feature: DongFeature) => void;
 };
-type Open = "region" | "category" | null;
+type Open = "region" | "category" | "dong" | null;
 
 const LOGO = (
-  <svg className={styles["fc-logo"]} viewBox="0 0 18 18" aria-hidden="true">
-    <circle className={styles["a"]} cx="6.5" cy="9" r="4.5" />
-    <circle className={styles["b"]} cx="11.5" cy="9" r="4.5" />
+  <svg className={styles["sb-logo"]} viewBox="0 0 16 16" aria-hidden="true">
+    <circle className={styles.a} cx="5.5" cy="8" r="4" />
+    <circle className={styles.b} cx="10.5" cy="8" r="4" />
   </svg>
 );
 
-/** 왼쪽 위 캡슐: 로고 · 지역 · 업종. 각각 아래에 글래스 시트를 엽니다. */
+/** 위 줄 SearchBar: 브랜드 · 지역(시도/시군구/일반구) · 업종 · 행정동 검색. */
 export default function FilterCapsule({
   regions,
   regionId,
@@ -48,54 +59,86 @@ export default function FilterCapsule({
   area,
   onAreaChange,
   onAreaPreview,
+  onRegionSheetChange,
   categories,
   category,
   onCategoryChange,
   categoryCounts,
   categoryError,
   onRetryCategories,
+  dongBoundaries,
+  onSelectDong,
 }: Props) {
+  const mobile = useIsMobile();
   const [open, setOpen] = useState<Open>(null);
-  const [query, setQuery] = useState("");
+  const [dongQuery, setDongQuery] = useState("");
+  const [drilledCode, setDrilledCode] = useState<string | null>(null);
+  const [dongCache, setDongCache] = useState<Record<string, DongBoundaries>>({});
   const root = useRef<HTMLDivElement>(null);
   const sheetId = useId();
+  const dongInputRef = useRef<HTMLInputElement>(null);
 
-  useLayoutEffect(() => {
-    if (open) return stackMapPanel(root.current);
-  }, [open]);
-
-  useDismiss(root, () => setOpen(null), { active: !!open });
+  useDismiss(root, () => setOpen(null), {
+    active: !!open && !(mobile && (open === "region" || open === "category")),
+  });
 
   useEffect(() => {
     if (open !== "region") onAreaPreview(null);
   }, [open, onAreaPreview]);
 
-  // 시트가 열리면 지금 고른 항목으로 포커스를 옮깁니다.
   useEffect(() => {
-    if (!open) return;
-    const el = root.current?.querySelector<HTMLElement>(
-      open === "region"
-        ? `.${styles["fc-chip"]}[aria-pressed=true]`
-        : `.${styles["fc-search"]} input`,
-    );
-    el?.focus();
-  }, [open]);
+    onRegionSheetChange?.(open === "region", drilledCode);
+  }, [open, drilledCode, onRegionSheetChange]);
+
+  // 지연 로드: 동 검색 칸을 열거나 입력할 때 행정동 경계가 없으면 불러옵니다.
+  const activeDongs = dongBoundaries ?? dongCache[regionId] ?? null;
+  useEffect(() => {
+    if (open !== "dong" && !dongQuery.trim()) return;
+    if (activeDongs || !regionId) return;
+    const controller = new AbortController();
+    fetchJson<DongBoundaries>(`/data/dongs/${regionId}-20261001.geojson`, {
+      signal: controller.signal,
+      timeout: 20000,
+      error: "행정동 경계를 불러오지 못했습니다.",
+    })
+      .then((loaded) => {
+        if (
+          controller.signal.aborted ||
+          !isFeatureCollection(loaded, ["Polygon", "MultiPolygon"], (p) => !!p?.code && !!p.fullName)
+        )
+          return;
+        setDongCache((prev) => ({ ...prev, [regionId]: loaded }));
+      })
+      .catch(() => {
+        /* 네트워크 오류 시 빈 목록 유지 */
+      });
+    return () => controller.abort();
+  }, [open, dongQuery, activeDongs, regionId]);
 
   const toggle = (next: Open) => {
-    setQuery("");
+    if (next === "region") {
+      const top = area?.kind === "gu" ? area.parent : (area?.code ?? null);
+      const hasChildren = !!areas.find((o) => o.code === top && o.children.length);
+      setDrilledCode(hasChildren ? top : null);
+    }
     setOpen((value) => (value === next ? null : next));
   };
-  const placeName = area ? `${regionName} · ${area.label}` : regionName;
-  // 시군구 줄의 최상위 선택: 일반구를 골랐으면 그 시가 선택됩니다.
+
+  const placeName = area ? `${regionName} ${area.label}` : `${regionName} 전체`;
   const topCode = area?.kind === "gu" ? area.parent : (area?.code ?? null);
-  const city = areas.find((o) => o.code === topCode && o.children.length);
-  // 시군구 칩을 가리키면 지도에 윤곽을 그리고, 벗어나면 지웁니다.
-  const preview = (code: string | null) => ({
-    onPointerEnter: () => onAreaPreview(code),
-    onPointerLeave: () => onAreaPreview(null),
-    onFocus: () => onAreaPreview(code),
-    onBlur: () => onAreaPreview(null),
-  });
+  const activeDrillCode = drilledCode;
+  const city = areas.find((o) => o.code === activeDrillCode && o.children.length);
+
+  const preview = (code: string | null) =>
+    mobile
+      ? {}
+      : {
+          onPointerEnter: () => onAreaPreview(code),
+          onPointerLeave: () => onAreaPreview(null),
+          onFocus: () => onAreaPreview(code),
+          onBlur: () => onAreaPreview(null),
+        };
+
   const pickArea = (code: string | null, keepOpen = false) => {
     if (!keepOpen) setOpen(null);
     onAreaChange(code);
@@ -105,32 +148,190 @@ export default function FilterCapsule({
     ? "업종 불러오기 실패"
     : (categories.find((c) => c.id === category)?.name ?? "전체 업종");
 
-  const trimmedQuery = query.trim();
   const { mainVisible, otherVisible } = useMemo(() => {
-    const matched = trimmedQuery
-      ? categories.filter((c) => matchesDisplayCategoryQuery(c, trimmedQuery))
-      : [...categories];
     const sortByCount = (list: DisplayCategory[]) =>
       categoryCounts
         ? [...list].sort((a, b) => (categoryCounts.get(b.id) ?? 0) - (categoryCounts.get(a.id) ?? 0))
         : list;
     return {
-      mainVisible: sortByCount(matched.filter((c) => !c.excludeFromRank)),
-      otherVisible: sortByCount(matched.filter((c) => !!c.excludeFromRank)),
+      mainVisible: sortByCount(categories.filter((c) => !c.excludeFromRank)),
+      otherVisible: sortByCount(categories.filter((c) => !!c.excludeFromRank)),
     };
-  }, [categories, categoryCounts, trimmedQuery]);
+  }, [categories, categoryCounts]);
+
+  const trimmedDong = dongQuery.trim();
+  const dongMatches = useMemo(() => {
+    if (!trimmedDong || !activeDongs) return [];
+    const q = trimmedDong.toLowerCase();
+    return activeDongs.features
+      .filter(
+        (f) =>
+          f.properties.name.toLowerCase().includes(q) ||
+          f.properties.fullName.toLowerCase().includes(q),
+      )
+      .slice(0, 24);
+  }, [trimmedDong, activeDongs]);
+
+  const pickDongResult = (feature: DongFeature) => {
+    setDongQuery(feature.properties.name);
+    setOpen(null);
+    onSelectDong?.(feature);
+    dongInputRef.current?.blur();
+  };
+
+  const categoryRows = (
+    <>
+      <CategoryRow
+        selected={!category}
+        name="전체 업종"
+        onSelect={() => {
+          setOpen(null);
+          onCategoryChange("");
+        }}
+      />
+      {mainVisible.map((c) => (
+        <CategoryRow
+          key={c.id}
+          selected={c.id === category}
+          name={c.name}
+          count={categoryCounts?.get(c.id)}
+          onSelect={() => {
+            setOpen(null);
+            onCategoryChange(c.id);
+          }}
+        />
+      ))}
+      {otherVisible.length > 0 && (
+        <div className="dn-menu-sec" role="presentation">
+          <span>기타 외식 (순위 제외 · 전체 합계 포함)</span>
+        </div>
+      )}
+      {otherVisible.map((c) => (
+        <CategoryRow
+          key={c.id}
+          selected={c.id === category}
+          name={c.name}
+          count={categoryCounts?.get(c.id)}
+          onSelect={() => {
+            setOpen(null);
+            onCategoryChange(c.id);
+          }}
+        />
+      ))}
+    </>
+  );
+
+  const regionGrid = (
+    <div className={styles["dn-region-grid"]}>
+      <div className={`${styles["dn-region-sido"]} dn-scroll`} role="tablist" aria-label="시도">
+        {regions.map((r) => (
+          <button
+            type="button"
+            role="tab"
+            key={r.id}
+            aria-selected={r.id === regionId}
+            onClick={() => {
+              setDrilledCode(null);
+              onRegionChange(r.id);
+            }}
+          >
+            {r.name}
+          </button>
+        ))}
+      </div>
+      <div className={styles["dn-region-gu"]}>
+        <div className={styles["dn-region-head"]}>
+          {city ? (
+            <>
+              <button
+                type="button"
+                className={styles["dn-region-back"]}
+                onClick={() => setDrilledCode(null)}
+              >
+                <ChevronLeft width={13} height={13} aria-hidden="true" />
+                {regionName}
+              </button>
+              <span>{city.name}</span>
+            </>
+          ) : (
+            <>
+              <span>{regionName} 시군구</span>
+              <span className="dn-num">{Math.max(0, areas.length)}</span>
+            </>
+          )}
+        </div>
+        <div
+          key={`${regionId}:${activeDrillCode ?? ""}`}
+          className={`${styles["dn-region-cells"]} dn-scroll`}
+        >
+          {city ? (
+            <>
+              <button
+                type="button"
+                aria-pressed={area?.code === city.code}
+                {...preview(city.code)}
+                onClick={() => pickArea(city.code)}
+              >
+                {city.name} 전체
+              </button>
+              {city.children.map((o) => (
+                <button
+                  type="button"
+                  key={o.code}
+                  aria-pressed={o.code === area?.code}
+                  title={o.label}
+                  {...preview(o.code)}
+                  onClick={() => pickArea(o.code)}
+                >
+                  {o.name}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              <button type="button" aria-pressed={!area} onClick={() => pickArea(null)}>
+                전체
+              </button>
+              {areas.map((o) => (
+                <button
+                  type="button"
+                  key={o.code}
+                  className={o.children.length ? styles["is-group"] : undefined}
+                  aria-pressed={o.code === topCode}
+                  title={o.label}
+                  {...preview(o.code)}
+                  onClick={() => {
+                    if (o.children.length) {
+                      setDrilledCode(o.code);
+                      pickArea(o.code, true);
+                    } else {
+                      pickArea(o.code);
+                    }
+                  }}
+                >
+                  {o.name}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+        <p className={`${styles["dn-region-note"]} dn-note`}>
+          다른 시도는 지도에서 눌러도 바뀝니다
+        </p>
+      </div>
+    </div>
+  );
 
   return (
-    <div className={styles["fc"]} ref={root}>
-      <div className={`${styles["fc-capsule"]} dn-glass`} role="group" aria-label="지역과 업종">
-        <span className={styles["fc-brand"]}>
+    <div className={styles["sb-wrap"]} data-open={open ? "true" : undefined} ref={root}>
+      <div className={styles["dn-searchbar"]} role="group" aria-label="지역, 업종, 동 검색">
+        <span className={styles["sb-brand"]}>
           {LOGO}
-          <span className={styles["fc-brand-name"]}>동네의 기록</span>
+          <span className={styles["sb-brand-name"]}>동네의 기록</span>
         </span>
-        <span className={styles["fc-div"]} aria-hidden="true" />
         <button
           type="button"
-          className={styles["fc-seg"]}
+          className={styles["sb-seg"]}
           aria-haspopup="dialog"
           aria-expanded={open === "region"}
           aria-controls={open === "region" ? sheetId : undefined}
@@ -138,14 +339,12 @@ export default function FilterCapsule({
           disabled={!regions.length}
           onClick={() => toggle("region")}
         >
-          <MapPin className={styles["fc-ico"]} aria-hidden="true" />
           <span>{placeName}</span>
-          <ChevronDown className={styles["fc-chev"]} aria-hidden="true" />
+          <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
         </button>
-        <span className={styles["fc-div"]} aria-hidden="true" />
         <button
           type="button"
-          className={styles["fc-seg"]}
+          className={`${styles["sb-seg"]}${category ? ` ${styles["is-filtered"]}` : ""}`}
           aria-haspopup="dialog"
           aria-expanded={open === "category"}
           aria-controls={open === "category" ? sheetId : undefined}
@@ -153,174 +352,127 @@ export default function FilterCapsule({
           disabled={!categories.length && !categoryError}
           onClick={() => (categoryError ? onRetryCategories() : toggle("category"))}
         >
-          <Store className={styles["fc-ico"]} aria-hidden="true" />
-          <span className={categoryError ? styles["fc-error"] : undefined}>
+          <span className={categoryError ? styles["sb-error"] : undefined}>
             {categories.length || categoryError ? categoryName : "업종 불러오는 중"}
           </span>
-          <ChevronDown className={styles["fc-chev"]} aria-hidden="true" />
+          <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
         </button>
+        <div className={styles["sb-in-wrap"]}>
+          <input
+            ref={dongInputRef}
+            type="search"
+            className={styles["sb-in"]}
+            placeholder="동 검색"
+            aria-label="행정동 이름으로 지도 이동"
+            aria-expanded={open === "dong" && !!trimmedDong}
+            value={dongQuery}
+            onFocus={() => setOpen("dong")}
+            onChange={(e) => {
+              setDongQuery(e.target.value);
+              setOpen("dong");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setOpen(null);
+                dongInputRef.current?.blur();
+              } else if (e.key === "Enter" && dongMatches[0]) {
+                e.preventDefault();
+                pickDongResult(dongMatches[0]);
+              }
+            }}
+          />
+          {open === "dong" && trimmedDong && (
+            <div
+              className={`${styles["sb-pop"]} ${styles["is-right"]} dn-menu ${styles["sb-dong-menu"]}`}
+              role="listbox"
+              aria-label="행정동 검색 결과"
+            >
+              {!activeDongs ? (
+                <p
+                  className="dn-menu-note"
+                  role="status"
+                  style={{ display: "flex", alignItems: "center", gap: 6 }}
+                >
+                  <span className="dn-spin" aria-hidden="true" />
+                  <span>행정동 목록을 불러오는 중…</span>
+                </p>
+              ) : dongMatches.length ? (
+                dongMatches.map((feature) => (
+                  <button
+                    type="button"
+                    key={feature.properties.code}
+                    role="option"
+                    aria-selected={false}
+                    className="dn-menu-item"
+                    onClick={() => pickDongResult(feature)}
+                  >
+                    <span>{feature.properties.name}</span>
+                    <small>{feature.properties.fullName.replace(` ${feature.properties.name}`, "")}</small>
+                  </button>
+                ))
+              ) : (
+                <EmptyState
+                  menu
+                  icon={Search}
+                  title={`‘${trimmedDong}’과 맞는 동이 없습니다`}
+                  description="다른 시도나 시군구에 있는 동인지 확인해 보세요."
+                  actionLabel="재생 지역 바꾸기"
+                  actionVariant="ghost"
+                  onAction={() => {
+                    setDongQuery("");
+                    toggle("region");
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {open === "region" && (
+      {open === "region" && !mobile && (
         <div
           id={sheetId}
-          className={`${styles["fc-sheet"]} dn-glass-strong`}
+          className={`${styles["sb-pop"]} ${styles["dn-region"]} dn-raised`}
           role="dialog"
           aria-label="재생 지역"
         >
-          <div className={styles["fc-sheet-head"]}>
-            <h2>재생 지역</h2>
-            <small>다른 시도는 지도에서 눌러도 바뀝니다</small>
-          </div>
-          <div className="dn-scroll">
-            <div className={styles["fc-chips"]}>
-              {regions.map((r) => (
-                <button
-                  type="button"
-                  key={r.id}
-                  className={styles["fc-chip"]}
-                  aria-pressed={r.id === regionId}
-                  // 지역을 바꾼 뒤에도 열어 두어 이어서 시군구를 고를 수 있게 합니다.
-                  onClick={() => onRegionChange(r.id)}
-                >
-                  {r.name}
-                </button>
-              ))}
-            </div>
-            {areas.length > 1 && (
-              <div className={styles["fc-tier"]}>
-                <h3>{regionName} 안에서</h3>
-                <div className={styles["fc-chips"]}>
-                  <button
-                    type="button"
-                    className={styles["fc-chip"]}
-                    aria-pressed={!area}
-                    onClick={() => pickArea(null)}
-                  >
-                    전체
-                  </button>
-                  {areas.map((o) => (
-                    <button
-                      type="button"
-                      key={o.code}
-                      className={styles["fc-chip"]}
-                      aria-pressed={o.code === topCode}
-                      title={o.label}
-                      {...preview(o.code)}
-                      // 일반구가 있는 시는 시트를 열어 둔 채 구를 보여 줍니다.
-                      onClick={() => pickArea(o.code, o.children.length > 0)}
-                    >
-                      {o.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {city && (
-              <div className={styles["fc-tier"]}>
-                <h3>{city.name} 안에서</h3>
-                <div className={styles["fc-chips"]}>
-                  <button
-                    type="button"
-                    className={styles["fc-chip"]}
-                    aria-pressed={area?.code === city.code}
-                    {...preview(city.code)}
-                    onClick={() => pickArea(city.code)}
-                  >
-                    {city.name} 전체
-                  </button>
-                  {city.children.map((o) => (
-                    <button
-                      type="button"
-                      key={o.code}
-                      className={styles["fc-chip"]}
-                      aria-pressed={o.code === area?.code}
-                      title={o.label}
-                      {...preview(o.code)}
-                      onClick={() => pickArea(o.code)}
-                    >
-                      {o.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+          {regionGrid}
+        </div>
+      )}
+
+      {open === "region" && mobile && (
+        <BottomSheet id={sheetId} title="재생 지역" flush onClose={() => setOpen(null)}>
+          <div className={styles["sb-mobile-region"]}>{regionGrid}</div>
+        </BottomSheet>
+      )}
+
+      {open === "category" && !mobile && (
+        <div
+          id={sheetId}
+          className={`${styles["sb-pop"]} ${styles["sb-cat-menu"]} dn-menu`}
+          role="dialog"
+          aria-label="업종"
+        >
+          <div className={`${styles["sb-cat-rows"]} dn-scroll`} role="listbox" aria-label="업종 목록">
+            {categoryRows}
           </div>
         </div>
       )}
 
-      {open === "category" && (
-        <div
-          id={sheetId}
-          className={`${styles["fc-sheet"]} dn-glass-strong`}
-          role="dialog"
-          aria-label="업종"
-        >
-          <div className={styles["fc-sheet-head"]}>
-            <h2>업종</h2>
-            {categoryCounts && <small>이 기간 개업 수 · 업태 재분류</small>}
+      {open === "category" && mobile && (
+        <BottomSheet id={sheetId} title="업종" onClose={() => setOpen(null)}>
+          <div className={styles["sb-mobile-cat"]}>
+            <div role="listbox" aria-label="업종 목록">
+              {categoryRows}
+            </div>
           </div>
-          <label className={styles["fc-search"]}>
-            <Search className={styles["fc-ico"]} aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="업종 찾기 (예: 카페, 치킨, 편의점)"
-              aria-label="업종 찾기"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <ul className={`${styles["fc-rows"]} dn-scroll`} role="listbox" aria-label="업종 목록">
-            {!trimmedQuery && (
-              <Row
-                selected={!category}
-                name="전체 업종"
-                onSelect={() => {
-                  setOpen(null);
-                  onCategoryChange("");
-                }}
-              />
-            )}
-            {mainVisible.map((c) => (
-              <Row
-                key={c.id}
-                selected={c.id === category}
-                name={c.name}
-                count={categoryCounts?.get(c.id)}
-                onSelect={() => {
-                  setOpen(null);
-                  onCategoryChange(c.id);
-                }}
-              />
-            ))}
-            {otherVisible.length > 0 && (
-              <li className={styles["fc-empty"]} role="presentation">
-                기타 외식 (순위 제외 · 전체 합계 포함)
-              </li>
-            )}
-            {otherVisible.map((c) => (
-              <Row
-                key={c.id}
-                selected={c.id === category}
-                name={c.name}
-                count={categoryCounts?.get(c.id)}
-                onSelect={() => {
-                  setOpen(null);
-                  onCategoryChange(c.id);
-                }}
-              />
-            ))}
-            {!mainVisible.length && !otherVisible.length && (
-              <li className={styles["fc-empty"]}>'{query}'에 맞는 업종이 없습니다.</li>
-            )}
-          </ul>
-        </div>
+        </BottomSheet>
       )}
     </div>
   );
 }
 
-function Row({
+function CategoryRow({
   selected,
   name,
   count,
@@ -332,24 +484,18 @@ function Row({
   onSelect: () => void;
 }) {
   return (
-    <li
-      className={styles["fc-row"]}
+    <button
+      type="button"
+      className="dn-menu-item"
       role="option"
       aria-selected={selected}
-      tabIndex={0}
       onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
     >
-      <Check className={styles["fc-check"]} aria-hidden="true" />
-      <span className={styles["fc-row-name"]}>{name}</span>
-      {count !== undefined && (
-        <span className={`${styles["fc-row-n"]} dn-num`}>{formatCount(count)}</span>
-      )}
-    </li>
+      <span className="mk" aria-hidden="true">
+        {selected && <Check />}
+      </span>
+      <span>{name}</span>
+      {count !== undefined && <small className="dn-num">{formatCount(count)}</small>}
+    </button>
   );
 }
