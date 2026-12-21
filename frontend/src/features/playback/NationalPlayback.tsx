@@ -46,7 +46,7 @@ import type { CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
 import PopulationCard from "../population/PopulationCard";
 import { Grid3x3 } from "lucide-react";
-import { polygonsOf, ringBounds } from "../../lib/geo";
+import { createPolygonLocator, polygonsOf, ringBounds } from "../../lib/geo";
 import { rgb } from "../../lib/theme";
 import type { MapPalette } from "../../lib/theme";
 import {
@@ -120,6 +120,7 @@ type Props = {
   onLoadingChange?: (loading: boolean) => void;
   regionSelectMode?: boolean;
   onExitRegionSelectMode?: () => void;
+  gpsTarget?: { lng: number; lat: number; seq: number } | null;
   showMarkets: boolean;
   muteFill: boolean;
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
@@ -260,6 +261,7 @@ export default function NationalPlayback({
   onLoadingChange,
   regionSelectMode = false,
   onExitRegionSelectMode,
+  gpsTarget,
   showMarkets,
   muteFill,
   showDongs,
@@ -349,6 +351,8 @@ export default function NationalPlayback({
   const [sigunguError, setSigunguError] = useState("");
   const [sigunguAttempt, setSigunguAttempt] = useState(0);
   const areaFit = useRef<string | null>(null);
+  const skipNextFitRef = useRef(false);
+  const lastGpsSeqRef = useRef(0);
   const overlay = useRef<MapboxOverlay | null>(null);
   const gridOverlay = useRef<MapboxOverlay | null>(null);
   const locationClick = useRef(onSelectLocation);
@@ -475,6 +479,10 @@ export default function NationalPlayback({
     if (!map || !selectedRegion) return;
     const [west, south, east, north] = selectedRegion.bbox;
     onRegionBoundsChange(selectedRegion.bbox);
+    if (skipNextFitRef.current) {
+      skipNextFitRef.current = false;
+      return;
+    }
     // 좁은 화면에서는 크기 변경과 지역 클릭이 같은 프레임에 일어날 수 있습니다.
     map.resize();
     map.fitBounds(
@@ -690,6 +698,23 @@ export default function NationalPlayback({
     },
     [regionId, onClearSelection],
   );
+  // GPS 위치로 이동 시 해당 좌표가 속한 시도로 자동 전환(현재 카메라 위치 유지).
+  useEffect(() => {
+    if (!gpsTarget || !boundaries || gpsTarget.seq === lastGpsSeqRef.current) return;
+    lastGpsSeqRef.current = gpsTarget.seq;
+    const locate = createPolygonLocator(boundaries.features.map((f) => f.geometry));
+    const idx = locate(gpsTarget.lng, gpsTarget.lat);
+    if (idx < 0) return;
+    const targetRegionId = boundaries.features[idx].properties.id;
+    if (targetRegionId !== regionId) {
+      skipNextFitRef.current = true;
+      // oxlint-disable-next-line react/set-state-in-effect
+      changeRegion(targetRegionId);
+    } else if (area) {
+      skipNextFitRef.current = true;
+      changeArea(null);
+    }
+  }, [gpsTarget, boundaries, regionId, area, changeRegion, changeArea]);
   useEffect(() => {
     if (!map || !selectedRegion) return;
     const key = areaFeature?.properties.code ?? null;
@@ -700,6 +725,10 @@ export default function NationalPlayback({
     if (!areaFeature && previous === null) return;
     const bbox = areaFeature ? areaBounds(areaFeature.geometry) : selectedRegion.bbox;
     onRegionBoundsChange(bbox);
+    if (skipNextFitRef.current) {
+      skipNextFitRef.current = false;
+      return;
+    }
     map.fitBounds(
       [
         [bbox[0], bbox[1]],

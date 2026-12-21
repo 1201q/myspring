@@ -9,10 +9,11 @@ type Props = {
   map: LibreMap | null;
   theme: Theme;
   onToggleTheme: () => void;
-  regionBounds: [number, number, number, number] | null;
   layerOpen?: boolean;
   regionSelectMode?: boolean;
   onToggleRegionSelectMode?: () => void;
+  onLocateMe?: () => void;
+  locating?: boolean;
 };
 
 /** Bottom-right map controls (design system v2 c3: MapControls). */
@@ -20,10 +21,11 @@ export default function MapRail({
   map,
   theme,
   onToggleTheme,
-  regionBounds,
   layerOpen,
   regionSelectMode = false,
   onToggleRegionSelectMode,
+  onLocateMe,
+  locating = false,
 }: Props) {
   const [zoom, setZoom] = useState(() => map?.getZoom() ?? 10);
   const [limits, setLimits] = useState({ min: 0, max: 24 });
@@ -60,22 +62,16 @@ export default function MapRail({
     <button
       type="button"
       className={styles["ctl-btn"]}
-      aria-label="재생 지역 전체 보기"
-      data-tip="재생 지역 전체 보기"
-      disabled={!map || !regionBounds}
-      onClick={() => {
-        if (!map || !regionBounds) return;
-        const [west, south, east, north] = regionBounds;
-        map.fitBounds(
-          [
-            [west, south],
-            [east, north],
-          ],
-          { padding: 45, duration: 600, maxZoom: 11 },
-        );
-      }}
+      aria-label={locating ? "현재 위치를 찾는 중" : "현재 위치로 이동"}
+      data-tip={locating ? "현재 위치를 찾는 중…" : "현재 위치로 이동"}
+      disabled={!map || locating || !onLocateMe}
+      onClick={onLocateMe}
     >
-      <LocateFixed aria-hidden="true" />
+      {locating ? (
+        <span className="dn-spin" aria-hidden="true" />
+      ) : (
+        <LocateFixed aria-hidden="true" />
+      )}
     </button>
   );
 
