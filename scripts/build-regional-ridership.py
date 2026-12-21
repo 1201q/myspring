@@ -156,8 +156,8 @@ def daegyeong():
 if __name__ == "__main__":
     feeds = [
         (PUBLIC / "busan-gimhae-ridership.json", gimhae()),
-        (RAW / "donghae-ridership.local.json", donghae()),
-        (RAW / "daegyeong-ridership.local.json", daegyeong()),
+        (PUBLIC / "donghae-ridership.json", donghae()),
+        (PUBLIC / "daegyeong-ridership.json", daegyeong()),
     ]
     for path, feed in feeds:
         path.write_text(json.dumps(feed, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

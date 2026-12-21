@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
-OUTPUT = Path(__file__).resolve().parents[1] / "data/culture-facilities.local.geojson"
+OUTPUT = Path(__file__).resolve().parents[1] / "frontend/public/data/culture-facilities.geojson"
 COLUMNS = {
     "ID", "FCLTY_NM", "MLSFC_NM", "RDNMADR_NM", "LC_LO", "LC_LA", "BASE_DE",
     "TOTAR_VALUE", "FYER_UTILIIZA_NMPR_CO", "EFCTS_IDEX_VALUE",
