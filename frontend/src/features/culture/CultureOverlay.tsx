@@ -11,6 +11,7 @@ import { DEFAULT_LAYER_STYLES, POI_SIZE_SCALE, type PoiStyle } from "../../ui/la
 import { createPoiMarkerImage } from "../../ui/poiCanvas";
 import { CULTURE_POINTS_ID } from "./cultureLayers";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
+import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
 import { Select } from "../../ui/parts";
@@ -246,12 +247,10 @@ export default function CultureOverlay({
               />
             )}
             {failed ? (
-              <p className="dn-menu-note" role="alert">
-                문화시설 자료를 불러오지 못했습니다.{" "}
-                <button type="button" className="dn-btn is-xs" onClick={() => setFailed(false)}>
-                  다시 시도
-                </button>
-              </p>
+              <LayerInlineError
+                message="문화시설 자료를 불러오지 못했습니다."
+                onRetry={() => setFailed(false)}
+              />
             ) : (
               <p className="dn-menu-note dn-num">
                 {areaName} · {visible ? `${formatCount(count)}곳` : "불러오는 중…"}

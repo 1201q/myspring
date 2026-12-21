@@ -41,6 +41,8 @@ import type { RankTab } from "../ui/RankPanel";
 import { DISPLAY_CATEGORIES } from "../data/displayCategories";
 import { MAP_PALETTE, mutedBasemapPaint } from "../lib/theme";
 import type { Theme } from "../lib/theme";
+import { useDelayedLoading } from "../lib/useDelayedLoading";
+import { LoadLine } from "../ui/States";
 import {
   cloneDefaultStyles,
   loadLayerStyles,
@@ -83,6 +85,8 @@ export default function App() {
   const [layers, setLayers] = useState<LayerState>(DEFAULT_LAYERS);
   const [layerStyles, setLayerStyles] = useState<LayerStyles>(loadLayerStyles);
   const [dongSequential, setDongSequential] = useState(false);
+  const [mapLoading, setMapLoading] = useState(false);
+  const showLoadLine = useDelayedLoading(mapLoading);
   const handleLayerStylesChange = useCallback((next: LayerStyles) => {
     setLayerStyles(next);
     saveLayerStyles(next);
@@ -468,6 +472,7 @@ export default function App() {
   return (
     <main className={styles.app} data-theme={theme} data-playback="true">
       <section className={styles["map-panel"]} aria-label="전국 인허가 지도">
+        <LoadLine active={showLoadLine} />
         <LayerPanel
           layers={layers}
           layerStyles={layerStyles}
@@ -486,7 +491,7 @@ export default function App() {
         <div className={paletteScopeClass || undefined} style={{ display: "contents" }}>
         <div
           ref={container}
-          className={styles.map}
+          className={`${styles.map}${showLoadLine ? " dn-map-stale" : ""}`}
           onPointerLeave={() => hoverLocation(null, 0, 0)}
         />
         <div className="dn-mapfade" aria-hidden="true" />
@@ -580,6 +585,7 @@ export default function App() {
               showFill={FILL_KEYS.some((key) => layers[key])}
               layerStyles={layerStyles}
               onDongSequentialChange={setDongSequential}
+              onLoadingChange={setMapLoading}
               showMarkets={layers.commercialRent}
               muteFill={muteFill}
               showDongs={layers.dong}

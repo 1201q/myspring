@@ -78,6 +78,7 @@ import type { SigunguBoundaries, SigunguProperties } from "../../data/sigungu";
 import PlaybackBar, { PlaybackBarLoading } from "./PlaybackBar";
 import { activitySeries, formatMonth, monthYear } from "./playbackSeries";
 import Toast from "../../ui/Toast";
+import { MapNote } from "../../ui/States";
 import { sumRange } from "../../lib/monthlyCounts";
 import { formatCount, formatDelta } from "../../lib/format";
 import { createPortal } from "react-dom";
@@ -114,6 +115,7 @@ type Props = {
   showFill: boolean;
   layerStyles?: LayerStyles;
   onDongSequentialChange?: (sequential: boolean) => void;
+  onLoadingChange?: (loading: boolean) => void;
   showMarkets: boolean;
   muteFill: boolean;
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
@@ -251,6 +253,7 @@ export default function NationalPlayback({
   showFill,
   layerStyles = DEFAULT_LAYER_STYLES,
   onDongSequentialChange,
+  onLoadingChange,
   showMarkets,
   muteFill,
   showDongs,
@@ -1523,6 +1526,8 @@ export default function NationalPlayback({
           category={category}
           onCategoryChange={changeCategory}
           cumulative={unit === 0}
+          unit={unit}
+          onExpandUnit={() => setUnit(12)}
         />
       );
     if (rankTab === "dong")
@@ -1715,6 +1720,14 @@ export default function NationalPlayback({
     setPlaying(false);
     setMonth(Math.max(min, Math.min(max, currentMonth + direction * (unit || 1))));
   };
+  const anyLoading =
+    (!data && !error) ||
+    (showDongs && !dong.result && !dong.error) ||
+    (showPopulation && !population.data && !population.error);
+  useEffect(() => {
+    onLoadingChange?.(anyLoading);
+    return () => onLoadingChange?.(false);
+  }, [anyLoading, onLoadingChange]);
   return (
     <>
       <SchoolOverlay
@@ -2035,6 +2048,16 @@ export default function NationalPlayback({
           dongDock,
         )}
       {placeCard}
+      {data && !error && opens === 0 && closes === 0 && (
+        <MapNote
+          actionLabel={category ? "전체 업종 보기" : unit !== 12 ? "12개월로 보기" : undefined}
+          onAction={category ? () => changeCategory("") : unit !== 12 ? () => setUnit(12) : undefined}
+        >
+          {category
+            ? `이 기간엔 ‘${displayCategoryById(category)?.name ?? category}’ 기록이 없습니다`
+            : "이 기간엔 개업·폐업 기록이 없습니다"}
+        </MapNote>
+      )}
       {(error || boundaryError || sigunguError || (areaCode && dong.error)) && (
         <div className={styles["toasts"]}>
           {sigunguError && (

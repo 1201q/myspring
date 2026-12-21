@@ -1,5 +1,7 @@
 // Rank tab 업종: totals for the filter, then every category by openings (design system: RankPanel).
+import { Store } from "lucide-react";
 import { RankFoot, RankRows, RankScope, RankStats } from "../../ui/RankList";
+import { EmptyState } from "../../ui/States";
 import { displayCategoryById } from "../../data/displayCategories";
 import { formatCount } from "../../lib/format";
 
@@ -14,6 +16,8 @@ export default function BizRank({
   category,
   onCategoryChange,
   cumulative,
+  unit = 1,
+  onExpandUnit,
   note,
 }: {
   regionName: string;
@@ -26,11 +30,14 @@ export default function BizRank({
   category: string;
   onCategoryChange: (id: string) => void;
   cumulative: boolean;
+  unit?: number;
+  onExpandUnit?: () => void;
   note?: string;
 }) {
   const scale = Math.max(1, ...rows.map((r) => Math.max(r.open, r.close)));
   const selectedName =
     rows.find((r) => r.id === category)?.name ?? (category ? displayCategoryById(category)?.name : null);
+  const isEmpty = opens === 0 && closes === 0;
   return (
     <>
       <RankScope>
@@ -39,31 +46,57 @@ export default function BizRank({
         </b>{" "}
         · {period}
       </RankScope>
-      <RankStats opens={opens} closes={closes} />
-      <RankRows label="업종 순위 · 누르면 그 업종만 표시">
-        {rows.map((row, index) => (
-          <li key={row.code}>
-            <button
-              type="button"
-              className="dn-item"
-              data-rank-row
-              aria-current={row.id === category ? "true" : undefined}
-              aria-label={`${index + 1}위 ${row.name}, 개업 ${formatCount(row.open)} 폐업 ${formatCount(row.close)}${row.id === category ? ", 선택됨 · 누르면 전체 업종" : ""}`}
-              onClick={() => onCategoryChange(row.id === category ? "" : row.id)}
-            >
-              <span className="no dn-num">{index + 1}</span>
-              <span className="nm">{row.name}</span>
-              <span className="v dn-num">
-                {formatCount(row.open)} <em>/ {formatCount(row.close)}</em>
-              </span>
-              <span className="bar is-pair" aria-hidden="true">
-                <i className="o" style={{ width: `${(row.open / scale) * 100}%` }} />
-                <i className="c" style={{ width: `${(row.close / scale) * 100}%` }} />
-              </span>
-            </button>
-          </li>
-        ))}
-      </RankRows>
+      {isEmpty ? (
+        <EmptyState
+          icon={Store}
+          title={
+            selectedName
+              ? `이 기간엔 ‘${selectedName}’ 기록이 없습니다`
+              : "이 기간엔 개업·폐업 기록이 없습니다"
+          }
+          description={
+            selectedName
+              ? "전체 업종으로 보거나 재생 기간을 넓혀 보세요."
+              : "재생 단위를 넓히거나 다른 기간으로 이동해 보세요."
+          }
+          actionLabel={
+            selectedName
+              ? "전체 업종 보기"
+              : unit !== 12 && onExpandUnit
+                ? "12개월로 보기"
+                : undefined
+          }
+          onAction={selectedName ? () => onCategoryChange("") : onExpandUnit}
+        />
+      ) : (
+        <>
+          <RankStats opens={opens} closes={closes} />
+          <RankRows label="업종 순위 · 누르면 그 업종만 표시">
+            {rows.map((row, index) => (
+              <li key={row.code}>
+                <button
+                  type="button"
+                  className="dn-item"
+                  data-rank-row
+                  aria-current={row.id === category ? "true" : undefined}
+                  aria-label={`${index + 1}위 ${row.name}, 개업 ${formatCount(row.open)} 폐업 ${formatCount(row.close)}${row.id === category ? ", 선택됨 · 누르면 전체 업종" : ""}`}
+                  onClick={() => onCategoryChange(row.id === category ? "" : row.id)}
+                >
+                  <span className="no dn-num">{index + 1}</span>
+                  <span className="nm">{row.name}</span>
+                  <span className="v dn-num">
+                    {formatCount(row.open)} <em>/ {formatCount(row.close)}</em>
+                  </span>
+                  <span className="bar is-pair" aria-hidden="true">
+                    <i className="o" style={{ width: `${(row.open / scale) * 100}%` }} />
+                    <i className="c" style={{ width: `${(row.close / scale) * 100}%` }} />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </RankRows>
+        </>
+      )}
       <RankFoot>
         <span>
           <i className="dn-mark-open" aria-hidden="true" />

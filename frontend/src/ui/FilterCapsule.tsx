@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronLeft } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Search } from "lucide-react";
+import { EmptyState } from "./States";
 import type { AreaOption, SigunguProperties } from "../data/sigungu";
 import type { DisplayCategory } from "../data/displayCategories";
 import type { DongBoundaries } from "../features/dong/dongStatistics";
@@ -380,8 +381,13 @@ export default function FilterCapsule({
               aria-label="행정동 검색 결과"
             >
               {!activeDongs ? (
-                <p className="dn-menu-note" role="status">
-                  행정동 목록을 불러오는 중…
+                <p
+                  className="dn-menu-note"
+                  role="status"
+                  style={{ display: "flex", alignItems: "center", gap: 6 }}
+                >
+                  <span className="dn-spin" aria-hidden="true" />
+                  <span>행정동 목록을 불러오는 중…</span>
                 </p>
               ) : dongMatches.length ? (
                 dongMatches.map((feature) => (
@@ -398,7 +404,18 @@ export default function FilterCapsule({
                   </button>
                 ))
               ) : (
-                <p className="dn-menu-note">'{trimmedDong}'에 맞는 동이 없습니다.</p>
+                <EmptyState
+                  menu
+                  icon={Search}
+                  title={`‘${trimmedDong}’과 맞는 동이 없습니다`}
+                  description="다른 시도나 시군구에 있는 동인지 확인해 보세요."
+                  actionLabel="재생 지역 바꾸기"
+                  actionVariant="ghost"
+                  onAction={() => {
+                    setDongQuery("");
+                    toggle("region");
+                  }}
+                />
               )}
             </div>
           )}

@@ -10,6 +10,7 @@ import { MAP_PALETTE, type Theme } from "../../lib/theme";
 import { DEFAULT_LAYER_STYLES, POI_SIZE_SCALE, type PoiStyle } from "../../ui/layerStyles";
 import { createPoiMarkerImage } from "../../ui/poiCanvas";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
+import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
@@ -450,12 +451,10 @@ export default function HospitalOverlay({
               ))}
             </div>
             {failed ? (
-              <p className="dn-menu-note" role="alert">
-                병원 자료를 불러오지 못했습니다.{" "}
-                <button type="button" className="dn-btn is-xs" onClick={() => setFailed(false)}>
-                  다시 시도
-                </button>
-              </p>
+              <LayerInlineError
+                message="병원 자료를 불러오지 못했습니다."
+                onRetry={() => setFailed(false)}
+              />
             ) : (
               <p className="dn-menu-note dn-num">
                 {areaName} ·{" "}

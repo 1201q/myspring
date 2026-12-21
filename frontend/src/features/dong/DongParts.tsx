@@ -9,7 +9,8 @@ import type { CardPoint } from "../../ui/MapCard";
 import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
 import statParts from "../../ui/StatParts.module.css";
 import { HistLegend, MiniBars, SplitBar, Strip } from "../../ui/parts";
-import { RankFoot, RankHint, RankRows, RankScope } from "../../ui/RankList";
+import { RankFoot, RankRows, RankScope } from "../../ui/RankList";
+import { EmptyState, LegendSkeleton, RankSkeleton } from "../../ui/States";
 import { formatCount, formatDate, formatDelta } from "../../lib/format";
 import { rgb } from "../../lib/theme";
 import type { MapPalette } from "../../lib/theme";
@@ -224,13 +225,15 @@ export function DongLegend({
             </button>
           </div>
         ) : !statReady ? (
-          <p className={dockStyles["dock-hint"]} role="status">
-            {isNet
-              ? loading
-              : needsPop && !populationLoaded
-                ? "행정동 원장 지표와 주민등록 인구를 불러오는 중…"
-                : "행정동 인허가 원장 지표를 불러오는 중…"}
-          </p>
+          <LegendSkeleton
+            label={
+              isNet
+                ? loading
+                : needsPop && !populationLoaded
+                  ? "행정동 원장 지표와 주민등록 인구를 불러오는 중…"
+                  : "행정동 인허가 원장 지표를 불러오는 중…"
+            }
+          />
         ) : isNet ? (
           <HistLegend
             label="동별 개폐업 순증"
@@ -533,9 +536,13 @@ export function DongRank({
           : `${scopeLabel} · ${formatDate(asOf) ?? ""}`}
       </RankScope>
       {!ready ? (
-        <RankHint>행정동 경계와 동별 집계를 준비하는 중…</RankHint>
+        <RankSkeleton />
       ) : !rankedRows.length ? (
-        <RankHint>표본 기준을 충족하는 행정동이 없습니다.</RankHint>
+        <EmptyState
+          icon={MapIcon}
+          title="표본 기준을 충족하는 행정동이 없습니다"
+          description="재생 단위를 넓히거나 다른 동별 지표를 선택해 보세요."
+        />
       ) : (
         <RankRows label={`${scopeTitle} · 누르면 그 동으로`}>
           {rankedRows.map((row, index) => {

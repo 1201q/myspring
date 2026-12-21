@@ -1317,3 +1317,225 @@
   background: var(--fill-hover);
   color: var(--ink);
 }
+
+/* ---------- states: loading, empty, failed (design system v4: States) ---------- */
+.dn-loadline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: var(--z-toast);
+}
+.dn-loadline::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -32%;
+  width: 32%;
+  background: var(--accent);
+  animation: dn-load 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes dn-load {
+  to {
+    left: 100%;
+  }
+}
+
+.dn-skel {
+  display: block;
+  height: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--fill-pressed);
+  animation: dn-pulse 1.2s ease-in-out infinite;
+}
+.dn-skel.is-lg {
+  height: 18px;
+}
+.dn-skel.is-bar {
+  height: 6px;
+}
+@keyframes dn-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.dn-spin {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fill-pressed);
+  border-top-color: var(--ink-muted);
+  animation: dn-rot 0.8s linear infinite;
+}
+.dn-spin.on-play {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  border-color: color-mix(in srgb, var(--on-play) 30%, transparent);
+  border-top-color: var(--on-play);
+}
+@keyframes dn-rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dn-map-stale {
+  opacity: 0.55;
+  transition: opacity 0.16s ease;
+}
+
+.dn-empty {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 26px 22px 24px;
+  text-align: center;
+}
+.dn-empty .ic {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 4px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sub);
+  color: var(--ink-subtle);
+  display: grid;
+  place-items: center;
+}
+.dn-empty .ic svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+.dn-empty h4 {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 19px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.dn-empty p {
+  margin: 0;
+  max-width: 236px;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 550;
+  color: var(--ink-muted);
+}
+.dn-empty .dn-btn {
+  margin-top: 8px;
+}
+.dn-empty.is-error .ic {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.dn-empty.is-menu {
+  padding: 18px 14px 16px;
+}
+
+.dn-lp-err {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 4px;
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--danger);
+}
+.dn-lp-err svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.dn-lp-err .dn-btn {
+  margin-left: auto;
+  flex: none;
+}
+
+.dn-mapnote-wrap {
+  position: absolute;
+  top: calc(var(--edge) + var(--control-lg) + var(--space-2));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-chrome);
+  pointer-events: none;
+  max-width: calc(100% - 28px);
+}
+.dn-mapnote {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 6px 4px 12px;
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.dn-mapnote b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.dn-rank-skel {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0;
+}
+.dn-rank-skel-sum {
+  display: grid;
+  gap: 7px;
+  padding: 4px 2px 8px;
+  border-bottom: 1px solid var(--divider);
+}
+.dn-rrow-skel {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 7px 6px;
+  pointer-events: none;
+}
+.dn-rrow-skel .no {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+.dn-leg-skel {
+  display: grid;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+@media (max-width: 760px) {
+  .dn-mapnote-wrap {
+    top: calc(var(--edge-mobile) + var(--control-touch) + 46px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dn-loadline::after {
+    animation: none;
+    left: 0;
+    width: 100%;
+    opacity: 0.5;
+  }
+  .dn-skel {
+    animation: none;
+  }
+  .dn-spin {
+    animation-duration: 2.4s;
+  }
+}
