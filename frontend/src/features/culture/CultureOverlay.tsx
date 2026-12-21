@@ -56,9 +56,11 @@ export default function CultureOverlay({
   areaName,
   poiStyle = DEFAULT_LAYER_STYLES.culture,
 }: Props) {
-  const [selection, setSelection] = useState<{ point: CardPoint; facilities: Facility[] } | null>(
-    null,
-  );
+  const [selection, setSelection] = useState<{
+    point: CardPoint;
+    facilities: Facility[];
+    pinned: boolean;
+  } | null>(null);
   const [data, setData] = useState<CultureData | null>(null);
   const [category, setCategory] = useState("");
   const categories = useMemo(
@@ -165,24 +167,47 @@ export default function CultureOverlay({
     });
 
     const close = () => setSelection(null);
-    const openFacility = ({ features, point }: MapLayerMouseEvent) => {
+    const leave = () => {
+      map.getCanvas().style.cursor = "";
+      setSelection((current) => (current?.pinned ? current : null));
+    };
+    const show = (event: MapLayerMouseEvent) => {
+      const pinned = event.type === "click";
+      if (map.isMoving()) {
+        if (!pinned) leave();
+        return;
+      }
       const shown = new Set<string | number>();
       const facilities: Facility[] = [];
-      for (const feature of features ?? []) {
+      for (const feature of event.features ?? []) {
         if (feature.id !== undefined) {
           if (shown.has(feature.id)) continue;
           shown.add(feature.id);
         }
         facilities.push(feature.properties as Facility);
       }
-      if (facilities.length) setSelection({ point: { x: point.x, y: point.y }, facilities });
+      if (!facilities.length) {
+        if (!pinned) leave();
+        return;
+      }
+      map.getCanvas().style.cursor = "pointer";
+      setSelection((current) =>
+        current?.pinned && !pinned
+          ? current
+          : { point: { x: event.point.x, y: event.point.y }, facilities, pinned },
+      );
     };
-    map.on("click", CULTURE_POINTS_ID, openFacility);
+    map.on("mousemove", CULTURE_POINTS_ID, show);
+    map.on("mouseleave", CULTURE_POINTS_ID, leave);
+    map.on("click", CULTURE_POINTS_ID, show);
     map.on("movestart", close);
     return () => {
       close();
+      map.getCanvas().style.cursor = "";
       map.off("movestart", close);
-      map.off("click", CULTURE_POINTS_ID, openFacility);
+      map.off("mousemove", CULTURE_POINTS_ID, show);
+      map.off("mouseleave", CULTURE_POINTS_ID, leave);
+      map.off("click", CULTURE_POINTS_ID, show);
       if (map.getLayer(LABELS_ID)) map.removeLayer(LABELS_ID);
       if (map.getLayer(CULTURE_POINTS_ID)) map.removeLayer(CULTURE_POINTS_ID);
       if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
@@ -221,8 +246,8 @@ export default function CultureOverlay({
           swatch={MAP_PALETTE[theme].mark[poiStyle.color] ?? MAP_PALETTE[theme].cultureHex}
           swatchShape={poiStyle.shape}
           point={selection.point}
-          pinned
-          onClose={() => setSelection(null)}
+          pinned={selection.pinned}
+          onClose={selection.pinned ? () => setSelection(null) : undefined}
         >
           {selection.facilities.map((facility, i) => (
             <div key={i} className={parts.stack}>
