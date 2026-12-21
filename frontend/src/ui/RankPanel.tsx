@@ -84,7 +84,7 @@ export default function RankPanel({
   if (mobile) {
     if (!mobileOpen) return null;
     return (
-      <BottomSheet id="rank-panel" title="순위" onClose={() => onMobileOpenChange?.(false)}>
+      <BottomSheet id="rank-panel" title="순위" flush onClose={() => onMobileOpenChange?.(false)}>
         <div
           className={styles.mobileSheet}
           ref={(node) => {

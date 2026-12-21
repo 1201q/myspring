@@ -85,7 +85,10 @@ export default function BizRank({
                   <span className="no dn-num">{index + 1}</span>
                   <span className="nm">{row.name}</span>
                   <span className="v dn-num">
-                    {formatCount(row.open)} <em>/ {formatCount(row.close)}</em>
+                    <span className="dn-open-ink">{formatCount(row.open)}</span>
+                    <em className="dn-close-ink" style={{ opacity: 0.85 }}>
+                      / {formatCount(row.close)}
+                    </em>
                   </span>
                   <span className="bar is-pair" aria-hidden="true">
                     <i className="o" style={{ width: `${(row.open / scale) * 100}%` }} />
