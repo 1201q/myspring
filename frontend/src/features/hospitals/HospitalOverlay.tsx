@@ -7,12 +7,17 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
-import dockStyles from "../../ui/DockContent.module.css";
+import {
+  DEFAULT_LAYER_STYLES,
+  POI_LABEL_OFFSET,
+  POI_SIZE_SCALE,
+  type PoiStyle,
+} from "../../ui/layerStyles";
+import { createPoiMarkerImage } from "../../ui/poiCanvas";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
+import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
-import { DataDetails, MarkerRow, Note, Source, StatHead, When, ZoomHint } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
-import { Select } from "../../ui/parts";
 import { hasCultureFacilityAt } from "../culture/cultureLayers";
 import { HOSPITAL_POINTS_ID } from "./hospitalLayers";
 
@@ -43,37 +48,11 @@ const SOURCE_ID = "general-hospitals";
 const LABELS_ID = "general-hospital-labels";
 const GENERAL_MARKER_ID = "general-hospital-cross";
 const TERTIARY_MARKER_ID = "tertiary-hospital-cross";
-const SOURCE_URL = "https://www.data.go.kr/data/15051059/fileData.do";
 const POINT_ZOOM = 9;
 const NAME_ZOOM = 13;
 const GRADES = ["전체", "상급종합", "종합병원"] as const;
 type GradeFilter = (typeof GRADES)[number];
-const GRADE_OPTIONS = GRADES.map((value) => ({
-  value,
-  label: value === "상급종합" ? "상급종합병원" : value,
-}));
 const EMPTY_HOSPITALS: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
-
-function hospitalMarkerImage(fill: string, outline: string, radius: number, crossArm: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 36;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  const center = 18;
-  context.beginPath();
-  context.arc(center, center, radius, 0, Math.PI * 2);
-  context.fillStyle = fill;
-  context.fill();
-  context.lineWidth = 2.2;
-  context.strokeStyle = outline;
-  context.stroke();
-
-  const thickness = Math.max(3, Math.round(crossArm * 0.56));
-  context.fillStyle = "#ffffff";
-  context.fillRect(center - thickness / 2, center - crossArm, thickness, crossArm * 2);
-  context.fillRect(center - crossArm, center - thickness / 2, crossArm * 2, thickness);
-  return context.getImageData(0, 0, canvas.width, canvas.height);
-}
 
 function formatHomepageHost(url: string) {
   try {
@@ -93,23 +72,23 @@ function formatReferenceMonth(value: string | null) {
 type Props = {
   muted: boolean;
   enabled: boolean;
-  dock: HTMLElement | null;
+  menuSlot?: HTMLElement | null;
   map: LibreMap | null;
   theme: Theme;
-  zoom: number;
   boundary?: Polygon | MultiPolygon;
   areaName: string;
+  poiStyle?: PoiStyle;
 };
 
 export default function HospitalOverlay({
   muted,
   enabled,
-  dock,
+  menuSlot,
   map,
   theme,
-  zoom,
   boundary,
   areaName,
+  poiStyle = DEFAULT_LAYER_STYLES.hospitals,
 }: Props) {
   const [data, setData] = useState<HospitalData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -238,8 +217,10 @@ export default function HospitalOverlay({
         ],
         "text-font": ["Noto Sans Regular"],
         "text-size": 11,
+        "text-max-width": 8,
+        "text-padding": 4,
         "text-anchor": "top",
-        "text-offset": [0, 0.9],
+        "text-offset": [0, 0.95],
       },
       paint: { "text-halo-width": 1.5 },
     });
@@ -302,18 +283,38 @@ export default function HospitalOverlay({
   useEffect(() => {
     if (!map || !hasData) return;
     const palette = MAP_PALETTE[theme];
-    for (const [id, color, radius, arm] of [
-      [GENERAL_MARKER_ID, palette.hospitalHex, 12, 6.2],
-      [TERTIARY_MARKER_ID, palette.tertiaryHospitalHex, 14, 7.4],
+    const fill = palette.mark[poiStyle.color] ?? palette.hospitalHex;
+    const showCross = poiStyle.shape === "square" || poiStyle.shape === "rounded";
+    for (const [id, size] of [
+      [GENERAL_MARKER_ID, 22],
+      [TERTIARY_MARKER_ID, 26],
     ] as const) {
-      const marker = hospitalMarkerImage(color, palette.mapLandHex, radius, arm);
+      const marker = createPoiMarkerImage(poiStyle.shape, fill, palette.mapLandHex, {
+        size,
+        innerCross: showCross,
+      });
       if (!marker) continue;
       if (map.hasImage(id)) map.updateImage(id, marker);
       else map.addImage(id, marker, { pixelRatio: 2 });
     }
-    map.setPaintProperty(LABELS_ID, "text-color", palette.inkHex);
-    map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
-  }, [map, hasData, theme]);
+    const scale = POI_SIZE_SCALE[poiStyle.size];
+    if (map.getLayer(HOSPITAL_POINTS_ID)) {
+      map.setLayoutProperty(HOSPITAL_POINTS_ID, "icon-size", [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        POINT_ZOOM,
+        ["match", ["get", "grade"], "상급종합", 0.54 * scale, 0.42 * scale],
+        NAME_ZOOM,
+        ["match", ["get", "grade"], "상급종합", 0.88 * scale, 0.72 * scale],
+      ]);
+    }
+    if (map.getLayer(LABELS_ID)) {
+      map.setLayoutProperty(LABELS_ID, "text-offset", [0, POI_LABEL_OFFSET[poiStyle.size]]);
+      map.setPaintProperty(LABELS_ID, "text-color", palette.inkMutedHex);
+      map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
+    }
+  }, [map, hasData, theme, poiStyle]);
 
   useEffect(() => {
     if (!map || !hasData) return;
@@ -326,21 +327,18 @@ export default function HospitalOverlay({
       dim ? 0.5 : 0.88,
     ]);
     map.setPaintProperty(LABELS_ID, "text-opacity", dim ? 0.55 : 1);
-    for (const id of [HOSPITAL_POINTS_ID, LABELS_ID]) {
-      map.setLayoutProperty(id, "visibility", enabled ? "visible" : "none");
-    }
-  }, [map, hasData, enabled, muted, selection]);
+    map.setLayoutProperty(HOSPITAL_POINTS_ID, "visibility", enabled ? "visible" : "none");
+    map.setLayoutProperty(
+      LABELS_ID,
+      "visibility",
+      enabled && poiStyle.showLabel ? "visible" : "none",
+    );
+  }, [map, hasData, enabled, muted, selection, poiStyle.showLabel]);
 
   if (!enabled) return null;
 
   const referenceMonth = formatReferenceMonth(data?.referenceDate ?? null);
   const first = selection?.items[0];
-  const tertiaryCount = (regionalHospitals ?? []).filter(
-    ({ properties }) => properties.grade === "상급종합",
-  ).length;
-  const generalCount = (regionalHospitals ?? []).length - tertiaryCount;
-  const showTertiaryRow = grade === "전체" || grade === "상급종합";
-  const showGeneralRow = grade === "전체" || grade === "종합병원";
 
   return (
     <>
@@ -352,11 +350,8 @@ export default function HospitalOverlay({
           sub={[first.grade === "상급종합" ? "상급종합병원" : "종합병원", first.establishment]
             .filter(Boolean)
             .join(" · ")}
-          swatch={
-            first.grade === "상급종합"
-              ? MAP_PALETTE[theme].tertiaryHospitalHex
-              : MAP_PALETTE[theme].hospitalHex
-          }
+          swatch={MAP_PALETTE[theme].mark[poiStyle.color] ?? MAP_PALETTE[theme].hospitalHex}
+          swatchShape={poiStyle.shape}
           point={selection.point}
           pinned={selection.pinned}
           onClose={selection.pinned ? () => setSelection(null) : undefined}
@@ -446,89 +441,38 @@ export default function HospitalOverlay({
           })}
         </MapCard>
       )}
-      {dock &&
+      {menuSlot &&
         createPortal(
-          <div className={parts.stack}>
-            <StatHead
-              title="종합병원"
-              when={referenceMonth && <When label="기준" value={referenceMonth} />}
-            />
-            <div className={parts.ctl}>
-              <Select<GradeFilter>
-                label="병원 종별"
-                prefix="종별"
-                options={GRADE_OPTIONS}
-                value={grade}
-                onChange={(next) => {
-                  setSelection(null);
-                  setGrade(next);
-                }}
-              />
-            </div>
-            {!data && !failed && (
-              <p className={dockStyles["dock-hint"]} role="status">
-                종합병원 위치를 불러오는 중…
-              </p>
-            )}
-            {failed && (
-              <div className={dockStyles["dock-error"]} role="alert">
-                종합병원 위치를 불러오지 못했습니다.
-                <button type="button" onClick={() => setFailed(false)}>
-                  다시 시도
+          <>
+            <span className="lb">종별</span>
+            <div className="dn-pchips" role="group" aria-label="병원 종별">
+              {GRADES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={grade === value}
+                  onClick={() => {
+                    setSelection(null);
+                    setGrade(value);
+                  }}
+                >
+                  {value === "상급종합" ? "상급종합" : value}
                 </button>
-              </div>
-            )}
-            {data && !visibleHospitals && (
-              <p className={dockStyles["dock-hint"]} role="status">
-                선택 지역 경계를 불러오는 중…
-              </p>
-            )}
-            {visibleHospitals && (
-              <div className={parts.stack}>
-                {showTertiaryRow && (
-                  <MarkerRow
-                    color={MAP_PALETTE[theme].tertiaryHospitalHex}
-                    count={`${formatCount(tertiaryCount)}곳`}
-                  >
-                    {areaName} 상급종합병원
-                  </MarkerRow>
-                )}
-                {showGeneralRow && (
-                  <MarkerRow
-                    color={MAP_PALETTE[theme].hospitalHex}
-                    count={`${formatCount(generalCount)}곳`}
-                  >
-                    {areaName} 종합병원
-                  </MarkerRow>
-                )}
-              </div>
-            )}
-            {visibleHospitals && visibleHospitals.length === 0 && (
-              <Note>선택한 지역에 해당 병원이 없습니다.</Note>
-            )}
-            {visiblePoints.features.length > 0 &&
-              (zoom < NAME_ZOOM ? (
-                <ZoomHint onZoom={map ? () => map.easeTo({ zoom: NAME_ZOOM }) : undefined}>
-                  {zoom < POINT_ZOOM
-                    ? "확대하면 종합병원 위치가 보입니다."
-                    : "확대하면 병원 이름이 보입니다."}
-                </ZoomHint>
-              ) : (
-                <Note>지도에서 병원을 가리키거나 누르면 상세 정보가 열립니다.</Note>
               ))}
-            <DataDetails>
-              <p>
-                건강보험심사평가원 요양기관 기준 전국 상급종합병원과 종합병원 384곳을 표시합니다.
-                입원 병상 수는 일반입원실·중환자실·정신과·격리·무균치료실 합계이며 응급실 병상은
-                별도 표기합니다.
-              </p>
-              <Source
-                label="건강보험심사평가원 전국 병의원 및 약국 현황 (공공누리 제1유형)"
-                href={SOURCE_URL}
+            </div>
+            {failed ? (
+              <LayerInlineError
+                message="병원 자료를 불러오지 못했습니다."
+                onRetry={() => setFailed(false)}
               />
-            </DataDetails>
-          </div>,
-          dock,
+            ) : (
+              <p className="dn-menu-note dn-num">
+                {areaName} ·{" "}
+                {visibleHospitals ? `${formatCount(visibleHospitals.length)}곳` : "불러오는 중…"}
+              </p>
+            )}
+          </>,
+          menuSlot,
         )}
     </>
   );

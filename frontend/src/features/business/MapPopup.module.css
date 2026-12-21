@@ -8,7 +8,7 @@
 /* ---------- map popup (detail + same-location list). See the design system's MapPopup. ---------- */
 .detail {
   position: absolute;
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  z-index: calc(var(--z-chrome) + 2 + min(var(--map-panel-stack, 0), 5));
   top: 84px;
   right: 60px;
   max-height: calc(100dvh - 330px);
@@ -89,6 +89,7 @@
   margin-top: var(--space-3);
   font-size: 12px;
   font-weight: 600;
+  color: var(--accent-ink);
   text-decoration: none;
 }
 .detail a svg {
@@ -105,8 +106,8 @@
   height: var(--control-sm);
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--fill-hover);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sub);
   color: var(--ink);
   font-size: 12px;
   font-weight: 600;
@@ -244,7 +245,7 @@
 }
 .selection-popup.is-positioned {
   position: absolute;
-  z-index: calc(var(--z-chrome) + var(--map-panel-stack, 0));
+  z-index: calc(var(--z-chrome) + 2 + min(var(--map-panel-stack, 0), 5));
   display: flex;
   flex-direction: column;
   max-height: min(420px, calc(100% - 32px));
@@ -274,14 +275,15 @@
   .detail,
   .selection-popup.is-positioned {
     top: auto !important;
-    right: var(--space-3);
-    left: var(--space-3) !important;
-    bottom: calc(var(--space-3) + 118px + var(--space-2));
+    right: 12px;
+    left: 12px !important;
+    bottom: 102px;
     width: auto !important;
-    max-height: calc(100dvh - 72px - 118px - 24px) !important;
+    max-height: calc(100dvh - 220px) !important;
     transform: none !important;
   }
   .selection-popup.is-positioned .detail {
     position: static;
+    border-radius: var(--radius-xl);
   }
 }

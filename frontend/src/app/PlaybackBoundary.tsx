@@ -13,7 +13,7 @@ export default class PlaybackBoundary extends Component<
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <section className={`${fallbackStyles.playback} dn-glass`} role="alert">
+      <section className={`${fallbackStyles.playback} dn-docked`} role="alert">
         <span>지도를 준비하지 못했습니다.</span>
         <button onClick={() => window.location.reload()}>새로고침</button>
       </section>

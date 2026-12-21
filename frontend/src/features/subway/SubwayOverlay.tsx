@@ -1,20 +1,17 @@
 import dockStyles from "../../ui/DockContent.module.css";
-import { DataDetails, StatHead, When } from "../../ui/StatParts";
+import { Note, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import { Select } from "../../ui/parts";
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection, LineString, Point } from "geojson";
 import type { Map as LibreMap } from "maplibre-gl";
 import { createPortal } from "react-dom";
-import { Scan } from "lucide-react";
-import styles from "./SubwayOverlay.module.css";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import { fetchJson } from "../../lib/fetchJson";
 import SubwayRidership from "./SubwayRidership";
 import { RIDERSHIP_SOURCE_ID } from "./ridershipLayers";
 import { hasRidership } from "./ridershipFeeds";
-import { formatMonth } from "../playback/playbackSeries";
 
 type Line = { id: string; name: string; color: string; region: string };
 type Manifest = { osmBaseTimestamp: string; lines: Line[] };
@@ -71,10 +68,15 @@ async function loadDataset(signal: AbortSignal): Promise<Dataset> {
 }
 
 type Props = {
-  /** 지하철 노선 레이어 켜짐(레이어 시트에서). */
+  /** 지하철 노선 레이어 켜짐(레이어 칩에서). */
   enabled: boolean;
-  /** 지하철 노선 탭이 보일 때의 정보 독 본문. 노선 목록을 여기에 그립니다. */
+  /** 역 이름 라벨 표시 여부. */
+  showLabel?: boolean;
+  onToggleLabel?: () => void;
+  /** 지하철 범례 본문. */
   dock: HTMLElement | null;
+  /** 지하철 레이어 칩 메뉴 하위 슬롯. */
+  menuSlot?: HTMLElement | null;
   theme: Theme;
   map: LibreMap | null;
   playbackRegionId: string;
@@ -87,7 +89,10 @@ type Props = {
 
 export default function SubwayOverlay({
   enabled,
+  showLabel = true,
+  onToggleLabel,
   dock,
+  menuSlot,
   theme,
   map,
   playbackRegionId,
@@ -232,10 +237,11 @@ export default function SubwayOverlay({
   useEffect(() => {
     if (!map || !dataset) return;
     for (const id of layerIds) {
-      map.setLayoutProperty(id, "visibility", enabled ? "visible" : "none");
+      const visible = id === layerIds[3] ? enabled && showLabel : enabled;
+      map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
       map.setFilter(id, selected ? ["==", ["get", "routeId"], selected] : null);
     }
-  }, [map, dataset, enabled, selected]);
+  }, [map, dataset, enabled, showLabel, selected]);
 
   useEffect(() => {
     if (!map || !dataset || !map.getLayer(layerIds[3])) return;
@@ -248,51 +254,79 @@ export default function SubwayOverlay({
 
   const visibleLines =
     dataset?.manifest.lines.filter((line) => !region || line.region === region) ?? [];
-  const fitTransit = () => {
-    if (!map || !dataset) return;
-    const ids = new Set(
-      visibleLines.filter((l) => !selected || l.id === selected).map((l) => l.id),
-    );
-    const coordinates = dataset.routes.features
-      .filter((f) => ids.has(f.properties?.routeId))
-      .flatMap((f) => f.geometry.coordinates);
-    if (!coordinates.length) return;
-    const bounds = coordinates.reduce(
-      (b, p) => [
-        Math.min(b[0], p[0]),
-        Math.min(b[1], p[1]),
-        Math.max(b[2], p[0]),
-        Math.max(b[3], p[1]),
-      ],
-      [180, 90, -180, -90],
-    );
-    map.fitBounds(
-      [
-        [bounds[0], bounds[1]],
-        [bounds[2], bounds[3]],
-      ],
-      { padding: 80, duration: 600, maxZoom: 12 },
-    );
-  };
   const regionName = regions.find((r) => r.id === region)?.name;
   const ridershipView = hasRidership(region);
+  const [ridershipOn, setRidershipOn] = useState(true);
+  const controls = menuSlot
+    ? createPortal(
+        <>
+          {dataset && visibleLines.length > 0 && (
+            <div className={parts.ctl}>
+              <Select<string>
+                label={`${regionName ?? ""} 노선`}
+                prefix="노선"
+                options={[
+                  { value: "", label: "전체" },
+                  ...visibleLines.map((line) => ({
+                    value: line.id,
+                    label: line.name,
+                    color: line.color,
+                  })),
+                ]}
+                value={selected}
+                onChange={(id) => setSelection({ id, version: playbackRegionVersion })}
+              />
+            </div>
+          )}
+          {dataset && !visibleLines.length && (
+            <p className="dn-menu-note">
+              수도권·부산·대구·광주·대전으로 옮기면 노선이 표시됩니다.
+            </p>
+          )}
+          {ridershipView && (
+            <button
+              type="button"
+              className="dn-lp-subrow"
+              role="switch"
+              aria-checked={ridershipOn}
+              onClick={() => setRidershipOn((v) => !v)}
+            >
+              <span>역별 승하차 원</span>
+              <span className="dn-switch" aria-hidden="true" />
+            </button>
+          )}
+          {onToggleLabel && (
+            <button
+              type="button"
+              className="dn-lp-subrow"
+              role="switch"
+              aria-checked={showLabel}
+              onClick={onToggleLabel}
+            >
+              <span>역 이름 표시</span>
+              <span className="dn-switch" aria-hidden="true" />
+            </button>
+          )}
+        </>,
+        menuSlot,
+      )
+    : null;
   const panel = dock
     ? createPortal(
         <div className={parts.stack}>
-          <StatHead
-            title="지하철 노선"
-            when={
-              ridershipView ? (
-                <When
-                  label="재생 월"
-                  value={playbackMonth === null ? "—" : formatMonth(playbackMonth)}
-                  linked
-                />
-              ) : (
-                <When label="기준" value="현재 노선" />
-              )
-            }
-          />
+          {!ridershipView && (
+            <StatHead
+              title="지하철 노선"
+              when={<When label="" value="현재 노선" />}
+              details={
+                <Note>
+                  {selected ? "고른 노선만 표시 중 · " : ""}현재 노선 기준 · 과거 월에도 바뀌지 않음 ·
+                  확대하면 역과 역명이 나옵니다 · OSM{" "}
+                  {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
+                </Note>
+              }
+            />
+          )}
           {!dataset && !error && (
             <p className={dockStyles["dock-hint"]} role="status">
               노선을 불러오는 중…
@@ -313,49 +347,9 @@ export default function SubwayOverlay({
             </div>
           )}
           {dataset && !visibleLines.length && (
-            <p className={dockStyles["dock-hint"]}>
-              지금 보는 곳에는 표시할 지하철 노선이 없습니다. 수도권·부산·대구·광주·대전으로 옮기면
-              나옵니다.
-            </p>
+            <Note>수도권·부산·대구·광주·대전에서 지하철 노선을 볼 수 있습니다.</Note>
           )}
-          {dataset && visibleLines.length > 0 && (
-            <div className={styles.routeControls}>
-              <Select<string>
-                label={`${regionName ?? ""} 노선`}
-                prefix="노선"
-                options={[
-                  { value: "", label: "전체" },
-                  ...visibleLines.map((line) => ({
-                    value: line.id,
-                    label: line.name,
-                    color: line.color,
-                  })),
-                ]}
-                value={selected}
-                onChange={(id) => setSelection({ id, version: playbackRegionVersion })}
-              />
-              <button
-                type="button"
-                className="dn-btn is-sm"
-                disabled={!dataset || !visibleLines.length}
-                onClick={fitTransit}
-              >
-                <Scan aria-hidden="true" />
-                범위 보기
-              </button>
-            </div>
-          )}
-          {ridershipView ? (
-            <div ref={setRidershipDock} />
-          ) : (
-            <DataDetails>
-              <p className={styles["subway-source"]}>
-                {selected ? "고른 노선만 표시 중 · " : ""}현재 노선 기준 · 과거 월에도 바뀌지 않음 ·
-                확대하면 역과 역명이 나옵니다 · OSM{" "}
-                {dataset?.manifest.osmBaseTimestamp.slice(0, 10) ?? "—"} 수집본, 누락·역명 차이 가능
-              </p>
-            </DataDetails>
-          )}
+          {ridershipView && <div ref={setRidershipDock} />}
         </div>,
         dock,
       )
@@ -365,6 +359,7 @@ export default function SubwayOverlay({
       <SubwayRidership
         map={map}
         enabled={enabled}
+        showCircles={ridershipOn}
         region={region}
         month={playbackMonth}
         route={selected}
@@ -374,6 +369,7 @@ export default function SubwayOverlay({
         theme={theme}
         lines={dataset?.manifest.lines ?? noLines}
       />
+      {controls}
       {panel}
     </>
   );

@@ -1,4 +1,4 @@
-import type { DockKey } from "../../ui/layers";
+import type { DockKey, LayerKey } from "../../ui/layers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { GeoJsonLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
@@ -24,6 +24,7 @@ import { DongCard, DongLegend, DongRank } from "../dong/DongParts";
 import type { DongRow } from "../dong/DongParts";
 import type { DongProperties } from "../dong/dongStatistics";
 import { usePermitMetrics } from "../dong/usePermitMetrics";
+import { usePopulation } from "../population/usePopulation";
 import {
   aggregatePermitMetrics,
   dongLedgerClass,
@@ -38,16 +39,26 @@ import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
 import RankPanel from "../../ui/RankPanel";
 import type { RankTab } from "../../ui/RankPanel";
+import { MobileQuickActions } from "../../ui/LayerPanel";
 import BizRank from "./BizRank";
 import MapCard from "../../ui/MapCard";
 import type { CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
 import PopulationCard from "../population/PopulationCard";
 import { Grid3x3 } from "lucide-react";
-import { polygonsOf, ringBounds } from "../../lib/geo";
+import { createPolygonLocator, polygonsOf, ringBounds } from "../../lib/geo";
 import { rgb } from "../../lib/theme";
+import type { MapPalette } from "../../lib/theme";
+import {
+  BIZ_SIZE_SCALE,
+  DEFAULT_LAYER_STYLES,
+  resolveBizColors,
+  resolveDongRamp,
+  resolveStatRamp,
+  type LayerStyles,
+} from "../../ui/layerStyles";
 import styles from "./NationalPlayback.module.css";
-import FilterCapsule from "../../ui/FilterCapsule";
+import FilterCapsule, { type DongFeature } from "../../ui/FilterCapsule";
 import {
   displayCategoryById,
   displayCategoryForLeaf,
@@ -62,11 +73,14 @@ import {
   areaOptions,
   areaPointFlags,
   loadSigungu,
+  nextAreaOnMapClick,
+  selectableAreaFeatures,
 } from "../../data/sigungu";
 import type { SigunguBoundaries, SigunguProperties } from "../../data/sigungu";
 import PlaybackBar, { PlaybackBarLoading } from "./PlaybackBar";
 import { activitySeries, formatMonth, monthYear } from "./playbackSeries";
 import Toast from "../../ui/Toast";
+import { MapNote } from "../../ui/States";
 import { sumRange } from "../../lib/monthlyCounts";
 import { formatCount, formatDelta } from "../../lib/format";
 import { createPortal } from "react-dom";
@@ -81,13 +95,12 @@ import { hasHospitalAt } from "../hospitals/hospitalLayers";
 import { hasTraditionalMarketAt } from "../markets/marketLayers";
 import { hasSchoolAt } from "../schools/schoolLayers";
 
-import { usePopulation } from "../population/usePopulation";
-import PopulationPanel from "../population/PopulationPanel";
+import { PopulationDetails, default as PopulationPanel } from "../population/PopulationPanel";
 import { populationColor, populationValue } from "../population/population";
 import type { PopulationMetric } from "../population/population";
 import statParts from "../../ui/StatParts.module.css";
 import { StatHead, When } from "../../ui/StatParts";
-import SgisGridPanel from "../sgis/SgisGridPanel";
+import SgisGridPanel, { SgisGridDetails } from "../sgis/SgisGridPanel";
 import { gridBoundary } from "../sgis/gridBoundary";
 import {
   formatSgisValue,
@@ -102,6 +115,12 @@ import type { SgisMetric } from "../sgis/sgisGrid";
 type Props = {
   activeLayer: DockKey | null;
   showFill: boolean;
+  layerStyles?: LayerStyles;
+  onDongSequentialChange?: (sequential: boolean) => void;
+  onLoadingChange?: (loading: boolean) => void;
+  regionSelectMode?: boolean;
+  onExitRegionSelectMode?: () => void;
+  gpsTarget?: { lng: number; lat: number; seq: number } | null;
   showMarkets: boolean;
   muteFill: boolean;
   /** 동별 증감 레이어 켜짐(레이어 시트에서). */
@@ -110,15 +129,20 @@ type Props = {
   showPopulation: boolean;
   populationDock: HTMLElement | null;
   showSchools: boolean;
-  schoolsDock: HTMLElement | null;
   showHospitals: boolean;
-  hospitalsDock: HTMLElement | null;
   showTraditionalMarkets: boolean;
-  traditionalMarketsDock: HTMLElement | null;
   showCulture: boolean;
-  cultureDock: HTMLElement | null;
-  /** 순위 패널 켜짐(레이어 시트에서). */
+  /** 순위 패널 켜짐(레이어 패널에서). */
   showRanks: boolean;
+  rankOpen?: boolean;
+  onRankOpenChange?: (open: boolean) => void;
+  layerOpen?: boolean;
+  mobileRankOpen?: boolean;
+  onMobileRankOpenChange?: (open: boolean) => void;
+  mobileLayerOpen?: boolean;
+  onMobileLayerOpenChange?: (open: boolean) => void;
+  activeLayerCount?: number;
+  menuSlots?: Partial<Record<LayerKey, HTMLDivElement | null>>;
   /** 한시·단기(축제·행사 등) 기록을 지도·집계에 포함할지 여부. */
   includeTemporary: boolean;
   /** 순위 패널 탭: 업종은 늘, 동·역·상권은 그 레이어가 켜졌을 때. */
@@ -208,10 +232,9 @@ const tooltipStyle = {
   fontWeight: "600",
   lineHeight: "17px",
   whiteSpace: "pre-line",
-  backgroundColor: "var(--glass-strong)",
-  backdropFilter: "blur(var(--blur-lg)) saturate(var(--glass-saturate))",
+  backgroundColor: "var(--surface-raised)",
   color: "var(--ink)",
-  border: "1px solid var(--glass-line)",
+  border: "1px solid var(--line)",
   borderRadius: "var(--radius-lg)",
   boxShadow: "var(--shadow-pop)",
 };
@@ -233,6 +256,12 @@ function progressLabel(value: LoadProgress, name: string): { text: string; perce
 export default function NationalPlayback({
   activeLayer,
   showFill,
+  layerStyles = DEFAULT_LAYER_STYLES,
+  onDongSequentialChange,
+  onLoadingChange,
+  regionSelectMode = false,
+  onExitRegionSelectMode,
+  gpsTarget,
   showMarkets,
   muteFill,
   showDongs,
@@ -240,14 +269,19 @@ export default function NationalPlayback({
   showPopulation: populationEnabled,
   populationDock,
   showSchools,
-  schoolsDock,
   showHospitals,
-  hospitalsDock,
   showTraditionalMarkets,
-  traditionalMarketsDock,
   showCulture,
-  cultureDock,
   showRanks,
+  rankOpen,
+  onRankOpenChange,
+  layerOpen,
+  mobileRankOpen,
+  onMobileRankOpenChange,
+  mobileLayerOpen,
+  onMobileLayerOpenChange,
+  activeLayerCount = 0,
+  menuSlots,
   includeTemporary,
   rankTabs,
   rankTab,
@@ -287,19 +321,38 @@ export default function NationalPlayback({
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [dongMetric, setDongMetric] = useState<DongMetric>("net");
+  useEffect(() => {
+    onDongSequentialChange?.(dongMetric !== "net");
+  }, [dongMetric, onDongSequentialChange]);
   const [populationMetric, setPopulationMetric] = useState<PopulationMetric>("population");
   // 지도 카드(MapCard): 동·읍면동·격자를 가리키면 미리보기, 누르면 고정.
   const [card, setCard] = useState<PlaceCard | null>(null);
   // 재생 지역 안에서 고른 시군구. 지역 id로 묶여 있어 지역을 바꾸면 풀립니다.
   const [area, setArea] = useState<{ code: string; regionId: string } | null>(null);
-  // 지역 시트에서 포인터나 포커스가 있는 시군구. 지도에서 배경색으로 강조합니다.
+  // 지역 시트에서 포인터나 포커스가 있는 시군구. 지도에서 배경색+보더로 강조합니다.
   const [previewArea, setPreviewArea] = useState<string | null>(null);
+  const [regionSheet, setRegionSheet] = useState<{ open: boolean; drilledCode: string | null }>({
+    open: false,
+    drilledCode: null,
+  });
+  const handleRegionSheetChange = useCallback((open: boolean, drilledCode: string | null) => {
+    setRegionSheet((prev) =>
+      prev.open === open && prev.drilledCode === drilledCode ? prev : { open, drilledCode },
+    );
+  }, []);
+  const [hoveredAreaCode, setHoveredAreaCode] = useState<string | null>(null);
+  const activeHoveredAreaCode = regionSelectMode ? hoveredAreaCode : null;
+  useEffect(() => {
+    if (regionSelectMode) onClearSelection();
+  }, [regionSelectMode, onClearSelection]);
   const [sigungu, setSigungu] = useState<{ regionId: string; data: SigunguBoundaries } | null>(
     null,
   );
   const [sigunguError, setSigunguError] = useState("");
   const [sigunguAttempt, setSigunguAttempt] = useState(0);
   const areaFit = useRef<string | null>(null);
+  const skipNextFitRef = useRef(false);
+  const lastGpsSeqRef = useRef(0);
   const overlay = useRef<MapboxOverlay | null>(null);
   const gridOverlay = useRef<MapboxOverlay | null>(null);
   const locationClick = useRef(onSelectLocation);
@@ -426,6 +479,10 @@ export default function NationalPlayback({
     if (!map || !selectedRegion) return;
     const [west, south, east, north] = selectedRegion.bbox;
     onRegionBoundsChange(selectedRegion.bbox);
+    if (skipNextFitRef.current) {
+      skipNextFitRef.current = false;
+      return;
+    }
     // 좁은 화면에서는 크기 변경과 지역 클릭이 같은 프레임에 일어날 수 있습니다.
     map.resize();
     map.fitBounds(
@@ -641,6 +698,23 @@ export default function NationalPlayback({
     },
     [regionId, onClearSelection],
   );
+  // GPS 위치로 이동 시 해당 좌표가 속한 시도로 자동 전환(현재 카메라 위치 유지).
+  useEffect(() => {
+    if (!gpsTarget || !boundaries || gpsTarget.seq === lastGpsSeqRef.current) return;
+    lastGpsSeqRef.current = gpsTarget.seq;
+    const locate = createPolygonLocator(boundaries.features.map((f) => f.geometry));
+    const idx = locate(gpsTarget.lng, gpsTarget.lat);
+    if (idx < 0) return;
+    const targetRegionId = boundaries.features[idx].properties.id;
+    if (targetRegionId !== regionId) {
+      skipNextFitRef.current = true;
+      // oxlint-disable-next-line react/set-state-in-effect
+      changeRegion(targetRegionId);
+    } else if (area) {
+      skipNextFitRef.current = true;
+      changeArea(null);
+    }
+  }, [gpsTarget, boundaries, regionId, area, changeRegion, changeArea]);
   useEffect(() => {
     if (!map || !selectedRegion) return;
     const key = areaFeature?.properties.code ?? null;
@@ -651,6 +725,10 @@ export default function NationalPlayback({
     if (!areaFeature && previous === null) return;
     const bbox = areaFeature ? areaBounds(areaFeature.geometry) : selectedRegion.bbox;
     onRegionBoundsChange(bbox);
+    if (skipNextFitRef.current) {
+      skipNextFitRef.current = false;
+      return;
+    }
     map.fitBounds(
       [
         [bbox[0], bbox[1]],
@@ -717,7 +795,27 @@ export default function NationalPlayback({
       dongMetric,
     ],
   );
-  const palette = MAP_PALETTE[theme];
+  const basePalette = MAP_PALETTE[theme];
+  const palette = useMemo<MapPalette>(() => {
+    const biz = resolveBizColors(basePalette, layerStyles.biz);
+    return {
+      ...basePalette,
+      open: biz.open,
+      close: biz.close,
+      closeInk: biz.closeInk,
+      dong: resolveDongRamp(basePalette, layerStyles.dong),
+      stat: resolveStatRamp(
+        basePalette,
+        showDongs ? layerStyles.dong.statPalette : layerStyles.population.palette,
+      ),
+    };
+  }, [
+    basePalette,
+    showDongs,
+    layerStyles.biz,
+    layerStyles.dong,
+    layerStyles.population.palette,
+  ]);
   const dongScale = useMemo(
     () =>
       dong.result
@@ -773,13 +871,20 @@ export default function NationalPlayback({
   }, [map]);
   useEffect(() => {
     if (!map) return;
+    const fillAlpha = Math.round(
+      (showPopulation ? layerStyles.population.opacity : layerStyles.dong.opacity) * 255,
+    );
+    const withAlpha = (color: [number, number, number, number]): [number, number, number, number] =>
+      color[3] <= 40 ? color : [color[0], color[1], color[2], fillAlpha];
     const features = showPopulation
       ? populationFeatures?.features.map(({ geometry, properties }) => ({
           type: "Feature" as const,
           geometry,
           properties: {
             color: rgba(
-              populationColor(properties.value, populationScale, populationMetric, palette),
+              withAlpha(
+                populationColor(properties.value, populationScale, populationMetric, palette),
+              ),
             ),
           },
         }))
@@ -789,9 +894,11 @@ export default function NationalPlayback({
             geometry,
             properties: {
               color: rgba(
-                dongMetric === "net"
-                  ? dongColor(properties, dongScale, palette)
-                  : dongLedgerColor(properties.metricValue, dongLedgerScaleValue, palette),
+                withAlpha(
+                  dongMetric === "net"
+                    ? dongColor(properties, dongScale, palette)
+                    : dongLedgerColor(properties.metricValue, dongLedgerScaleValue, palette),
+                ),
               ),
             },
           }))
@@ -813,6 +920,8 @@ export default function NationalPlayback({
     populationScale,
     populationMetric,
     palette,
+    layerStyles.dong.opacity,
+    layerStyles.population.opacity,
   ]);
   useEffect(() => {
     if (!map) return;
@@ -924,15 +1033,18 @@ export default function NationalPlayback({
               palette,
               DONG_BACKGROUND,
               muteFill,
+              layerStyles.population.opacity,
             ),
           ]
         : [],
     });
-  }, [map, visibleSgisGrid, sgisMetric, sgisMeters, palette, muteFill]);
+  }, [map, visibleSgisGrid, sgisMetric, sgisMeters, palette, muteFill, layerStyles.population.opacity]);
   useEffect(() => {
     if (!overlay.current) return;
+    const darkBiz = resolveBizColors(MAP_PALETTE.dark, layerStyles.biz);
+    const bizScale = BIZ_SIZE_SCALE[layerStyles.biz.size];
     const openColor: Color = showElevation
-      ? [...MAP_PALETTE.dark.open, 255]
+      ? [...darkBiz.open, 255]
       : [...palette.open, boostPoints ? 255 : 190];
     const closeColor: Color = showElevation
       ? [255, 192, 131, 255]
@@ -954,8 +1066,8 @@ export default function NationalPlayback({
           stroked: false,
           getFillColor: [0, 0, 0, 0],
           onClick: (info) => {
-            if (hasMarketAt(map, info.x, info.y)) return false;
-            if (info.object && !hasPointOverlayAt(info.x, info.y)) {
+            if (!regionSelectMode && hasMarketAt(map, info.x, info.y)) return false;
+            if (info.object && (regionSelectMode || !hasPointOverlayAt(info.x, info.y))) {
               changeRegion(info.object.properties.id);
               return true;
             }
@@ -963,23 +1075,92 @@ export default function NationalPlayback({
           },
         })
       : null;
-    const regionOutline =
-      !areaFeature && regionFeature
-        ? new GeoJsonLayer<RegionProperties, PathStyleExtensionProps>({
-            id: "region-outline",
-            data: regionFeature,
-            pickable: false,
-            filled: false,
-            stroked: true,
-            getLineColor: theme === "dark" ? [163, 163, 163, 90] : [107, 107, 107, 90],
-            getLineWidth: 1.5,
-            lineWidthUnits: "pixels",
-            getDashArray: [2, 2],
-            dashUnits: "pixels",
-            extensions: [new PathStyleExtension({ dash: true })],
-            updateTriggers: { getLineColor: [theme] },
-          })
+    // 상위 시도 점선 보더는 세부 시군구 선택 시에도 항상 유지합니다.
+    const regionOutline = regionFeature
+      ? new GeoJsonLayer<RegionProperties, PathStyleExtensionProps>({
+          id: "region-outline",
+          data: regionFeature,
+          pickable: false,
+          filled: false,
+          stroked: true,
+          getLineColor: theme === "dark" ? [163, 163, 163, 110] : [107, 107, 107, 110],
+          getLineWidth: 1.5,
+          lineWidthUnits: "pixels",
+          getDashArray: [2, 2],
+          dashUnits: "pixels",
+          extensions: [new PathStyleExtension({ dash: true })],
+          updateTriggers: { getLineColor: [theme] },
+        })
+      : null;
+    const showAreaGrid = regionSelectMode || regionSheet.open;
+    const sheetDrillTarget =
+      regionSheet.open && regionSheet.drilledCode && sigunguData
+        ? (sigunguData.features.find((f) => f.properties.code === regionSheet.drilledCode)
+            ?.properties ?? null)
         : null;
+    const selectableAreas =
+      showAreaGrid && sigunguData
+        ? selectableAreaFeatures(
+            sigunguData,
+            regionSheet.open ? sheetDrillTarget : (areaFeature?.properties ?? null),
+          )
+        : null;
+    const highlightedAreaCode = activeHoveredAreaCode ?? previewArea;
+    const previewInSelectable =
+      !previewArea ||
+      !!selectableAreas?.features.some((f) => f.properties.code === previewArea);
+    const previewFallbackFeature =
+      previewArea && !previewInSelectable
+        ? sigunguData?.features.find((f) => f.properties.code === previewArea)
+        : null;
+    const previewOutlineLayer = previewFallbackFeature
+      ? new GeoJsonLayer<SigunguProperties>({
+          id: "sigungu-preview-outline",
+          data: previewFallbackFeature,
+          pickable: false,
+          filled: true,
+          stroked: true,
+          getFillColor: [...palette.accent, 42],
+          getLineColor: [...palette.accent, 230],
+          getLineWidth: 2.2,
+          lineWidthUnits: "pixels",
+          updateTriggers: { getFillColor: [palette], getLineColor: [palette] },
+        })
+      : null;
+    const sigunguSelectLayer = selectableAreas
+      ? new GeoJsonLayer<SigunguProperties>({
+          id: "sigungu-map-select",
+          data: selectableAreas,
+          pickable: regionSelectMode,
+          filled: true,
+          stroked: true,
+          getFillColor: (f) =>
+            f.properties.code === highlightedAreaCode ? [...palette.accent, 42] : [0, 0, 0, 0],
+          getLineColor: (f) =>
+            f.properties.code === highlightedAreaCode
+              ? [...palette.accent, 230]
+              : theme === "dark"
+                ? [242, 244, 246, 75]
+                : [17, 24, 39, 65],
+          getLineWidth: (f) => (f.properties.code === highlightedAreaCode ? 2.2 : 1),
+          lineWidthUnits: "pixels",
+          updateTriggers: {
+            getFillColor: [highlightedAreaCode, palette],
+            getLineColor: [highlightedAreaCode, palette, theme],
+            getLineWidth: [highlightedAreaCode],
+          },
+          onClick: (info) => {
+            if (!regionSelectMode || !info.object) return false;
+            setPlaying(false);
+            const nextCode = nextAreaOnMapClick(
+              info.object.properties,
+              areaFeature?.properties ?? null,
+            );
+            changeArea(nextCode);
+            return true;
+          },
+        })
+      : null;
     const areaOutline = areaFeature
       ? new GeoJsonLayer<SigunguProperties>({
           id: "sigungu-selected",
@@ -998,7 +1179,7 @@ export default function NationalPlayback({
         ? new GeoJsonLayer<DongProperties & { open: number; close: number }>({
             id: "dong-net-change",
             data: dongFeatures,
-            pickable: true,
+            pickable: !regionSelectMode,
             filled: true,
             stroked: false,
             getFillColor: [0, 0, 0, 0],
@@ -1026,7 +1207,7 @@ export default function NationalPlayback({
         ? new GeoJsonLayer({
             id: "resident-population",
             data: populationFeatures,
-            pickable: true,
+            pickable: !regionSelectMode,
             filled: true,
             stroked: false,
             getFillColor: [0, 0, 0, 0],
@@ -1052,6 +1233,20 @@ export default function NationalPlayback({
         : null;
     overlay.current.setProps({
       onHover: (info) => {
+        if (regionSelectMode) {
+          hover.current(null, info.x, info.y);
+          setCard(null);
+          if (info.picked && info.layer?.id === "sigungu-map-select" && info.object) {
+            setHoveredAreaCode((info.object.properties as SigunguProperties).code);
+            setHoveredRegionId(null);
+          } else {
+            setHoveredAreaCode(null);
+            const id = info.object?.properties?.id;
+            setHoveredRegionId(typeof id === "string" && id !== regionId ? id : null);
+          }
+          if (map) map.getCanvas().style.cursor = info.picked ? "pointer" : "";
+          return;
+        }
         const overOverlayPoint = hasPointOverlayAt(info.x, info.y);
         let group: LocationGroup | undefined;
         if (info.picked && info.layer?.id === "same-location-counts") {
@@ -1123,15 +1318,27 @@ export default function NationalPlayback({
         if (map) map.getCanvas().style.cursor = info.picked || overOverlayPoint ? "pointer" : "";
       },
       getTooltip: (info) => {
-        if (hasPointOverlayAt(info.x, info.y)) return null;
+        if (regionSelectMode && info.layer?.id === "sigungu-map-select" && info.object) {
+          const props = info.object.properties as SigunguProperties;
+          const isSelected = areaFeature?.properties.code === props.code;
+          const hint = isSelected
+            ? "다시 클릭하면 상위 지역"
+            : props.kind === "si"
+              ? "클릭하여 선택 · 이후 구 단위 선택"
+              : "클릭하여 지역 선택";
+          return {
+            text: `${props.label} · ${hint}`,
+            style: { ...tooltipStyle, padding: "8px 10px" },
+          };
+        }
+        if (!regionSelectMode && hasPointOverlayAt(info.x, info.y)) return null;
         const overStation = () => !!map && hasRidershipAt(map, info.x, info.y);
         const feature = info.object as
           Feature<Polygon | MultiPolygon, RegionProperties> | undefined;
         if (
           !feature?.properties?.id ||
           feature.properties.id === regionId ||
-          overStation() ||
-          hasMarketAt(map, info.x, info.y)
+          (!regionSelectMode && (overStation() || hasMarketAt(map, info.x, info.y)))
         )
           return null;
         return {
@@ -1153,29 +1360,31 @@ export default function NationalPlayback({
                 new ScatterplotLayer({
                   id: `region-events-${regionId}-${kind}`,
                   data: binaryData[kind],
+                  visible: kind === 0 ? layerStyles.biz.showOpen : layerStyles.biz.showClose,
                   extensions,
                   filterRange: [from - 0.5, currentMonth + 0.5],
                   filterCategories: [codes, [1]],
-                  pickable: true,
+                  pickable: !regionSelectMode,
                   filled: true,
                   stroked: kind === 1 || boostPoints,
                   opacity: pointOpacity,
                   autoHighlight: pointOpacity < 1,
                   highlightColor: [...palette.accent, 230],
-                  getRadius: 16,
-                  radiusMinPixels: boostPoints
-                    ? kind === 0
-                      ? 2
-                      : 1.6
-                    : pointOpacity < 1
-                      ? 1.25
-                      : 1.5,
-                  radiusMaxPixels: 6,
+                  getRadius: 16 * bizScale,
+                  radiusMinPixels:
+                    (boostPoints
+                      ? kind === 0
+                        ? 2
+                        : 1.6
+                      : pointOpacity < 1
+                        ? 1.25
+                        : 1.5) * bizScale,
+                  radiusMaxPixels: 6 * bizScale,
                   getFillColor: kind === 0 ? openColor : [0, 0, 0, 0],
                   getLineColor: kind === 0 ? openOutline : closeColor,
                   updateTriggers: {
-                    getFillColor: [palette, showElevation, boostPoints],
-                    getLineColor: [palette, showElevation, showMarkets],
+                    getFillColor: [palette, showElevation, boostPoints, layerStyles.biz],
+                    getLineColor: [palette, showElevation, showMarkets, layerStyles.biz],
                   },
                   lineWidthUnits: "pixels",
                   getLineWidth: showElevation
@@ -1209,8 +1418,11 @@ export default function NationalPlayback({
         new TextLayer<LocationGroup>({
           id: "same-location-counts",
           data: overlappingLocations,
-          visible: showLocationCounts,
-          pickable: true,
+          visible:
+            !regionSelectMode &&
+            showLocationCounts &&
+            (layerStyles.biz.showOpen || layerStyles.biz.showClose),
+          pickable: !regionSelectMode,
           getPosition: (group) => group.position,
           getText: (group) => String(group.ids.length),
           getSize: 13,
@@ -1231,6 +1443,8 @@ export default function NationalPlayback({
             return true;
           },
         }),
+        sigunguSelectLayer,
+        previewOutlineLayer,
         areaOutline,
       ],
     });
@@ -1266,6 +1480,13 @@ export default function NationalPlayback({
     sgisMetric,
     sgisYear,
     sgisMeters,
+    layerStyles.biz,
+    regionSelectMode,
+    regionSheet,
+    previewArea,
+    sigunguData,
+    activeHoveredAreaCode,
+    changeArea,
   ]);
   useEffect(() => {
     onClearSelection();
@@ -1381,21 +1602,15 @@ export default function NationalPlayback({
         : [],
     [dongFeatures, dongMetric],
   );
-  // 시군구(코드 앞 5자리) 안에서의 현재 지표 순위. 지도 카드의 '구 안 n위'.
-  const districtRank = useMemo(() => {
-    const groups = new Map<string, string[]>();
-    for (const row of dongRows) {
-      if (dongMetric !== "net" && row.metricValue === null) continue;
-      const key = row.code.slice(0, 5);
-      const list = groups.get(key);
-      if (list) list.push(row.code);
-      else groups.set(key, [row.code]);
-    }
+  // 현재 선택된 지역 범위(시도 전체 또는 시군구·구) 안에서의 현재 지표 순위. 왼쪽 순위 패널과 일치합니다.
+  const scopeRank = useMemo(() => {
+    const eligible =
+      dongMetric === "net" ? dongRows : dongRows.filter((row) => row.metricValue !== null);
     const ranks = new Map<string, { at: number; of: number }>();
-    for (const list of groups.values())
-      list.forEach((code, index) => ranks.set(code, { at: index + 1, of: list.length }));
+    eligible.forEach((row, index) => ranks.set(row.code, { at: index + 1, of: eligible.length }));
     return ranks;
   }, [dongRows, dongMetric]);
+  const rankScopeName = areaFeature ? areaFeature.properties.name : name;
   const dongMatched = useMemo(
     () =>
       dongMetric === "net"
@@ -1462,6 +1677,8 @@ export default function NationalPlayback({
           category={category}
           onCategoryChange={changeCategory}
           cumulative={unit === 0}
+          unit={unit}
+          onExpandUnit={() => setUnit(12)}
         />
       );
     if (rankTab === "dong")
@@ -1527,7 +1744,8 @@ export default function NationalPlayback({
         statColors={statColors}
         currentMonth={currentMonth}
         period={period}
-        rank={districtRank.get(dongSelection.code) ?? null}
+        rank={scopeRank.get(dongSelection.code) ?? null}
+        rankScope={rankScopeName}
         detail={dong.detail}
         point={card.point}
         pinned={card.pinned}
@@ -1620,53 +1838,142 @@ export default function NationalPlayback({
         <p className={cardStyles.note}>국가데이터처 SGIS 격자 통계</p>
       </MapCard>
     ) : null;
+  const selectDongFromSearch = useCallback(
+    (feature: DongFeature) => {
+      if (!map) return;
+      const [west, south, east, north] = ringBounds(
+        polygonsOf(feature.geometry).map(([shell]) => shell),
+      );
+      setPlaying(false);
+      setCard(null);
+      if (showDongs) {
+        map.once("moveend", () => {
+          const center = map.project([(west + east) / 2, (south + north) / 2]);
+          setCard({
+            kind: "dong",
+            code: feature.properties.code,
+            regionId,
+            point: { x: center.x, y: center.y },
+            pinned: true,
+          });
+        });
+      }
+      map.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        { padding: 160, maxZoom: 14, duration: 500 },
+      );
+    },
+    [map, regionId, showDongs],
+  );
   const step = (direction: number) => {
     setPlaying(false);
     setMonth(Math.max(min, Math.min(max, currentMonth + direction * (unit || 1))));
   };
+  const anyLoading =
+    (!data && !error) ||
+    (showDongs && !dong.result && !dong.error) ||
+    (showPopulation && !population.data && !population.error);
+  useEffect(() => {
+    onLoadingChange?.(anyLoading);
+    return () => onLoadingChange?.(false);
+  }, [anyLoading, onLoadingChange]);
   return (
     <>
       <SchoolOverlay
         muted={activeLayer !== null && activeLayer !== "schools"}
         enabled={showSchools}
-        dock={schoolsDock}
+        menuSlot={menuSlots?.schools}
         map={map}
         theme={theme}
-        zoom={zoom}
         boundary={selectedGeometry}
         areaName={areaName}
+        poiStyle={layerStyles.schools}
       />
       <HospitalOverlay
         muted={activeLayer !== null && activeLayer !== "hospitals"}
         enabled={showHospitals}
-        dock={hospitalsDock}
+        menuSlot={menuSlots?.hospitals}
         map={map}
         theme={theme}
-        zoom={zoom}
         boundary={selectedGeometry}
         areaName={areaName}
+        poiStyle={layerStyles.hospitals}
       />
       <TraditionalMarketOverlay
         muted={activeLayer !== null && activeLayer !== "markets"}
         enabled={showTraditionalMarkets}
-        dock={traditionalMarketsDock}
+        menuSlot={menuSlots?.markets}
         map={map}
         theme={theme}
-        zoom={zoom}
         boundary={selectedGeometry}
         areaName={areaName}
+        poiStyle={layerStyles.markets}
       />
       {showCulture && (
         <CultureOverlay
           muted={activeLayer !== null && activeLayer !== "culture"}
-          dock={cultureDock}
+          menuSlot={menuSlots?.culture}
           map={map}
           theme={theme}
-          zoom={zoom}
           boundary={selectedGeometry}
           areaName={areaName}
+          poiStyle={layerStyles.culture}
         />
       )}
+      {menuSlots?.population &&
+        createPortal(
+          <>
+            <div className="dn-lp-ctl">
+              <span>단위</span>
+              <div className="dn-seg" role="tablist" aria-label="인구 지도 단위">
+                {(["dong", "grid"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    id={`population-tab-${tab}`}
+                    aria-controls="population-mode-panel"
+                    aria-selected={populationTab === tab}
+                    tabIndex={populationTab === tab ? 0 : -1}
+                    onClick={() => {
+                      setCard(null);
+                      setPopulationTab(tab);
+                    }}
+                  >
+                    {tab === "dong" ? "행정동" : "격자"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {populationTab === "dong" ? (
+              <PopulationPanel
+                mode="controls"
+                palette={palette}
+                metric={populationMetric}
+                onMetric={setPopulationMetric}
+                range=""
+                loaded={!!population.data}
+                error={population.error}
+                retry={population.retry}
+                matched={0}
+                total={0}
+                scale={populationScale}
+              />
+            ) : (
+              <SgisGridPanel
+                {...sgis}
+                mode="controls"
+                palette={palette}
+                onZoom={() => map?.easeTo({ zoom: sgis.minZoom, duration: 400 })}
+                currentZoom={sgis.zoom}
+              />
+            )}
+          </>,
+          menuSlots.population,
+        )}
       {populationDock &&
         createPortal(
           <div className={statParts.stack}>
@@ -1678,45 +1985,29 @@ export default function NationalPlayback({
               }
               when={
                 populationTab === "dong" ? (
-                  <When label="기준" value={populationMonth.replace("-", ".")} linked />
+                  <When label="" value={populationMonth.replace("-", ".")} linked />
                 ) : (
                   <When
-                    label="SGIS 자료"
+                    label=""
                     value={sgisYear === null ? "—" : `${sgisYear}년`}
                     linked
                   />
                 )
               }
+              details={
+                populationTab === "dong" ? (
+                  <PopulationDetails
+                    range={
+                      population.data
+                        ? `${population.data.months[0]} ~ ${population.data.months.at(-1)}`
+                        : ""
+                    }
+                  />
+                ) : (
+                  <SgisGridDetails metric={sgisMetric} />
+                )
+              }
             />
-            <div className={statParts.seg} role="tablist" aria-label="인구 지도 단위">
-              {(["dong", "grid"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  id={`population-tab-${tab}`}
-                  aria-controls="population-mode-panel"
-                  aria-selected={populationTab === tab}
-                  tabIndex={populationTab === tab ? 0 : -1}
-                  onClick={() => {
-                    setCard(null);
-                    setPopulationTab(tab);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                    event.preventDefault();
-                    const next =
-                      event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
-                        'button[aria-selected="false"]',
-                      );
-                    next?.focus();
-                    next?.click();
-                  }}
-                >
-                  {tab === "dong" ? "행정동" : "격자"}
-                </button>
-              ))}
-            </div>
             <div
               role="tabpanel"
               id="population-mode-panel"
@@ -1724,6 +2015,7 @@ export default function NationalPlayback({
             >
               {populationTab === "dong" ? (
                 <PopulationPanel
+                  mode="legend"
                   palette={palette}
                   metric={populationMetric}
                   onMetric={setPopulationMetric}
@@ -1745,6 +2037,7 @@ export default function NationalPlayback({
               ) : (
                 <SgisGridPanel
                   {...sgis}
+                  mode="legend"
                   palette={palette}
                   onZoom={() => map?.easeTo({ zoom: sgis.minZoom, duration: 400 })}
                   currentZoom={sgis.zoom}
@@ -1754,31 +2047,56 @@ export default function NationalPlayback({
           </div>,
           populationDock,
         )}
-      <FilterCapsule
-        regions={regions}
-        regionId={regionId}
-        regionName={name}
-        onRegionChange={changeRegion}
-        areas={areaChoices}
-        area={areaFeature?.properties ?? null}
-        onAreaChange={changeArea}
-        onAreaPreview={setPreviewArea}
-        categories={categories}
-        category={category}
-        onCategoryChange={(value) => {
-          setPlaying(false);
-          onCategoryChange(value);
-        }}
-        categoryCounts={categoryCounts}
-        categoryError={categoryError}
-        onRetryCategories={onRetryCategories}
-      />
+      <div className={styles.topbar}>
+        <FilterCapsule
+          regions={regions}
+          regionId={regionId}
+          regionName={name}
+          onRegionChange={changeRegion}
+          areas={areaChoices}
+          area={areaFeature?.properties ?? null}
+          onAreaChange={changeArea}
+          onAreaPreview={setPreviewArea}
+          onRegionSheetChange={handleRegionSheetChange}
+          categories={categories}
+          category={category}
+          onCategoryChange={(value) => {
+            setPlaying(false);
+            onCategoryChange(value);
+          }}
+          categoryCounts={categoryCounts}
+          categoryError={categoryError}
+          onRetryCategories={onRetryCategories}
+          dongBoundaries={dong.boundaries}
+          onSelectDong={selectDongFromSearch}
+        />
+        <MobileQuickActions
+          activeCount={activeLayerCount}
+          layerOpen={Boolean(mobileLayerOpen)}
+          onOpenLayers={() => {
+            onMobileRankOpenChange?.(false);
+            onMobileLayerOpenChange?.(true);
+          }}
+          showRank={Boolean(data && showRanks)}
+          rankOpen={Boolean(mobileRankOpen)}
+          rankTopName={rankTop?.name}
+          onOpenRank={() => {
+            onMobileLayerOpenChange?.(false);
+            onMobileRankOpenChange?.(true);
+          }}
+        />
+      </div>
       {data && showRanks && (
         <RankPanel
           tabs={rankTabs}
           tab={rankTab}
           onTab={onRankTab}
           top={rankTop}
+          scopeLabel={`${areaName} · ${period}`}
+          open={Boolean(rankOpen)}
+          onOpenChange={(open) => onRankOpenChange?.(open)}
+          mobileOpen={mobileRankOpen}
+          onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
         >
           {rankContent}
@@ -1786,10 +2104,14 @@ export default function NationalPlayback({
       )}
       {data && areaPending ? (
         <PlaybackBarLoading
+          rankOpen={rankOpen}
+          layerOpen={layerOpen}
           text={dong.error ? "시군구로 나누지 못했습니다" : `${areaName} 기록을 시군구로 나누는 중`}
         />
       ) : data ? (
         <PlaybackBar
+          rankOpen={rankOpen}
+          layerOpen={layerOpen}
           min={min}
           max={max}
           current={currentMonth}
@@ -1817,6 +2139,8 @@ export default function NationalPlayback({
         />
       ) : (
         <PlaybackBarLoading
+          rankOpen={rankOpen}
+          layerOpen={layerOpen}
           {...(error
             ? { text: "재생 자료를 불러오지 못했습니다" }
             : !regions.length
@@ -1829,6 +2153,7 @@ export default function NationalPlayback({
           <DongLegend
             metric={dongMetric}
             onMetric={setDongMetric}
+            menuSlot={menuSlots?.dong}
             period={period}
             asOf={permitMetrics.data?.sourceAsOf ?? null}
             populationMonth={ledgerPopulation.month}
@@ -1851,6 +2176,17 @@ export default function NationalPlayback({
                   : dongLedgerClass(dongSelection.metricValue, dongLedgerScaleValue)
                 : null
             }
+            hoverReadout={
+              dongSelection
+                ? `${dongSelection.name} ${
+                    dongMetric === "net"
+                      ? formatDelta(dongSelection.open - dongSelection.close)
+                      : dongSelection.metricValue !== null
+                        ? formatLedgerMetric(dongMetric, dongSelection.metricValue)
+                        : "—"
+                  }`
+                : null
+            }
             result={dong.result}
             loading={
               data
@@ -1865,6 +2201,42 @@ export default function NationalPlayback({
           dongDock,
         )}
       {placeCard}
+      {regionSelectMode && (
+        <MapNote
+          secondaryLabel={
+            areaFeature
+              ? areaFeature.properties.kind === "gu" && areaFeature.properties.parent
+                ? `${sigunguData?.features.find((f) => f.properties.code === areaFeature.properties.parent)?.properties.name ?? "상위 시"} 전체`
+                : `${name} 전체`
+              : undefined
+          }
+          onSecondaryAction={
+            areaFeature
+              ? () =>
+                  changeArea(
+                    areaFeature.properties.kind === "gu" ? areaFeature.properties.parent : null,
+                  )
+              : undefined
+          }
+          actionLabel="완료"
+          onAction={onExitRegionSelectMode}
+        >
+          <b>{areaFeature ? areaFeature.properties.label : `${name} 전체`}</b> ·{" "}
+          {areaFeature?.properties.kind === "si"
+            ? "하위 구 또는 다른 시군을 눌러 선택"
+            : "지도에서 시군구 또는 다른 시도를 눌러 선택"}
+        </MapNote>
+      )}
+      {!regionSelectMode && data && !error && opens === 0 && closes === 0 && (
+        <MapNote
+          actionLabel={category ? "전체 업종 보기" : unit !== 12 ? "12개월로 보기" : undefined}
+          onAction={category ? () => changeCategory("") : unit !== 12 ? () => setUnit(12) : undefined}
+        >
+          {category
+            ? `이 기간엔 ‘${displayCategoryById(category)?.name ?? category}’ 기록이 없습니다`
+            : "이 기간엔 개업·폐업 기록이 없습니다"}
+        </MapNote>
+      )}
       {(error || boundaryError || sigunguError || (areaCode && dong.error)) && (
         <div className={styles["toasts"]}>
           {sigunguError && (

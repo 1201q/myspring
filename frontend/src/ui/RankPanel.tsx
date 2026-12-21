@@ -1,9 +1,7 @@
-import { useState } from "react";
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronUp, ListOrdered } from "lucide-react";
-import styles from "./RankPanel.module.css";
-import { stackMapPanel } from "./mapPanelStack";
+import { ListOrdered, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
+import styles from "./RankPanel.module.css";
 import { useIsMobile } from "./useIsMobile";
 
 /** 업종 is always there; the others come with their layer. */
@@ -19,27 +17,42 @@ type Props = {
   tabs: RankTab[];
   tab: RankTab;
   onTab: (tab: RankTab) => void;
-  /** First place of the current tab, for the collapsed pill. */
+  /** First place of the current tab, for the collapsed trigger button. */
   top?: { name: string; value: string } | null;
+  /** Scope summary shown above the sheet title (e.g. "서울 마포구 · 2024.01 – 2024.03"). */
+  scopeLabel?: string;
+  /** Controlled desktop open state (so App enforces <1160px mutual exclusion with LayerPanel). */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Mobile: controlled open state driven by the '순위' quick button. */
+  mobileOpen?: boolean;
+  onMobileOpenChange?: (open: boolean) => void;
   /** Tab body. When absent, the body is left empty for the layer's owner to portal into. */
   children?: ReactNode;
   bodyRef?: (el: HTMLDivElement | null) => void;
 };
 
 /**
- * Left list panel under the filter capsule (design system: RankPanel). The only place that answers
- * "where is there most": one tab per list, rows look the same in every tab. Phones keep it as a pill
- * and open the same tabs in a bottom sheet.
+ * Left rank trigger button + slide-in sheet (design system v2 c3: RankPanel).
+ * On phones, opened from the '순위' quick action button via BottomSheet.
  */
-export default function RankPanel({ tabs, tab, onTab, top, children, bodyRef }: Props) {
+export default function RankPanel({
+  tabs,
+  tab,
+  onTab,
+  top,
+  scopeLabel,
+  open,
+  onOpenChange,
+  mobileOpen = false,
+  onMobileOpenChange,
+  children,
+  bodyRef,
+}: Props) {
   const mobile = useIsMobile();
-  // 패널이 지도를 가릴 만한 화면에서는 접힌 채로 시작합니다.
-  const [collapsed, setCollapsed] = useState(
-    () => typeof window !== "undefined" && window.innerWidth < 1100,
-  );
-  const [sheet, setSheet] = useState(false);
+
   const tabBar = (
-    <div className="dn-seg is-full" role="tablist" aria-label="순위 목록">
+    <div className={styles.tabs} role="tablist" aria-label="순위 목록">
       {tabs.map((key) => (
         <button
           key={key}
@@ -55,6 +68,7 @@ export default function RankPanel({ tabs, tab, onTab, top, children, bodyRef }: 
       ))}
     </div>
   );
+
   const body = (
     <div
       id="rank-body"
@@ -66,68 +80,87 @@ export default function RankPanel({ tabs, tab, onTab, top, children, bodyRef }: 
       {children}
     </div>
   );
-  if (mobile ? !sheet : collapsed)
+
+  if (mobile) {
+    if (!mobileOpen) return null;
     return (
-      <button
-        type="button"
-        ref={stackMapPanel}
-        className={`${styles.pill} dn-glass`}
-        aria-expanded="false"
-        aria-controls="rank-panel"
-        onClick={() => (mobile ? setSheet(true) : setCollapsed(false))}
-      >
-        <ListOrdered aria-hidden="true" />
-        <span>{RANK_TAB_LABEL[tab]}</span>
-        {top && (
-          <>
-            <span className={styles["pill-top"]}>1위 {top.name}</span>
-            <span className={`${styles["pill-n"]} dn-num`}>{top.value}</span>
-          </>
-        )}
-        {mobile ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
-      </button>
-    );
-  if (mobile)
-    return (
-      <BottomSheet id="rank-panel" title="순위" onClose={() => setSheet(false)}>
-        {/* Picking a row moves the map there, so the sheet steps aside. The rows are portaled in by
-            each layer, so React events don't pass through here; listen on the DOM instead. */}
+      <BottomSheet id="rank-panel" title="순위" flush onClose={() => onMobileOpenChange?.(false)}>
         <div
-          className={styles.sheet}
+          className={styles.mobileSheet}
           ref={(node) => {
             const close = (event: MouseEvent) => {
-              // Next task: the row's own onClick (dispatched at the React root) runs first.
               if ((event.target as Element).closest("[data-rank-row]"))
-                window.setTimeout(() => setSheet(false));
+                window.setTimeout(() => onMobileOpenChange?.(false));
             };
             node?.addEventListener("click", close);
             return () => node?.removeEventListener("click", close);
           }}
         >
-          {tabs.length > 1 && tabBar}
+          {tabs.length > 1 && (
+            <div className="dn-seg is-full" role="tablist">
+              {tabs.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={key === tab}
+                  onClick={() => onTab(key)}
+                >
+                  {RANK_TAB_LABEL[key]}
+                </button>
+              ))}
+            </div>
+          )}
           {body}
         </div>
       </BottomSheet>
     );
+  }
+
+  if (!open) {
+    const valClass = top?.value.startsWith("+")
+      ? styles["is-up"]
+      : top?.value.startsWith("−") || top?.value.startsWith("-")
+        ? styles["is-down"]
+        : "";
+    return (
+      <button
+        type="button"
+        className={`${styles.trigger} dn-surface`}
+        aria-expanded="false"
+        aria-controls="rank-panel"
+        onClick={() => onOpenChange(true)}
+      >
+        <ListOrdered aria-hidden="true" />
+        <span>순위</span>
+        {top && (
+          <>
+            <b>1위 {top.name}</b>
+            <span className={`${styles.triggerVal} ${valClass} dn-num`}>{top.value}</span>
+          </>
+        )}
+      </button>
+    );
+  }
+
   return (
-    <section
-      ref={stackMapPanel}
-      id="rank-panel"
-      className={`${styles.rank} dn-glass`}
-      aria-label="순위"
-    >
-      <div className={styles.head}>
-        {tabs.length > 1 ? tabBar : <h2>개업 많은 순</h2>}
+    <section id="rank-panel" className={`${styles.sheet} dn-raised`} aria-label="순위">
+      <div className={styles.sheetHead}>
+        <div>
+          {scopeLabel && <small className="dn-num">{scopeLabel}</small>}
+          <h2>순위</h2>
+        </div>
         <button
           type="button"
           className="dn-iconbtn"
-          aria-label="순위 접기"
+          aria-label="순위 닫기"
           aria-expanded="true"
-          onClick={() => setCollapsed(true)}
+          onClick={() => onOpenChange(false)}
         >
-          <ChevronUp aria-hidden="true" />
+          <X aria-hidden="true" />
         </button>
       </div>
+      {tabs.length > 1 && tabBar}
       {body}
     </section>
   );

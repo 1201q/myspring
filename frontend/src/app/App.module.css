@@ -2,6 +2,7 @@
 .app {
   position: relative;
   height: 100dvh;
+  overflow: hidden;
   color: var(--ink);
   background: var(--map-land);
 }
@@ -9,6 +10,7 @@
   position: relative;
   height: 100%;
   min-width: 0;
+  overflow: hidden;
 }
 .map {
   width: 100%;
@@ -19,7 +21,7 @@
 .map-error {
   position: absolute;
   z-index: var(--z-toast);
-  top: var(--space-4);
+  top: var(--edge);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -28,18 +30,18 @@
   max-width: calc(100% - 32px);
   margin: 0;
   padding: 6px 6px 6px var(--space-3);
-  border-radius: var(--radius-pill);
-  font-size: 12px;
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--danger);
 }
 .map-error button {
-  height: 26px;
+  height: var(--control-sm);
   padding: 0 10px;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--fill-pressed);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sub);
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
 }

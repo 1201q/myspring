@@ -1,0 +1,32 @@
+/* Opaque surfaces — three steps (surface, raised, docked), no backdrop-filter. */
+.dn-surface {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+}
+.dn-raised {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+}
+.dn-docked {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  box-shadow: var(--shadow-dock);
+  color: var(--ink);
+}
+.dn-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
