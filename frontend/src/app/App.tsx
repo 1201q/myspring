@@ -284,9 +284,11 @@ export default function App() {
       map.current = instance;
       instance.on("load", () => {
         if (!disposed) {
-          container.current
-            ?.querySelector(".maplibregl-ctrl-attrib")
-            ?.classList.remove("maplibregl-compact-show");
+          const attrib = container.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+          if (attrib) {
+            attrib.classList.remove("maplibregl-compact-show");
+            if (attrib instanceof HTMLDetailsElement) attrib.open = false;
+          }
           setMapInstance(instance);
         }
       });
@@ -312,6 +314,34 @@ export default function App() {
       map.current = null;
     };
   }, []);
+
+  // Show MapLibre attribution on hover (and keyboard focus) instead of requiring a click.
+  useEffect(() => {
+    if (!mapInstance) return;
+    const attrib = container.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+    if (!attrib) return;
+    const show = () => {
+      attrib.classList.add("maplibregl-compact-show");
+      if (attrib instanceof HTMLDetailsElement) attrib.open = true;
+    };
+    const hide = () => {
+      attrib.classList.remove("maplibregl-compact-show");
+      if (attrib instanceof HTMLDetailsElement) attrib.open = false;
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      if (!attrib.contains(e.relatedTarget as Node | null)) hide();
+    };
+    attrib.addEventListener("mouseenter", show);
+    attrib.addEventListener("mouseleave", hide);
+    attrib.addEventListener("focusin", show);
+    attrib.addEventListener("focusout", onFocusOut);
+    return () => {
+      attrib.removeEventListener("mouseenter", show);
+      attrib.removeEventListener("mouseleave", hide);
+      attrib.removeEventListener("focusin", show);
+      attrib.removeEventListener("focusout", onFocusOut);
+    };
+  }, [mapInstance]);
 
   useEffect(() => {
     if (!mapInstance) return;

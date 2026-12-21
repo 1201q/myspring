@@ -12,10 +12,24 @@ html[data-layer-open="true"] .maplibregl-ctrl-bottom-right {
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: var(--surface);
   border: 1px solid var(--line);
+  box-shadow: var(--shadow-float);
   color: var(--ink-subtle);
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 20px;
   margin: 0;
-  max-width: min(320px, calc(100vw - 80px));
+  max-width: calc(100vw - 80px);
+}
+html[data-layer-open="true"] .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact,
+html[data-layer-open="true"] .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  max-width: calc(100vw - 350px);
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding: 2px 28px 2px 10px;
+}
+.maplibregl-ctrl-attrib-inner {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .maplibregl-ctrl .maplibregl-ctrl-attrib-inner a,
 .maplibregl-ctrl-attrib a {
