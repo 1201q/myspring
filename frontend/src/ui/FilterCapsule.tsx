@@ -119,7 +119,7 @@ export default function FilterCapsule({
 
   const placeName = area ? `${regionName} ${area.label}` : `${regionName} 전체`;
   const topCode = area?.kind === "gu" ? area.parent : (area?.code ?? null);
-  const activeDrillCode = drilledCode ?? (area?.kind === "gu" ? area.parent : null);
+  const activeDrillCode = drilledCode;
   const city = areas.find((o) => o.code === activeDrillCode && o.children.length);
 
   const preview = (code: string | null) =>
