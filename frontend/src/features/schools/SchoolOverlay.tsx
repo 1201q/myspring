@@ -1,27 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
 import { GraduationCap } from "lucide-react";
-import type { GeoJSONSource, Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
+import type { Map as LibreMap } from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
-import { MAP_PALETTE, type Theme } from "../../lib/theme";
-import {
-  DEFAULT_LAYER_STYLES,
-  POI_LABEL_OFFSET,
-  POI_SIZE_SCALE,
-  type PoiStyle,
-} from "../../ui/layerStyles";
-import { createPoiMarkerImage } from "../../ui/poiCanvas";
-import MapCard, { type CardPoint } from "../../ui/MapCard";
+import type { Theme } from "../../lib/theme";
+import { DEFAULT_LAYER_STYLES, type PoiStyle } from "../../ui/layerStyles";
+import { POI_LAYERS } from "../poi/poiLayers";
+import { usePoiMapLayer } from "../poi/usePoiMapLayer";
+import MapCard from "../../ui/MapCard";
 import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
-import { hasCultureFacilityAt } from "../culture/cultureLayers";
-import { hasHospitalAt } from "../hospitals/hospitalLayers";
-import { hasTraditionalMarketAt } from "../markets/marketLayers";
-import { SCHOOL_POINTS_ID } from "./schoolLayers";
 import {
   formatUniversityName,
   useUniversityLocations,
@@ -49,21 +41,8 @@ type SchoolData = FeatureCollection<Point, K12Properties> & {
 type SchoolCardItem =
   ({ kind: "school" } & K12Properties) | ({ kind: "university" } & UniversityEntry);
 
-type Selection = {
-  point: CardPoint;
-  items: SchoolCardItem[];
-  pinned: boolean;
-};
-
-const SOURCE_ID = "schools";
-const LABELS_ID = "school-labels";
-const MARKER_IMAGE_ID = "school-diamond";
-const UNIVERSITY_MARKER_IMAGE_ID = "university-diamond";
-const POINT_ZOOM = 10;
-const NAME_ZOOM = 14;
 const LEVELS = ["전체", "초등학교", "중학교", "고등학교", "대학"] as const;
 type Level = (typeof LEVELS)[number];
-const EMPTY_SCHOOLS: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 
 function schoolTitle(item: SchoolCardItem) {
   return item.kind === "university" ? formatUniversityName(item) : item.name;
@@ -116,7 +95,6 @@ export default function SchoolOverlay({
   const [data, setData] = useState<SchoolData | null>(null);
   const [failed, setFailed] = useState(false);
   const [level, setLevel] = useState<Level>("전체");
-  const [selection, setSelection] = useState<Selection | null>(null);
   const showSchools = level !== "대학";
   const showUniversities = level === "전체" || level === "대학";
   const locate = useMemo(
@@ -169,11 +147,6 @@ export default function SchoolOverlay({
     };
   }, [visibleSchools, universities.points, universities.byKey, showUniversities]);
 
-  const cardLookupRef = useRef(cardLookup);
-  useEffect(() => {
-    cardLookupRef.current = cardLookup;
-  }, [cardLookup]);
-
   const hasData = data !== null || universities.referenceDate !== null;
 
   useEffect(() => {
@@ -202,163 +175,16 @@ export default function SchoolOverlay({
     return () => controller.abort();
   }, [enabled, data, failed]);
 
-  useEffect(() => {
-    if (!map || !hasData) return;
-    map.addSource(SOURCE_ID, { type: "geojson", data: EMPTY_SCHOOLS });
-    const before = map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
-    map.addLayer(
-      {
-        id: SCHOOL_POINTS_ID,
-        type: "symbol",
-        source: SOURCE_ID,
-        minzoom: POINT_ZOOM,
-        layout: {
-          visibility: "none",
-          "icon-image": [
-            "match",
-            ["get", "kind"],
-            "university",
-            UNIVERSITY_MARKER_IMAGE_ID,
-            MARKER_IMAGE_ID,
-          ],
-          "icon-size": ["interpolate", ["linear"], ["zoom"], POINT_ZOOM, 0.32, NAME_ZOOM, 0.64],
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": true,
-        },
-      },
-      before,
-    );
-    map.addLayer({
-      id: LABELS_ID,
-      type: "symbol",
-      source: SOURCE_ID,
-      minzoom: NAME_ZOOM,
-      layout: {
-        visibility: "none",
-        "text-field": ["get", "name"],
-        "text-font": ["Noto Sans Regular"],
-        "text-size": 11,
-        "text-max-width": 8,
-        "text-padding": 4,
-        "text-anchor": "top",
-        "text-offset": [0, 0.95],
-      },
-      paint: { "text-halo-width": 1.5 },
-    });
-
-    const close = () => setSelection(null);
-    const leave = () => {
-      map.getCanvas().style.cursor = "";
-      setSelection((current) => (current?.pinned ? current : null));
-    };
-    const show = (event: MapLayerMouseEvent) => {
-      const { x, y } = event.point;
-      const pinned = event.type === "click";
-      if (
-        map.isMoving() ||
-        hasCultureFacilityAt(map, x, y) ||
-        hasHospitalAt(map, x, y) ||
-        hasTraditionalMarketAt(map, x, y)
-      ) {
-        if (!pinned) leave();
-        return;
-      }
-      const seen = new Set<string>();
-      const items: SchoolCardItem[] = [];
-      for (const feature of event.features ?? []) {
-        const key =
-          typeof feature.properties?.cardKey === "string" ? feature.properties.cardKey : "";
-        if (!key || seen.has(key)) continue;
-        seen.add(key);
-        const found = cardLookupRef.current.get(key);
-        if (found) items.push(...found);
-      }
-      if (!items.length) {
-        if (!pinned) leave();
-        return;
-      }
-      map.getCanvas().style.cursor = "pointer";
-      setSelection((current) =>
-        current?.pinned && !pinned ? current : { point: { x, y }, items, pinned },
-      );
-    };
-
-    map.on("mousemove", SCHOOL_POINTS_ID, show);
-    map.on("mouseleave", SCHOOL_POINTS_ID, leave);
-    map.on("click", SCHOOL_POINTS_ID, show);
-    map.on("movestart", close);
-    return () => {
-      close();
-      map.getCanvas().style.cursor = "";
-      map.off("mousemove", SCHOOL_POINTS_ID, show);
-      map.off("mouseleave", SCHOOL_POINTS_ID, leave);
-      map.off("click", SCHOOL_POINTS_ID, show);
-      map.off("movestart", close);
-      for (const id of [LABELS_ID, SCHOOL_POINTS_ID]) if (map.getLayer(id)) map.removeLayer(id);
-      if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
-      for (const id of [MARKER_IMAGE_ID, UNIVERSITY_MARKER_IMAGE_ID]) {
-        if (map.hasImage(id)) map.removeImage(id);
-      }
-    };
-  }, [map, hasData]);
-
-  useEffect(() => {
-    map?.getSource<GeoJSONSource>(SOURCE_ID)?.setData(visiblePoints);
-  }, [map, visiblePoints]);
-
-  useEffect(() => {
-    if (!map || !hasData) return;
-    const palette = MAP_PALETTE[theme];
-    const fill = palette.mark[poiStyle.color] ?? palette.schoolHex;
-    for (const [id, size, innerDot] of [
-      [MARKER_IMAGE_ID, 20, false],
-      [UNIVERSITY_MARKER_IMAGE_ID, 24, true],
-    ] as const) {
-      const marker = createPoiMarkerImage(poiStyle.shape, fill, palette.mapLandHex, {
-        size,
-        innerDot,
-      });
-      if (!marker) continue;
-      if (map.hasImage(id)) map.updateImage(id, marker);
-      else map.addImage(id, marker, { pixelRatio: 2 });
-    }
-    const scale = POI_SIZE_SCALE[poiStyle.size];
-    if (map.getLayer(SCHOOL_POINTS_ID)) {
-      map.setLayoutProperty(SCHOOL_POINTS_ID, "icon-size", [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        POINT_ZOOM,
-        0.32 * scale,
-        NAME_ZOOM,
-        0.64 * scale,
-      ]);
-    }
-    if (map.getLayer(LABELS_ID)) {
-      map.setLayoutProperty(LABELS_ID, "text-offset", [0, POI_LABEL_OFFSET[poiStyle.size]]);
-      map.setPaintProperty(LABELS_ID, "text-color", palette.inkMutedHex);
-      map.setPaintProperty(LABELS_ID, "text-halo-color", palette.mapLandHex);
-    }
-  }, [map, hasData, theme, poiStyle]);
-
-  useEffect(() => {
-    if (!map || !hasData) return;
-    const dim = muted && !selection;
-    map.setPaintProperty(SCHOOL_POINTS_ID, "icon-opacity", [
-      "match",
-      ["get", "kind"],
-      "university",
-      dim ? 0.72 : 1,
-      dim ? 0.45 : 0.75,
-    ]);
-    map.setPaintProperty(LABELS_ID, "text-opacity", dim ? 0.55 : 1);
-    map.setLayoutProperty(SCHOOL_POINTS_ID, "visibility", enabled ? "visible" : "none");
-    map.setLayoutProperty(
-      LABELS_ID,
-      "visibility",
-      enabled && poiStyle.showLabel ? "visible" : "none",
-    );
-  }, [map, hasData, enabled, muted, selection, poiStyle.showLabel]);
+  const { selection, closeSelection, fill } = usePoiMapLayer<SchoolCardItem>({
+    map,
+    layer: POI_LAYERS.schools,
+    data: hasData ? visiblePoints : null,
+    cardLookup,
+    enabled,
+    theme,
+    poiStyle,
+    muted,
+  });
 
   if (!enabled) return null;
   const referenceDate = formatDate(data?.referenceDate ?? null);
@@ -368,10 +194,6 @@ export default function SchoolOverlay({
       ? `대학 · ${universities.statsYear ? `${universities.statsYear}년 공시` : (universities.referenceDate ?? "")}`
       : `학교 · ${data?.statsYear ? `${data.statsYear}년 공시` : (referenceDate ?? "")}`
     : "";
-  const cardSwatch = first
-    ? (MAP_PALETTE[theme].mark[poiStyle.color] ?? MAP_PALETTE[theme].schoolHex)
-    : undefined;
-
   return (
     <>
       {first && selection && (
@@ -380,11 +202,11 @@ export default function SchoolOverlay({
           layer={cardLayer}
           title={schoolTitle(first)}
           sub={schoolSubtitle(first) || undefined}
-          swatch={cardSwatch}
+          swatch={fill}
           swatchShape={poiStyle.shape}
           point={selection.point}
           pinned={selection.pinned}
-          onClose={selection.pinned ? () => setSelection(null) : undefined}
+          onClose={selection.pinned ? closeSelection : undefined}
         >
           {selection.items.map((item, i) => {
             const founded = formatDate(item.founded ?? null);
@@ -516,11 +338,19 @@ export default function SchoolOverlay({
                   type="button"
                   aria-pressed={level === value}
                   onClick={() => {
-                    setSelection(null);
+                    closeSelection();
                     setLevel(value);
                   }}
                 >
-                  {value === "대학" ? "대학" : value === "초등학교" ? "초" : value === "중학교" ? "중" : value === "고등학교" ? "고" : "전체"}
+                  {value === "대학"
+                    ? "대학"
+                    : value === "초등학교"
+                      ? "초"
+                      : value === "중학교"
+                        ? "중"
+                        : value === "고등학교"
+                          ? "고"
+                          : "전체"}
                 </button>
               ))}
             </div>
