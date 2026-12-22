@@ -216,10 +216,13 @@ export default function DongReportDrawer({
                   {/* Active Stock & Density */}
                   <div className={styles.kpiCard}>
                     <div className={styles.kpiTop}>
-                      <span>영업 점포 (폐업 없음)</span>
+                      <span>{report.scopeId ? "인허가 영업 점포" : "인허가 영업 점포 (15업종)"}</span>
                       {report.ranks.activeInDistrict && (
                         <span className={`${styles.kpiRank} dn-num`}>
                           구 {report.ranks.activeInDistrict.at}위/{report.ranks.activeInDistrict.of}
+                          {report.ranks.activeInRegion
+                            ? ` · ${report.region.label} ${report.ranks.activeInRegion.at}위`
+                            : ""}
                         </span>
                       )}
                     </div>
@@ -301,6 +304,7 @@ export default function DongReportDrawer({
                           report.district.turnoverRate,
                           "%p",
                         )}
+                        neutral
                       />
                       <BenchLine
                         label={`${report.region.label} 평균`}
@@ -316,6 +320,7 @@ export default function DongReportDrawer({
                           report.region.turnoverRate,
                           "%p",
                         )}
+                        neutral
                       />
                     </div>
                   </div>
@@ -384,11 +389,6 @@ export default function DongReportDrawer({
                   <div className={styles.kpiCard}>
                     <div className={styles.kpiTop}>
                       <span>영업 점포 평균 업력</span>
-                      {report.ranks.activeInRegion && (
-                        <span className={`${styles.kpiRank} dn-num`}>
-                          {report.region.label} {report.ranks.activeInRegion.at}위
-                        </span>
-                      )}
                     </div>
                     <div className={`${styles.kpiValue} dn-num`}>
                       {report.summary.avgTenureYears !== null ? (
@@ -487,8 +487,8 @@ export default function DongReportDrawer({
                             </td>
                             <td>
                               {formatCount(row.active)}
-                              <small style={{ color: "var(--ink-subtle)", marginLeft: 3 }}>
-                                {row.share >= 1 ? `${row.share.toFixed(0)}%` : "<1%"}
+                              <small style={{ color: "var(--ink-subtle)", marginLeft: 4 }}>
+                                ({row.share >= 1 ? `${row.share.toFixed(0)}%` : "<1%"})
                               </small>
                             </td>
                             <td
@@ -552,7 +552,11 @@ export default function DongReportDrawer({
               </section>
 
               {/* 2.5 SEMAS All-Store Snapshot (including non-permitted sectors) */}
-              <SemasSection semas={semas} loading={semasLoading} />
+              <SemasSection
+                semas={semas}
+                loading={semasLoading}
+                permitTotalActive={report.categories.reduce((sum, c) => sum + c.active, 0)}
+              />
 
               {/* 3. Recent 12-Month Flow */}
               {detail && detail.months.length > 0 && (
@@ -651,10 +655,12 @@ function BenchLine({
   label,
   value,
   diff,
+  neutral = false,
 }: {
   label: string;
   value: string;
   diff: { text: string; tone: "up" | "down" | "neutral" } | null;
+  neutral?: boolean;
 }) {
   return (
     <div className={styles.benchRow}>
@@ -664,11 +670,11 @@ function BenchLine({
       {diff && (
         <span
           className={
-            diff.tone === "up"
-              ? styles.benchUp
-              : diff.tone === "down"
-                ? styles.benchDown
-                : styles.benchNeutral
+            neutral || diff.tone === "neutral"
+              ? styles.benchNeutral
+              : diff.tone === "up"
+                ? styles.benchUp
+                : styles.benchDown
           }
         >
           {diff.text}
@@ -829,7 +835,15 @@ const SEMAS_SEGMENT_COLORS = [
   "#64748b",
 ] as const;
 
-function SemasSection({ semas, loading }: { semas: DongSemasSummary | null; loading: boolean }) {
+function SemasSection({
+  semas,
+  loading,
+  permitTotalActive,
+}: {
+  semas: DongSemasSummary | null;
+  loading: boolean;
+  permitTotalActive: number;
+}) {
   if (!loading && !semas) return null;
 
   const topMajors = semas ? semas.majors.filter((m) => m.count > 0).slice(0, 5) : [];
@@ -862,13 +876,18 @@ function SemasSection({ semas, loading }: { semas: DongSemasSummary | null; load
   return (
     <section className={styles.section}>
       <div className={styles.sectionHead}>
-        <h3>전체 영업 상가 구성 (소진공)</h3>
-        <span>{semas ? `${semas.asOfMonth} 분기 · 비인허가 포함` : "불러오는 중…"}</span>
+        <h3>전체 상가 스냅샷 (비인허가 포함)</h3>
+        <span>{semas ? `소진공 ${semas.asOfMonth} 분기` : "불러오는 중…"}</span>
       </div>
       {loading || !semas ? (
         <p className={styles.kpiSub}>소진공 전국 상가 스냅샷을 불러오는 중…</p>
       ) : (
         <div className={styles.panelBox}>
+          <p className={styles.semasExplain}>
+            위 인허가 15업종(<b className="dn-num">{formatCount(permitTotalActive)}개</b>) 외에{" "}
+            <b>의류·소매·학원·부동산</b> 등 비인허가 업종까지 집계한 동네 전체 상가 수입니다.
+            조사 기준이 달라 인허가 수치와 직접 합산하지 않습니다.
+          </p>
           <div className={styles.kpiTop}>
             <span>
               전체 영업 상가 <b className="dn-num" style={{ color: "var(--ink)", fontSize: 15, marginLeft: 4 }}>{formatCount(semas.total)}곳</b>
