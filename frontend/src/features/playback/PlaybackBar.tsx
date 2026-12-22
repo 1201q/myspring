@@ -133,7 +133,7 @@ export default function PlaybackBar(props: Props) {
             className={`${styles["tl-date"]} dn-num`}
             aria-haspopup="dialog"
             aria-expanded={picker}
-            aria-label={`${monthYear(current)}년 ${monthNumber(current)}월 · 연월 고르기`}
+            aria-label={`${periodLabel} · 연월 고르기`}
             onClick={() => setPicker((v) => !v)}
           >
             <b>{periodLabel}</b>
@@ -165,7 +165,7 @@ export default function PlaybackBar(props: Props) {
           <button
             type="button"
             className={`${styles["tl-spd"]} dn-num`}
-            aria-label={`재생 속도 ${speed}배, 누르면 ${nextSpeed}배`}
+            aria-label={`${speed}× 재생 속도, 누르면 ${nextSpeed}×`}
             onClick={() => props.onSpeedChange(nextSpeed)}
           >
             {speed}×
@@ -204,7 +204,7 @@ export default function PlaybackBar(props: Props) {
           className={`${styles["tl-date"]} dn-num`}
           aria-haspopup="dialog"
           aria-expanded={picker}
-          aria-label={`${monthYear(current)}년 ${monthNumber(current)}월 · 연월 고르기`}
+          aria-label={`${periodLabel} · 연월 고르기`}
           onClick={() => setPicker((v) => !v)}
         >
           <b>{periodLabel}</b>
@@ -255,7 +255,7 @@ export default function PlaybackBar(props: Props) {
         <button
           type="button"
           className={`${styles["tl-spd"]} dn-num`}
-          aria-label={`재생 속도 ${speed}배, 누르면 ${nextSpeed}배`}
+          aria-label={`${speed}× 재생 속도, 누르면 ${nextSpeed}×`}
           onClick={() => props.onSpeedChange(nextSpeed)}
         >
           {speed}×

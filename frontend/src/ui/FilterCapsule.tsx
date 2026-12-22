@@ -70,6 +70,7 @@ export default function FilterCapsule({
   const [dongCache, setDongCache] = useState<Record<string, DongBoundaries>>({});
   const root = useRef<HTMLDivElement>(null);
   const sheetId = useId();
+  const dongListId = useId();
   const dongInputRef = useRef<HTMLInputElement>(null);
 
   useDismiss(root, () => setOpen(null), {
@@ -354,10 +355,13 @@ export default function FilterCapsule({
           <input
             ref={dongInputRef}
             type="search"
+            role="combobox"
+            aria-autocomplete="list"
             className={styles["sb-in"]}
             placeholder="동 검색"
             aria-label="행정동 이름으로 지도 이동"
             aria-expanded={open === "dong" && !!trimmedDong}
+            aria-controls={open === "dong" && trimmedDong ? dongListId : undefined}
             value={dongQuery}
             onFocus={() => setOpen("dong")}
             onChange={(e) => {
@@ -376,6 +380,7 @@ export default function FilterCapsule({
           />
           {open === "dong" && trimmedDong && (
             <div
+              id={dongListId}
               className={`${styles["sb-pop"]} ${styles["is-right"]} dn-menu ${styles["sb-dong-menu"]}`}
               role="listbox"
               aria-label="행정동 검색 결과"

@@ -23,7 +23,7 @@
   --divider: rgba(255, 255, 255, 0.04);
   --ink: #f2f4f6;
   --ink-muted: #9e9ea4;
-  --ink-subtle: #7e7e87;
+  --ink-subtle: #8b8b95;
   --selected: var(--ink);
   --on-selected: #17171c;
   --accent: #3182f6;
@@ -174,7 +174,7 @@
   --divider: rgba(17, 24, 39, 0.07);
   --ink: #111827;
   --ink-muted: #4b5563;
-  --ink-subtle: #87909c;
+  --ink-subtle: #646e7a;
   --selected: var(--ink);
   --on-selected: #ffffff;
   --accent: #2563eb;
