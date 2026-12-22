@@ -420,6 +420,7 @@
   .pb-wrap[data-layer-open="true"] {
     left: 0;
     right: 0;
+    z-index: calc(var(--z-chrome) + 8);
   }
   .dn-tl {
     width: 100%;

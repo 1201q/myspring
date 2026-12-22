@@ -1590,10 +1590,17 @@ export default function NationalPlayback({
           actionLabel="완료"
           onAction={onExitRegionSelectMode}
         >
-          <b>{areaFeature ? areaFeature.properties.label : `${name} 전체`}</b> ·{" "}
-          {areaFeature?.properties.kind === "si"
-            ? "하위 구 또는 다른 시군을 눌러 선택"
-            : "지도에서 시군구 또는 다른 시도를 눌러 선택"}
+          <span className="dn-mapnote-full">
+            <b>{areaFeature ? areaFeature.properties.label : `${name} 전체`}</b> ·{" "}
+            {areaFeature?.properties.kind === "si"
+              ? "하위 구 또는 다른 시군을 눌러 선택"
+              : "지도에서 시군구 또는 다른 시도를 눌러 선택"}
+          </span>
+          <span className="dn-mapnote-short">
+            {areaFeature?.properties.kind === "si"
+              ? "구·시군을 눌러 선택"
+              : "지도를 눌러 지역 선택"}
+          </span>
         </MapNote>
       )}
       {!regionSelectMode && data && !error && opens === 0 && closes === 0 && (

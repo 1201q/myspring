@@ -1497,6 +1497,9 @@
   color: var(--ink);
   font-weight: 700;
 }
+.dn-mapnote-short {
+  display: none;
+}
 
 .dn-rank-skel {
   display: grid;
@@ -1531,9 +1534,38 @@
 @media (max-width: 760px) {
   .dn-mapnote-wrap {
     top: calc(var(--edge-mobile) + var(--control-touch) + 52px);
+    left: var(--edge-mobile);
+    right: var(--edge-mobile);
+    transform: none;
+    max-width: none;
+    display: flex;
+    justify-content: center;
   }
   .dn-mapnote {
-    font-size: 13px;
+    max-width: 100%;
+    white-space: normal;
+    word-break: keep-all;
+    gap: 6px;
+    padding: 4px 4px 4px 12px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .dn-mapnote-full {
+    display: none;
+  }
+  .dn-mapnote-short {
+    display: inline;
+  }
+  .dn-mapnote > span {
+    min-width: 0;
+  }
+  .dn-mapnote > .dn-btn {
+    flex: none;
+    white-space: nowrap;
+    height: 24px;
+    border-radius: var(--radius-pill);
+    font-size: 11.5px;
   }
   /* Mobile typography & touch control floor */
   .dn-select {

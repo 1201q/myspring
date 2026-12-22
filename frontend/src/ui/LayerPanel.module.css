@@ -130,6 +130,9 @@
   display: grid;
   gap: 2px;
 }
+.body .sec:first-child {
+  padding-top: 4px;
+}
 .sec:last-child {
   border-bottom: 0;
   padding-bottom: 2px;
