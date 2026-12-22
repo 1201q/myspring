@@ -9,6 +9,7 @@ import { isFeatureCollection } from "../lib/geo";
 import { formatCount } from "../lib/format";
 import { useDismiss } from "../lib/useDismiss";
 import BottomSheet from "./BottomSheet";
+import BrandLogo from "./BrandLogo";
 import styles from "./FilterCapsule.module.css";
 import { useIsMobile } from "./useIsMobile";
 
@@ -41,13 +42,6 @@ type Props = {
   onSelectDong?: (feature: DongFeature) => void;
 };
 type Open = "region" | "category" | "dong" | null;
-
-const LOGO = (
-  <svg className={styles["sb-logo"]} viewBox="0 0 16 16" aria-hidden="true">
-    <circle className={styles.a} cx="5.5" cy="8" r="4" />
-    <circle className={styles.b} cx="10.5" cy="8" r="4" />
-  </svg>
-);
 
 /** 위 줄 SearchBar: 브랜드 · 지역(시도/시군구/일반구) · 업종 · 행정동 검색. */
 export default function FilterCapsule({
@@ -325,9 +319,8 @@ export default function FilterCapsule({
   return (
     <div className={styles["sb-wrap"]} data-open={open ? "true" : undefined} ref={root}>
       <div className={styles["dn-searchbar"]} role="group" aria-label="지역, 업종, 동 검색">
-        <span className={styles["sb-brand"]}>
-          {LOGO}
-          <span className={styles["sb-brand-name"]}>동네의 기록</span>
+        <span className={styles["sb-brand"]} title="On동네">
+          <BrandLogo className={styles["sb-logo"]} />
         </span>
         <button
           type="button"
