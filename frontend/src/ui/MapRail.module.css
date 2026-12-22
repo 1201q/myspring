@@ -107,6 +107,14 @@
   .ctl-stack,
   .ctl-stack[data-layer-open="true"] {
     right: var(--edge-mobile);
-    bottom: 104px;
+    bottom: 120px;
+  }
+  .ctl-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .ctl-btn svg {
+    width: 17px;
+    height: 17px;
   }
 }

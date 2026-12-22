@@ -355,11 +355,12 @@
     padding: 0 9px;
   }
   .sb-seg {
-    padding: 0 8px;
+    padding: 0 10px;
+    font-size: 13.5px;
     flex: none;
   }
   .sb-seg > span {
-    max-width: 108px;
+    max-width: 112px;
   }
   .sb-in-wrap {
     flex: 1;
@@ -368,5 +369,14 @@
   .sb-in {
     width: 100%;
     min-width: 0;
+    font-size: 15px;
+  }
+  .dn-region-sido button {
+    font-size: 13.5px;
+    min-height: 36px;
+  }
+  .dn-region-cells button {
+    height: 38px;
+    font-size: 13.5px;
   }
 }

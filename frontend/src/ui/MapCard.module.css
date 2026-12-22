@@ -121,10 +121,24 @@
     left: 12px !important;
     right: 12px;
     top: auto !important;
-    bottom: 102px !important;
+    bottom: 118px !important;
     width: auto;
+    padding: 16px;
+    font-size: 13.5px;
+    line-height: 19px;
     border-radius: var(--radius-xl);
-    max-height: calc(100dvh - 220px);
+    max-height: calc(100dvh - 236px);
+  }
+  .card.pinned .top {
+    font-size: 12px;
+  }
+  .card.pinned .title {
+    font-size: 17px;
+    line-height: 23px;
+  }
+  .card.pinned :global(.dn-kv) {
+    font-size: 13.5px;
+    line-height: 19px;
   }
 }
 .swatch {
