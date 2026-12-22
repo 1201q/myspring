@@ -2,6 +2,8 @@ import { planCamera, type CameraState } from "./mapCamera";
 import type { DockKey, FillKey, LayerKey } from "../../ui/layers";
 import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
 import { buildDongReport } from "../dong/dongReport";
+import { buildDongSemasSummary } from "../dong/semasStores";
+import { useSemasStores } from "../dong/useSemasStores";
 import { useDongInfraSummary } from "../dong/useDongInfraSummary";
 import DongReportDrawer from "../dong/DongReportDrawer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -393,6 +395,7 @@ export default function NationalPlayback({
     return displayCategoryById(category)?.name ?? category;
   }, [category]);
   const population = usePopulation(showPopulation || showDongs || !!reportDongCode, regionId);
+  const semasStores = useSemasStores(!!reportDongCode, regionId, dong.boundaries);
   const populationMonth = formatMonth(currentMonth).replace(".", "-");
   const populationMonthIndex = population.data?.months.indexOf(populationMonth) ?? -1;
   const populationFeatures = useMemo(() => {
@@ -1149,6 +1152,16 @@ export default function NationalPlayback({
       categoryId: category,
     });
   }, [reportDongCode, reportBoundaries, permitMetrics.data, population.data, name, category]);
+  const dongSemas = useMemo(() => {
+    if (!reportDongCode || !reportBoundaries || !semasStores.data) return null;
+    return buildDongSemasSummary({
+      dongCode: reportDongCode,
+      regionName: name,
+      boundaries: reportBoundaries,
+      semas: semasStores.data,
+      population: population.data,
+    });
+  }, [reportDongCode, reportBoundaries, semasStores.data, population.data, name]);
   const infra = useDongInfraSummary(reportDongFeature, regionId);
   const openDongReport = useCallback((code: string) => {
     setPlaying(false);
@@ -1679,6 +1692,8 @@ export default function NationalPlayback({
           onSelectCategory={changeCategory}
           onFocusDong={focusReportDong}
           onClose={() => setReportDongCode(null)}
+          semas={dongSemas}
+          semasLoading={semasStores.loading}
           infra={infra.summary}
           infraLoading={infra.loading}
         />

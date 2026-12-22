@@ -66,6 +66,17 @@ tasks.register('exportPermitMetrics', JavaExec) {
     }
 }
 
+tasks.register('exportSemasStores', JavaExec) {
+    group = 'application'
+    description = 'Pre-aggregate nationwide SEMAS quarterly store snapshots per administrative dong.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.example.permitmap.map.NationalSemasStoresExporter'
+    maxHeapSize = '2g'
+    ['csv-dir', 'dong-dir', 'out-dir', 'as-of'].each { key ->
+        if (project.hasProperty(key)) args "--${key}=${project.property(key)}"
+    }
+}
+
 tasks.register('auditRestaurantSample', JavaExec) {
 	group = 'verification'
 	description = 'Validate the local Seoul restaurant sample without starting Spring or a database.'

@@ -5,6 +5,7 @@ import { MiniBars, SplitBar } from "../../ui/parts";
 import { formatMonth } from "../playback/playbackSeries";
 import type { DongDetail } from "./dongStatistics";
 import type { DongInfraSummary } from "./useDongInfraSummary";
+import type { DongSemasSummary } from "./semasStores";
 import { MIN_DENSITY_POPULATION, MIN_SURVIVAL_COHORT, MIN_TURNOVER_ACTIVE } from "./permitMetrics";
 import type { DongReportCategoryRow, DongReportModel } from "./dongReport";
 import styles from "./DongReportDrawer.module.css";
@@ -63,6 +64,8 @@ export default function DongReportDrawer({
   onSelectCategory,
   onFocusDong,
   onClose,
+  semas,
+  semasLoading,
   infra,
   infraLoading,
 }: {
@@ -76,6 +79,8 @@ export default function DongReportDrawer({
   onSelectCategory: (categoryId: string) => void;
   onFocusDong: () => void;
   onClose: () => void;
+  semas: DongSemasSummary | null;
+  semasLoading: boolean;
   infra: DongInfraSummary | null;
   infraLoading: boolean;
 }) {
@@ -546,6 +551,9 @@ export default function DongReportDrawer({
                 </div>
               </section>
 
+              {/* 2.5 SEMAS All-Store Snapshot (including non-permitted sectors) */}
+              <SemasSection semas={semas} loading={semasLoading} />
+
               {/* 3. Recent 12-Month Flow */}
               {detail && detail.months.length > 0 && (
                 <section className={styles.section}>
@@ -622,6 +630,12 @@ export default function DongReportDrawer({
                 {report.demographics && (
                   <span>
                     배후 수요: 행정안전부 주민등록 인구통계 ({report.demographics.month} 기준).
+                  </span>
+                )}
+                {semas && (
+                  <span>
+                    전체 상가 스냅샷: 소상공인시장진흥공단 상가(상권)정보 ({semas.asOfMonth} 분기
+                    기준) · 인허가 시계열과 별도 집계(합산 금지).
                   </span>
                 )}
               </footer>
@@ -803,5 +817,129 @@ function InfraCard({ label, count, names }: { label: string; count: number; name
         {names.length > 0 ? names.join(", ") : "동 경계 내 없음"}
       </div>
     </div>
+  );
+}
+
+const SEMAS_SEGMENT_COLORS = [
+  "#3182f6",
+  "#22c3a0",
+  "#f59e0b",
+  "#8b5cf6",
+  "#ec4899",
+  "#64748b",
+] as const;
+
+function SemasSection({ semas, loading }: { semas: DongSemasSummary | null; loading: boolean }) {
+  if (!loading && !semas) return null;
+
+  const topMajors = semas ? semas.majors.filter((m) => m.count > 0).slice(0, 5) : [];
+  const otherCount = semas
+    ? semas.majors.slice(5).reduce((sum, m) => sum + m.count, 0)
+    : 0;
+  const segments = semas
+    ? [
+        ...topMajors.map((m, i) => ({
+          id: m.id,
+          name: m.name,
+          count: m.count,
+          share: m.share,
+          color: SEMAS_SEGMENT_COLORS[i],
+        })),
+        ...(otherCount > 0
+          ? [
+              {
+                id: "other",
+                name: "기타",
+                count: otherCount,
+                share: semas.total > 0 ? (otherCount / semas.total) * 100 : 0,
+                color: SEMAS_SEGMENT_COLORS[5],
+              },
+            ]
+          : []),
+      ]
+    : [];
+
+  return (
+    <section className={styles.section}>
+      <div className={styles.sectionHead}>
+        <h3>전체 영업 상가 구성 (소진공)</h3>
+        <span>{semas ? `${semas.asOfMonth} 분기 · 비인허가 포함` : "불러오는 중…"}</span>
+      </div>
+      {loading || !semas ? (
+        <p className={styles.kpiSub}>소진공 전국 상가 스냅샷을 불러오는 중…</p>
+      ) : (
+        <div className={styles.panelBox}>
+          <div className={styles.kpiTop}>
+            <span>
+              전체 영업 상가 <b className="dn-num" style={{ color: "var(--ink)", fontSize: 15, marginLeft: 4 }}>{formatCount(semas.total)}곳</b>
+            </span>
+            {semas.rankInDistrict && (
+              <span className={`${styles.kpiRank} dn-num`}>
+                구 {semas.rankInDistrict.at}위/{semas.rankInDistrict.of}
+              </span>
+            )}
+          </div>
+          <div className={`${styles.kpiBench} dn-num`} style={{ borderTop: 0, paddingTop: 0 }}>
+            <BenchLine
+              label={`인구 천명당 ${semas.densityPer1000 !== null ? `${semas.densityPer1000.toFixed(1)}곳` : "—"} · ${semas.districtLabel}`}
+              value={
+                semas.districtDensityPer1000 !== null
+                  ? `${semas.districtDensityPer1000.toFixed(1)}`
+                  : "—"
+              }
+              diff={formatSignedDiff(semas.densityPer1000, semas.districtDensityPer1000, "")}
+            />
+            <BenchLine
+              label={`${semas.regionLabel} 평균 천명당`}
+              value={
+                semas.regionDensityPer1000 !== null
+                  ? `${semas.regionDensityPer1000.toFixed(1)}곳`
+                  : "—"
+              }
+              diff={formatSignedDiff(semas.densityPer1000, semas.regionDensityPer1000, "")}
+            />
+          </div>
+
+          {segments.length > 0 && (
+            <>
+              <div className={styles.semasBar} role="img" aria-label="소진공 10대 업종 구성비">
+                {segments.map((seg) => (
+                  <div
+                    key={seg.id}
+                    className={styles.semasBarSeg}
+                    style={{ width: `${seg.share}%`, background: seg.color }}
+                    title={`${seg.name} ${formatCount(seg.count)}곳 (${seg.share.toFixed(1)}%)`}
+                  />
+                ))}
+              </div>
+              <div className={`${styles.semasLegend} dn-num`}>
+                {segments.map((seg) => (
+                  <span key={seg.id} className={styles.semasLegendItem}>
+                    <i className={styles.semasDot} style={{ background: seg.color }} />
+                    {seg.name} {seg.share.toFixed(0)}%
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
+
+          <div>
+            <p className="dn-sechead" style={{ marginBottom: 6 }}>
+              비인허가 핵심 업종
+              <small>의류·소매·학원·부동산 등</small>
+            </p>
+            <div className={`${styles.semasFocusGrid} dn-num`}>
+              {semas.nonPermit.map((item) => (
+                <div key={item.id} className={styles.semasFocusCard}>
+                  <label>{item.name}</label>
+                  <strong>{formatCount(item.count)}곳</strong>
+                  <span>{item.share >= 0.5 ? `${item.share.toFixed(1)}%` : "<0.5%"}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
