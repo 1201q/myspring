@@ -1,5 +1,5 @@
 // One 읍·면·동 of the population layer in a map card (design system: MapCard).
-import { Users } from "lucide-react";
+import { FileBarChart2, Users } from "lucide-react";
 import MapCard from "../../ui/MapCard";
 import type { CardPoint } from "../../ui/MapCard";
 import cardStyles from "../../ui/MapCard.module.css";
@@ -29,6 +29,7 @@ export default function PopulationCard({
   colors,
   point,
   pinned,
+  onOpenReport,
   onClose,
 }: {
   name: string;
@@ -42,6 +43,7 @@ export default function PopulationCard({
   colors: string[];
   point: CardPoint;
   pinned: boolean;
+  onOpenReport?: () => void;
   onClose: () => void;
 }) {
   const value = populationValue(row, previous, metric);
@@ -210,6 +212,17 @@ export default function PopulationCard({
           )}
           {row.aggregated && (
             <p className={cardStyles.note}>현재 경계에 맞춰 여러 행정동의 자료를 합산했습니다.</p>
+          )}
+          {pinned && onOpenReport && (
+            <button
+              type="button"
+              className="dn-btn"
+              style={{ width: "100%" }}
+              onClick={onOpenReport}
+            >
+              <FileBarChart2 size={14} aria-hidden="true" />
+              동네 상권 리포트 보기
+            </button>
           )}
         </>
       )}

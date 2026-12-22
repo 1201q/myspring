@@ -1,7 +1,7 @@
 // 동별 분석 in the three places (design system: InfoDock, MapCard, RankPanel): the legend in the
 // dock, one dong in the map card, and the ranked list in the rank panel.
 import { createPortal } from "react-dom";
-import { Map as MapIcon } from "lucide-react";
+import { FileBarChart2, Map as MapIcon } from "lucide-react";
 import dockStyles from "../../ui/DockContent.module.css";
 import cardStyles from "../../ui/MapCard.module.css";
 import MapCard from "../../ui/MapCard";
@@ -302,6 +302,7 @@ export function DongCard({
   detail,
   point,
   pinned,
+  onOpenReport,
   onClose,
 }: {
   row: DongRow;
@@ -317,6 +318,7 @@ export function DongCard({
   detail: DongDetail | null;
   point: CardPoint;
   pinned: boolean;
+  onOpenReport?: () => void;
   onClose: () => void;
 }) {
   const net = row.open - row.close;
@@ -481,6 +483,17 @@ export function DongCard({
             {detail.months.length > 1 && <span>{formatMonth(currentMonth)}</span>}
           </div>
         </div>
+      )}
+      {pinned && onOpenReport && (
+        <button
+          type="button"
+          className="dn-btn"
+          style={{ width: "100%" }}
+          onClick={onOpenReport}
+        >
+          <FileBarChart2 size={14} aria-hidden="true" />
+          동네 상권 리포트 보기
+        </button>
       )}
     </MapCard>
   );

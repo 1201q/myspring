@@ -1,5 +1,9 @@
 import { planCamera, type CameraState } from "./mapCamera";
-import type { DockKey, LayerKey } from "../../ui/layers";
+import type { DockKey, FillKey, LayerKey } from "../../ui/layers";
+import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
+import { buildDongReport } from "../dong/dongReport";
+import { useDongInfraSummary } from "../dong/useDongInfraSummary";
+import DongReportDrawer from "../dong/DongReportDrawer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   usePlaybackOverlays,
@@ -92,6 +96,8 @@ import {
 } from "../sgis/sgisGrid";
 
 type Props = {
+  initialUrl?: InitialUrlState;
+  activeFillLayer?: FillKey | null;
   activeLayer: DockKey | null;
   showFill: boolean;
   layerStyles?: LayerStyles;
@@ -166,6 +172,8 @@ function progressLabel(value: LoadProgress, name: string): { text: string; perce
   };
 }
 export default function NationalPlayback({
+  initialUrl,
+  activeFillLayer = null,
   activeLayer,
   showFill,
   layerStyles = DEFAULT_LAYER_STYLES,
@@ -234,12 +242,19 @@ export default function NationalPlayback({
     retry,
     retryBoundaries,
     retrySigungu,
-  } = usePlaybackData();
+  } = usePlaybackData(
+    initialUrl
+      ? { regionId: initialUrl.regionId, monthIndex: initialUrl.monthIndex }
+      : undefined,
+  );
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
-  const [unit, setUnit] = useState(1);
+  const [unit, setUnit] = useState(initialUrl?.unit ?? 1);
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
-  const [dongMetric, setDongMetric] = useState<DongMetric>("net");
+  const [dongMetric, setDongMetric] = useState<DongMetric>(initialUrl?.dongMetric ?? "net");
+  const [reportDongCode, setReportDongCode] = useState<string | null>(
+    initialUrl?.reportDongCode ?? null,
+  );
   useEffect(() => {
     onDongSequentialChange?.(dongMetric !== "net");
   }, [dongMetric, onDongSequentialChange]);
@@ -247,7 +262,11 @@ export default function NationalPlayback({
   // 지도 카드(MapCard): 동·읍면동·격자를 가리키면 미리보기, 누르면 고정.
   const [card, setCard] = useState<PlaceCard | null>(null);
   // 재생 지역 안에서 고른 시군구. 지역 id로 묶여 있어 지역을 바꾸면 풀립니다.
-  const [area, setArea] = useState<{ code: string; regionId: string } | null>(null);
+  const [area, setArea] = useState<{ code: string; regionId: string } | null>(() =>
+    initialUrl?.areaCode
+      ? { code: initialUrl.areaCode, regionId: initialUrl.regionId }
+      : null,
+  );
   // 지역 시트에서 포인터나 포커스가 있는 시군구. 지도에서 배경색+보더로 강조합니다.
   const [previewArea, setPreviewArea] = useState<string | null>(null);
   const [regionSheet, setRegionSheet] = useState<{ open: boolean; drilledCode: string | null }>({
@@ -288,6 +307,7 @@ export default function NationalPlayback({
       onClearSelection();
       setArea(null);
       setPreviewArea(null);
+      setReportDongCode(null);
       selectRegion(id);
       onRegionChange(id);
     },
@@ -353,21 +373,26 @@ export default function NationalPlayback({
   // 동별 Worker가 시군구 필터용 점 배정도 하므로, 둘 중 하나만 필요해도 돌립니다.
   const dongCardCode =
     card?.kind === "dong" && card.regionId === regionId && showDongs ? card.code : null;
+  const detailTargetDong = dongCardCode ?? reportDongCode;
   const dong = useDongStatistics(
-    showDongs || !!areaCode,
+    showDongs || !!areaCode || !!reportDongCode,
     data,
     from,
     currentMonth,
     codes,
-    dongCardCode,
+    detailTargetDong,
     includeTemporary,
   );
-  const permitMetrics = usePermitMetrics(showDongs, regionId, dong.boundaries);
+  const permitMetrics = usePermitMetrics(
+    showDongs || !!reportDongCode,
+    regionId,
+    dong.boundaries,
+  );
   const scopeLabel = useMemo(() => {
     if (!category) return "전체 업종";
     return displayCategoryById(category)?.name ?? category;
   }, [category]);
-  const population = usePopulation(showPopulation || showDongs, regionId);
+  const population = usePopulation(showPopulation || showDongs || !!reportDongCode, regionId);
   const populationMonth = formatMonth(currentMonth).replace(".", "-");
   const populationMonthIndex = population.data?.months.indexOf(populationMonth) ?? -1;
   const populationFeatures = useMemo(() => {
@@ -1105,6 +1130,74 @@ export default function NationalPlayback({
                 : formatLedgerMetric(dongMetric, topRankedDong.metricValue!),
           }
         : null;
+  const reportBoundaries = dong.boundaries ?? population.boundaries;
+  const reportDongFeature = useMemo(
+    () =>
+      reportDongCode && reportBoundaries
+        ? (reportBoundaries.features.find((f) => f.properties.code === reportDongCode) ?? null)
+        : null,
+    [reportDongCode, reportBoundaries],
+  );
+  const dongReport = useMemo(() => {
+    if (!reportDongCode || !reportBoundaries || !permitMetrics.data) return null;
+    return buildDongReport({
+      dongCode: reportDongCode,
+      regionName: name,
+      boundaries: reportBoundaries,
+      metrics: permitMetrics.data,
+      population: population.data,
+      categoryId: category,
+    });
+  }, [reportDongCode, reportBoundaries, permitMetrics.data, population.data, name, category]);
+  const infra = useDongInfraSummary(reportDongFeature, regionId);
+  const openDongReport = useCallback((code: string) => {
+    setPlaying(false);
+    setCard(null);
+    setReportDongCode(code);
+  }, []);
+  const focusReportDong = useCallback(() => {
+    if (!reportDongFeature || !map) return;
+    const [west, south, east, north] = ringBounds(
+      polygonsOf(reportDongFeature.geometry).map(([shell]) => shell),
+    );
+    map.fitBounds(
+      [
+        [west, south],
+        [east, north],
+      ],
+      { padding: 140, maxZoom: 14, duration: 500 },
+    );
+  }, [reportDongFeature, map]);
+  // Sync shareable URL query parameters whenever key exploration state changes.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const search = buildUrlSearch({
+      regionId,
+      areaCode,
+      category,
+      monthIndex: displayedMonth,
+      unit,
+      dongMetric,
+      fillLayer: activeFillLayer,
+      includeTemporary,
+      reportDongCode,
+    });
+    const nextUrl = `${window.location.pathname}${search}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [
+    regionId,
+    areaCode,
+    category,
+    displayedMonth,
+    unit,
+    dongMetric,
+    activeFillLayer,
+    includeTemporary,
+    reportDongCode,
+  ]);
   const statColors = palette.stat.map(rgb);
   const placeCard =
     card?.kind === "dong" && dongSelection && showDongs ? (
@@ -1122,6 +1215,7 @@ export default function NationalPlayback({
         detail={dong.detail}
         point={card.point}
         pinned={card.pinned}
+        onOpenReport={() => openDongReport(dongSelection.code)}
         onClose={() => setCard(null)}
       />
     ) : card?.kind === "population" && populationSelection && showPopulation ? (
@@ -1136,6 +1230,7 @@ export default function NationalPlayback({
         colors={statColors}
         point={card.point}
         pinned={card.pinned}
+        onOpenReport={() => openDongReport(populationSelection.code)}
         onClose={() => setCard(null)}
       />
     ) : card?.kind === "grid" && sgisGrid ? (
@@ -1230,6 +1325,8 @@ export default function NationalPlayback({
             pinned: true,
           });
         });
+      } else {
+        setReportDongCode(feature.properties.code);
       }
       map.fitBounds(
         [
@@ -1570,6 +1667,22 @@ export default function NationalPlayback({
           dongDock,
         )}
       {placeCard}
+      {reportDongCode && (
+        <DongReportDrawer
+          report={dongReport}
+          loading={!dongReport && !permitMetrics.error}
+          error={permitMetrics.error || undefined}
+          detail={dong.detail}
+          currentMonth={currentMonth}
+          period={period}
+          selectedCategory={category}
+          onSelectCategory={changeCategory}
+          onFocusDong={focusReportDong}
+          onClose={() => setReportDongCode(null)}
+          infra={infra.summary}
+          infraLoading={infra.loading}
+        />
+      )}
       {regionSelectMode && (
         <MapNote
           secondaryLabel={

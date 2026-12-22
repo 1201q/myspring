@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import styles from "./App.module.css";
 import BusinessPopup from "./BusinessPopup";
@@ -23,10 +23,12 @@ import { useTheme, useMapTheme } from "./useMapTheme";
 import { useGeolocation } from "./useGeolocation";
 import { usePanelLayout } from "./usePanelLayout";
 import { useLayerSettings } from "./useLayerSettings";
+import { parseUrlState } from "../lib/urlState";
 
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
 
 export default function App() {
+  const initialUrl = useMemo(() => parseUrlState(window.location.search), []);
   const { theme, toggleTheme } = useTheme();
   const { container, mapInstance, mapError, setMapError, zoom } = useMapInstance(theme);
   const { locating, locateMe, gpsTarget, gpsError, dismissGpsError } = useGeolocation(
@@ -50,7 +52,10 @@ export default function App() {
     setDockBody,
     dockPortal,
     muteFill,
-  } = useLayerSettings();
+  } = useLayerSettings({
+    fillLayer: initialUrl.fillLayer,
+    includeTemporary: initialUrl.includeTemporary,
+  });
   const panels = usePanelLayout(layers);
   const { hoverLocation, pinLocation, clearSelection, pointActive, popup } = useBusinessSelection(
     mapInstance,
@@ -61,10 +66,11 @@ export default function App() {
   useMapTheme(mapInstance, theme, showElevation, setMapError);
 
   const [playbackRegionVersion, setPlaybackRegionVersion] = useState(0);
-  const [playbackRegionId, setPlaybackRegionId] = useState("seoul");
-  const [areaCode, setAreaCode] = useState<string | null>(null);
-  const [playbackMonth, setPlaybackMonth] = useState<number | null>(null);
-  const [category, setCategory] = useState("");
+  const [playbackRegionId, setPlaybackRegionId] = useState(initialUrl.regionId);
+  const [areaCode, setAreaCode] = useState<string | null>(initialUrl.areaCode);
+  const [playbackMonth, setPlaybackMonth] = useState<number | null>(initialUrl.monthIndex);
+  const [category, setCategory] = useState(initialUrl.category);
+  const activeFillLayer = FILL_KEYS.find((key) => layers[key]) ?? null;
   const [mapLoading, setMapLoading] = useState(false);
   const [regionSelectMode, setRegionSelectMode] = useState(false);
   const showLoadLine = useDelayedLoading(mapLoading);
@@ -212,6 +218,8 @@ export default function App() {
               }
             >
               <NationalPlayback
+                initialUrl={initialUrl}
+                activeFillLayer={activeFillLayer}
                 activeLayer={activeDockTab === "subway" ? null : activeDockTab}
                 showFill={FILL_KEYS.some((key) => layers[key])}
                 layerStyles={layerStyles}

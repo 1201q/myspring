@@ -16,9 +16,9 @@ const initialProgress: LoadProgress = {
   total: 0,
 };
 
-export function usePlaybackData() {
+export function usePlaybackData(initial?: { regionId?: string; monthIndex?: number | null }) {
   const [regions, setRegions] = useState<Region[]>([]);
-  const [regionId, setRegionId] = useState("seoul");
+  const [regionId, setRegionId] = useState(initial?.regionId || "seoul");
   const [boundaries, setBoundaries] = useState<RegionBoundaries | null>(null);
   const [boundaryError, setBoundaryError] = useState("");
   const [boundaryAttempt, setBoundaryAttempt] = useState(0);
@@ -27,7 +27,7 @@ export function usePlaybackData() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [progress, setProgress] = useState<LoadProgress>(initialProgress);
-  const [month, setMonth] = useState<number | null>(null);
+  const [month, setMonth] = useState<number | null>(initial?.monthIndex ?? null);
   const [sigungu, setSigungu] = useState<{ regionId: string; data: SigunguBoundaries } | null>(
     null,
   );
