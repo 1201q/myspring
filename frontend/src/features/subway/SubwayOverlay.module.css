@@ -377,3 +377,51 @@
   height: 12px;
   stroke-width: 1.75;
 }
+
+@media (max-width: 760px) {
+  /* Match MapCard/MapPopup on mobile: no hover preview, pinned card docked above playback bar. */
+  .station-preview {
+    display: none !important;
+  }
+  .station-shell {
+    position: fixed !important;
+    transform: none !important;
+    will-change: auto;
+    top: auto !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: 122px !important;
+    max-width: none !important;
+    z-index: calc(var(--z-chrome) + 5);
+  }
+  .station-shell :global(.maplibregl-popup-content) {
+    width: 100%;
+  }
+  .station {
+    width: auto;
+    max-height: calc(100dvh - 236px);
+    overflow-y: auto;
+    padding: 16px;
+    font-size: 13.5px;
+    line-height: 19px;
+    border-radius: var(--radius-xl);
+  }
+  .station h3 {
+    font-size: 17px;
+    line-height: 23px;
+  }
+  .station dl {
+    font-size: 13.5px;
+    line-height: 19px;
+  }
+  .station a {
+    font-size: 13px;
+  }
+  .eyebrow {
+    font-size: 12px;
+  }
+  .months-at {
+    font-size: 10.5px;
+    line-height: 13px;
+  }
+}

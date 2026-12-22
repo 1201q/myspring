@@ -277,10 +277,21 @@
     top: auto !important;
     right: 12px;
     left: 12px !important;
-    bottom: 102px;
+    bottom: 122px;
     width: auto !important;
-    max-height: calc(100dvh - 220px) !important;
+    max-height: calc(100dvh - 236px) !important;
     transform: none !important;
+  }
+  .detail dl {
+    font-size: 13.5px;
+    line-height: 19px;
+  }
+  .result-name {
+    font-size: 14.5px;
+    line-height: 20px;
+  }
+  .result-body > span:not(.result-name) {
+    font-size: 12.5px;
   }
   .selection-popup.is-positioned .detail {
     position: static;

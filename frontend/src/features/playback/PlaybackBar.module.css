@@ -420,6 +420,7 @@
   .pb-wrap[data-layer-open="true"] {
     left: 0;
     right: 0;
+    z-index: calc(var(--z-chrome) + 8);
   }
   .dn-tl {
     width: 100%;
@@ -451,38 +452,48 @@
     gap: 8px;
   }
   .tl-mhead .tl-play {
-    width: 30px;
-    height: 30px;
+    width: 38px;
+    height: 38px;
+  }
+  .tl-mhead .tl-play svg {
+    width: 14px;
+    height: 14px;
   }
   .tl-mhead .tl-date {
-    padding: 2px 4px;
+    padding: 3px 5px;
     margin: 0;
   }
   .tl-mhead .tl-date b {
-    font-size: 14.5px;
+    font-size: 16px;
   }
   .tl-mhead .cnt {
     margin-left: auto;
-    font-size: 11.5px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 600;
     display: flex;
-    gap: 7px;
+    gap: 8px;
   }
   .tl-mhead .cnt i {
     font-style: normal;
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 4px;
   }
   .tl-mhead .tl-unit-one {
     display: inline-flex;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12.5px;
   }
   .tl-scrub {
-    height: 42px;
+    height: 46px;
     min-width: 0;
   }
   .tl-track,
   .dn-spark {
-    height: 28px;
+    height: 30px;
+  }
+  .tl-ticks {
+    font-size: 10.5px;
   }
 }

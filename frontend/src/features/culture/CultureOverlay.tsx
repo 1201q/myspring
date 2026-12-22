@@ -2,20 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
 import { Landmark } from "lucide-react";
-import type { Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
+import type { Map as LibreMap } from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
 import { createPolygonLocator } from "../../lib/geo";
-import { MAP_PALETTE, type Theme } from "../../lib/theme";
-import {
-  DEFAULT_LAYER_STYLES,
-  POI_LABEL_OFFSET,
-  POI_SIZE_SCALE,
-  type PoiStyle,
-} from "../../ui/layerStyles";
-import { createPoiMarkerImage } from "../../ui/poiCanvas";
-import { CULTURE_POINTS_ID } from "./cultureLayers";
-import MapCard, { type CardPoint } from "../../ui/MapCard";
+import type { Theme } from "../../lib/theme";
+import { DEFAULT_LAYER_STYLES, type PoiStyle } from "../../ui/layerStyles";
+import { POI_LAYERS } from "../poi/poiLayers";
+import { usePoiMapLayer } from "../poi/usePoiMapLayer";
+import MapCard from "../../ui/MapCard";
 import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
@@ -30,12 +25,6 @@ type Facility = {
   index?: number;
 };
 type CultureData = FeatureCollection<Point, Facility> & { referenceDate: string };
-
-const SOURCE_ID = "culture-facilities";
-const LABELS_ID = "culture-facility-labels";
-const MARKER_ID = "culture-facility-marker";
-const POINT_ZOOM = 8;
-const NAME_ZOOM = 14;
 
 type Props = {
   muted: boolean;
@@ -56,11 +45,6 @@ export default function CultureOverlay({
   areaName,
   poiStyle = DEFAULT_LAYER_STYLES.culture,
 }: Props) {
-  const [selection, setSelection] = useState<{
-    point: CardPoint;
-    facilities: Facility[];
-    pinned: boolean;
-  } | null>(null);
   const [data, setData] = useState<CultureData | null>(null);
   const [category, setCategory] = useState("");
   const categories = useMemo(
@@ -115,125 +99,17 @@ export default function CultureOverlay({
     return () => controller.abort();
   }, [data, failed]);
 
-  useEffect(() => {
-    if (!map || !visible) return;
-    const palette = MAP_PALETTE[theme];
-    const fill = palette.mark[poiStyle.color] ?? palette.cultureHex;
-    const marker = createPoiMarkerImage(poiStyle.shape, fill, palette.mapLandHex, { size: 18 });
-    if (!marker) return;
-    map.addImage(MARKER_ID, marker, { pixelRatio: 2 });
-    map.addSource(SOURCE_ID, { type: "geojson", data: visible });
-    const scale = POI_SIZE_SCALE[poiStyle.size];
-    map.addLayer({
-      id: CULTURE_POINTS_ID,
-      type: "symbol",
-      source: SOURCE_ID,
-      minzoom: POINT_ZOOM,
-      layout: {
-        "icon-image": MARKER_ID,
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
-        "icon-size": [
-          "interpolate",
-          ["linear"],
-          ["zoom"],
-          POINT_ZOOM,
-          0.45 * scale,
-          14,
-          0.77 * scale,
-        ],
-      },
-    });
-    map.addLayer({
-      id: LABELS_ID,
-      type: "symbol",
-      source: SOURCE_ID,
-      minzoom: NAME_ZOOM,
-      layout: {
-        visibility: poiStyle.showLabel ? "visible" : "none",
-        "text-field": ["get", "name"],
-        "text-font": ["Noto Sans Regular"],
-        "text-size": 11,
-        "text-max-width": 8,
-        "text-padding": 4,
-        "text-anchor": "top",
-        "text-offset": [0, POI_LABEL_OFFSET[poiStyle.size]],
-      },
-      paint: {
-        "text-color": palette.inkMutedHex,
-        "text-halo-color": palette.mapLandHex,
-        "text-halo-width": 1.5,
-      },
-    });
+  const { selection, closeSelection, fill } = usePoiMapLayer<Facility>({
+    map,
+    layer: POI_LAYERS.culture,
+    data: visible,
+    category,
+    theme,
+    poiStyle,
+    muted,
+  });
 
-    const close = () => setSelection(null);
-    const leave = () => {
-      map.getCanvas().style.cursor = "";
-      setSelection((current) => (current?.pinned ? current : null));
-    };
-    const show = (event: MapLayerMouseEvent) => {
-      const pinned = event.type === "click";
-      if (map.isMoving()) {
-        if (!pinned) leave();
-        return;
-      }
-      const shown = new Set<string | number>();
-      const facilities: Facility[] = [];
-      for (const feature of event.features ?? []) {
-        if (feature.id !== undefined) {
-          if (shown.has(feature.id)) continue;
-          shown.add(feature.id);
-        }
-        facilities.push(feature.properties as Facility);
-      }
-      if (!facilities.length) {
-        if (!pinned) leave();
-        return;
-      }
-      map.getCanvas().style.cursor = "pointer";
-      setSelection((current) =>
-        current?.pinned && !pinned
-          ? current
-          : { point: { x: event.point.x, y: event.point.y }, facilities, pinned },
-      );
-    };
-    map.on("mousemove", CULTURE_POINTS_ID, show);
-    map.on("mouseleave", CULTURE_POINTS_ID, leave);
-    map.on("click", CULTURE_POINTS_ID, show);
-    map.on("movestart", close);
-    return () => {
-      close();
-      map.getCanvas().style.cursor = "";
-      map.off("movestart", close);
-      map.off("mousemove", CULTURE_POINTS_ID, show);
-      map.off("mouseleave", CULTURE_POINTS_ID, leave);
-      map.off("click", CULTURE_POINTS_ID, show);
-      if (map.getLayer(LABELS_ID)) map.removeLayer(LABELS_ID);
-      if (map.getLayer(CULTURE_POINTS_ID)) map.removeLayer(CULTURE_POINTS_ID);
-      if (map.getSource(SOURCE_ID)) map.removeSource(SOURCE_ID);
-      if (map.hasImage(MARKER_ID)) map.removeImage(MARKER_ID);
-    };
-  }, [map, theme, visible, poiStyle]);
-
-  useEffect(() => {
-    const filter = category ? (["==", ["get", "category"], category] as const) : null;
-    if (map?.getLayer(CULTURE_POINTS_ID)) {
-      map.setFilter(CULTURE_POINTS_ID, filter as never);
-    }
-    if (map?.getLayer(LABELS_ID)) {
-      map.setFilter(LABELS_ID, filter as never);
-    }
-  }, [map, theme, visible, category, poiStyle]);
-
-  useEffect(() => {
-    const dim = muted && !selection;
-    if (map?.getLayer(CULTURE_POINTS_ID))
-      map.setPaintProperty(CULTURE_POINTS_ID, "icon-opacity", dim ? 0.45 : 0.75);
-    if (map?.getLayer(LABELS_ID))
-      map.setPaintProperty(LABELS_ID, "text-opacity", dim ? 0.55 : 1);
-  }, [map, visible, theme, muted, selection, poiStyle]);
-
-  const first = selection?.facilities[0];
+  const first = selection?.items[0];
   const referenceDate = formatDate(data?.referenceDate ?? null);
   return (
     <>
@@ -243,13 +119,13 @@ export default function CultureOverlay({
           layer={`문화시설 · ${referenceDate}`}
           title={first.name}
           sub={first.category}
-          swatch={MAP_PALETTE[theme].mark[poiStyle.color] ?? MAP_PALETTE[theme].cultureHex}
+          swatch={fill}
           swatchShape={poiStyle.shape}
           point={selection.point}
           pinned={selection.pinned}
-          onClose={selection.pinned ? () => setSelection(null) : undefined}
+          onClose={selection.pinned ? closeSelection : undefined}
         >
-          {selection.facilities.map((facility, i) => (
+          {selection.items.map((facility, i) => (
             <div key={i} className={parts.stack}>
               {i > 0 && (
                 <>
@@ -304,7 +180,7 @@ export default function CultureOverlay({
                 options={categories.map((value) => ({ value, label: value || "전체" }))}
                 value={category}
                 onChange={(value) => {
-                  setSelection(null);
+                  closeSelection();
                   setCategory(value);
                 }}
               />

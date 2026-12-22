@@ -56,9 +56,13 @@
 }
 @media (max-width: 760px) {
   .legend {
-    top: 105px;
+    top: 110px;
     left: 12px;
     bottom: auto;
+    font-size: 12px;
+  }
+  .tabs button {
+    font-size: 12.5px;
   }
   .legend[data-rank-open="true"] {
     left: 12px;

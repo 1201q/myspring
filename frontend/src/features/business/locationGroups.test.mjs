@@ -50,3 +50,24 @@ test("keeps only points inside the selected 시군구 when area flags are given"
     0,
   );
 });
+
+test("개업·폐업 토글을 위치별 업체 목록에 적용하고 원래 구역 필터 인덱스를 유지한다", () => {
+  const open = points([[127, 37, 1, 0, 10]]);
+  const close = points([
+    [127, 37, 1, 0, 20],
+    [127, 37, 1, 0, 30],
+  ]);
+  const ids = (visible) =>
+    groupLocations(
+      [open, close],
+      1,
+      1,
+      [0],
+      [new Float32Array([1]), new Float32Array([0, 1])],
+      visible,
+    ).get(locationKey(127, 37))?.ids ?? [];
+  assert.deepEqual(ids([true, true]), [10, 30]);
+  assert.deepEqual(ids([true, false]), [10]);
+  assert.deepEqual(ids([false, true]), [30]);
+  assert.deepEqual(ids([false, false]), []);
+});
