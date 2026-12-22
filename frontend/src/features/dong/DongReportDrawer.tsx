@@ -6,6 +6,7 @@ import { formatMonth } from "../playback/playbackSeries";
 import type { DongDetail } from "./dongStatistics";
 import type { DongInfraSummary } from "./useDongInfraSummary";
 import type { DongSemasSummary } from "./semasStores";
+import type { DongEconomyContext } from "./useDongEconomyContext";
 import { MIN_DENSITY_POPULATION, MIN_SURVIVAL_COHORT, MIN_TURNOVER_ACTIVE } from "./permitMetrics";
 import type { DongReportCategoryRow, DongReportModel } from "./dongReport";
 import styles from "./DongReportDrawer.module.css";
@@ -66,6 +67,8 @@ export default function DongReportDrawer({
   onClose,
   semas,
   semasLoading,
+  economy,
+  economyLoading,
   infra,
   infraLoading,
 }: {
@@ -81,6 +84,8 @@ export default function DongReportDrawer({
   onClose: () => void;
   semas: DongSemasSummary | null;
   semasLoading: boolean;
+  economy: DongEconomyContext | null;
+  economyLoading: boolean;
   infra: DongInfraSummary | null;
   infraLoading: boolean;
 }) {
@@ -558,12 +563,15 @@ export default function DongReportDrawer({
                 permitTotalActive={report.categories.reduce((sum, c) => sum + c.active, 0)}
               />
 
-              {/* 3. Recent 12-Month Flow */}
+              {/* 3. Recent 12-Month Flow (explicitly tied to playback timeline month) */}
               {detail && detail.months.length > 0 && (
                 <section className={styles.section}>
                   <div className={styles.sectionHead}>
-                    <h3>최근 {detail.months.length}개월 개폐업 흐름</h3>
-                    <span>{period}</span>
+                    <h3>선택 재생 시점 {detail.months.length}개월 개폐업 흐름</h3>
+                    <span className="dn-num">
+                      {formatMonth(currentMonth - detail.months.length + 1)} –{" "}
+                      {formatMonth(currentMonth)} (재생 {period})
+                    </span>
                   </div>
                   <div className={styles.panelBox}>
                     <SplitBar
@@ -580,6 +588,9 @@ export default function DongReportDrawer({
                   </div>
                 </section>
               )}
+
+              {/* 3.5 SGIS Job Ratio & Commercial Rent/Vacancy */}
+              <EconomySection economy={economy} loading={economyLoading} />
 
               {/* 4. Demographics */}
               {report.demographics && (
@@ -640,6 +651,12 @@ export default function DongReportDrawer({
                   <span>
                     전체 상가 스냅샷: 소상공인시장진흥공단 상가(상권)정보 ({semas.asOfMonth} 분기
                     기준) · 인허가 시계열과 별도 집계(합산 금지).
+                  </span>
+                )}
+                {economy?.sgis && (
+                  <span>
+                    직주비·종사자: 통계청 SGIS 센서스 ({economy.sgis.year}년) · 상가 임대료·공실률:
+                    한국부동산원 주요 상권 조사 (2026.2Q).
                   </span>
                 )}
               </footer>
@@ -957,6 +974,104 @@ function SemasSection({
               ))}
             </div>
           </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function EconomySection({
+  economy,
+  loading,
+}: {
+  economy: DongEconomyContext | null;
+  loading: boolean;
+}) {
+  if (!loading && !economy?.sgis && !economy?.rents.length) return null;
+
+  return (
+    <section className={styles.section}>
+      <div className={styles.sectionHead}>
+        <h3>상권 성격 · 임대료·공실률</h3>
+        <span>
+          {economy?.sgis ? `SGIS ${economy.sgis.year}년` : ""}
+          {economy?.sgis && economy.rents.length ? " · " : ""}
+          {economy?.rents.length ? "한국부동산원 2026.2Q" : ""}
+        </span>
+      </div>
+      {loading || !economy ? (
+        <p className={styles.kpiSub}>직주비와 상권 임대료를 조회하는 중…</p>
+      ) : (
+        <div className={styles.panelBox}>
+          {economy.sgis && (
+            <>
+              <div className={styles.kpiTop}>
+                <span>
+                  직주비 (종사자 ÷ 거주인구){" "}
+                  <b className="dn-num" style={{ color: "var(--ink)", fontSize: 15, marginLeft: 4 }}>
+                    {economy.sgis.jobRatio !== null ? economy.sgis.jobRatio.toFixed(2) : "—"}
+                  </b>
+                </span>
+                <span className={styles.kpiRank}>{economy.sgis.typeLabel}</span>
+              </div>
+              <dl className="dn-kv dn-num">
+                <dt>총 종사자 수</dt>
+                <dd>{formatCount(economy.sgis.workers)}명</dd>
+                <dt>총 사업체 수</dt>
+                <dd>{formatCount(economy.sgis.businesses)}개</dd>
+              </dl>
+            </>
+          )}
+          {economy.rents.length > 0 && (
+            <>
+              {economy.sgis && (
+                <div style={{ height: 1, background: "var(--divider)", width: "100%" }} />
+              )}
+              <div>
+                <p className="dn-sechead" style={{ marginBottom: 6 }}>
+                  겹치는 주요 상권 임대료·공실률
+                  <small>원/㎡ · 2026.2Q</small>
+                </p>
+                <div style={{ display: "grid", gap: 8 }}>
+                  {economy.rents.map((r) => (
+                    <dl key={r.name} className="dn-kv dn-num">
+                      <dt style={{ fontWeight: 650, color: "var(--ink)" }}>{r.name} 상권</dt>
+                      <dd />
+                      {r.smallRent !== null && (
+                        <>
+                          <dt>소규모 상가</dt>
+                          <dd>
+                            {formatCount(r.smallRent)}원/㎡
+                            {r.smallVacancy !== null ? ` · 공실 ${r.smallVacancy.toFixed(1)}%` : ""}
+                          </dd>
+                        </>
+                      )}
+                      {r.largeRent !== null && (
+                        <>
+                          <dt>중대형 상가</dt>
+                          <dd>
+                            {formatCount(r.largeRent)}원/㎡
+                            {r.largeVacancy !== null ? ` · 공실 ${r.largeVacancy.toFixed(1)}%` : ""}
+                          </dd>
+                        </>
+                      )}
+                      {r.complexRent !== null && (
+                        <>
+                          <dt>집합 상가</dt>
+                          <dd>
+                            {formatCount(r.complexRent)}원/㎡
+                            {r.complexVacancy !== null
+                              ? ` · 공실 ${r.complexVacancy.toFixed(1)}%`
+                              : ""}
+                          </dd>
+                        </>
+                      )}
+                    </dl>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
     </section>

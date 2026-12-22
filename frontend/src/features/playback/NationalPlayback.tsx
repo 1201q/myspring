@@ -4,6 +4,7 @@ import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
 import { buildDongReport } from "../dong/dongReport";
 import { buildDongSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
+import { useDongEconomyContext } from "../dong/useDongEconomyContext";
 import { useDongInfraSummary } from "../dong/useDongInfraSummary";
 import DongReportDrawer from "../dong/DongReportDrawer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1162,6 +1163,7 @@ export default function NationalPlayback({
       population: population.data,
     });
   }, [reportDongCode, reportBoundaries, semasStores.data, population.data, name]);
+  const economy = useDongEconomyContext(reportDongFeature, dongReport?.population ?? null);
   const infra = useDongInfraSummary(reportDongFeature, regionId);
   const openDongReport = useCallback((code: string) => {
     setPlaying(false);
@@ -1694,6 +1696,8 @@ export default function NationalPlayback({
           onClose={() => setReportDongCode(null)}
           semas={dongSemas}
           semasLoading={semasStores.loading}
+          economy={economy.context}
+          economyLoading={economy.loading}
           infra={infra.summary}
           infraLoading={infra.loading}
         />
