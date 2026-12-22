@@ -108,7 +108,7 @@ export default function App() {
             onPointerLeave={() => hoverLocation(null, 0, 0)}
           />
           <div className="dn-mapfade" aria-hidden="true" />
-          <h1 className="visually-hidden">동네의 기록</h1>
+          <h1 className="visually-hidden">On동네</h1>
           <MapRail
             map={mapInstance}
             theme={theme}
