@@ -30,6 +30,9 @@ type Props = {
   /** Tab body. When absent, the body is left empty for the layer's owner to portal into. */
   children?: ReactNode;
   bodyRef?: (el: HTMLDivElement | null) => void;
+  /** Optional drill-down detail view (e.g., DongReportDrawer) replacing the rank list inside the same left panel. */
+  detail?: ReactNode;
+  onCloseDetail?: () => void;
 };
 
 /**
@@ -48,6 +51,8 @@ export default function RankPanel({
   onMobileOpenChange,
   children,
   bodyRef,
+  detail,
+  onCloseDetail,
 }: Props) {
   const mobile = useIsMobile();
 
@@ -82,6 +87,18 @@ export default function RankPanel({
   );
 
   if (mobile) {
+    if (detail) {
+      return (
+        <BottomSheet
+          id="rank-panel"
+          title="행정동 상권 리포트"
+          flush
+          onClose={() => onCloseDetail?.()}
+        >
+          <div className={styles.mobileDetail}>{detail}</div>
+        </BottomSheet>
+      );
+    }
     if (!mobileOpen) return null;
     return (
       <BottomSheet id="rank-panel" title="순위" flush onClose={() => onMobileOpenChange?.(false)}>
@@ -117,7 +134,7 @@ export default function RankPanel({
     );
   }
 
-  if (!open) {
+  if (!open && !detail) {
     const valClass = top?.value.startsWith("+")
       ? styles["is-up"]
       : top?.value.startsWith("−") || top?.value.startsWith("-")
@@ -140,6 +157,18 @@ export default function RankPanel({
           </>
         )}
       </button>
+    );
+  }
+
+  if (detail) {
+    return (
+      <section
+        id="rank-panel"
+        className={`${styles.sheet} dn-raised`}
+        aria-label="행정동 상권 리포트"
+      >
+        {detail}
+      </section>
     );
   }
 

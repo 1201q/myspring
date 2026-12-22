@@ -1165,11 +1165,15 @@ export default function NationalPlayback({
   }, [reportDongCode, reportBoundaries, semasStores.data, population.data, name]);
   const economy = useDongEconomyContext(reportDongFeature, dongReport?.population ?? null);
   const infra = useDongInfraSummary(reportDongFeature, regionId);
-  const openDongReport = useCallback((code: string) => {
-    setPlaying(false);
-    setCard(null);
-    setReportDongCode(code);
-  }, []);
+  const openDongReport = useCallback(
+    (code: string) => {
+      setPlaying(false);
+      setCard(null);
+      setReportDongCode(code);
+      onRankOpenChange?.(true);
+    },
+    [onRankOpenChange],
+  );
   const focusReportDong = useCallback(() => {
     if (!reportDongFeature || !map) return;
     const [west, south, east, north] = ringBounds(
@@ -1567,7 +1571,7 @@ export default function NationalPlayback({
           }}
         />
       </div>
-      {data && showRanks && (
+      {data && (showRanks || reportDongCode) && (
         <RankPanel
           tabs={rankTabs}
           tab={rankTab}
@@ -1579,6 +1583,29 @@ export default function NationalPlayback({
           mobileOpen={mobileRankOpen}
           onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
+          detail={
+            reportDongCode ? (
+              <DongReportDrawer
+                report={dongReport}
+                loading={!dongReport && !permitMetrics.error}
+                error={permitMetrics.error || undefined}
+                detail={dong.detail}
+                currentMonth={currentMonth}
+                period={period}
+                selectedCategory={category}
+                onSelectCategory={changeCategory}
+                onFocusDong={focusReportDong}
+                onClose={() => setReportDongCode(null)}
+                semas={dongSemas}
+                semasLoading={semasStores.loading}
+                economy={economy.context}
+                economyLoading={economy.loading}
+                infra={infra.summary}
+                infraLoading={infra.loading}
+              />
+            ) : undefined
+          }
+          onCloseDetail={() => setReportDongCode(null)}
         >
           {rankContent}
         </RankPanel>
@@ -1682,26 +1709,6 @@ export default function NationalPlayback({
           dongDock,
         )}
       {placeCard}
-      {reportDongCode && (
-        <DongReportDrawer
-          report={dongReport}
-          loading={!dongReport && !permitMetrics.error}
-          error={permitMetrics.error || undefined}
-          detail={dong.detail}
-          currentMonth={currentMonth}
-          period={period}
-          selectedCategory={category}
-          onSelectCategory={changeCategory}
-          onFocusDong={focusReportDong}
-          onClose={() => setReportDongCode(null)}
-          semas={dongSemas}
-          semasLoading={semasStores.loading}
-          economy={economy.context}
-          economyLoading={economy.loading}
-          infra={infra.summary}
-          infraLoading={infra.loading}
-        />
-      )}
       {regionSelectMode && (
         <MapNote
           secondaryLabel={

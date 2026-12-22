@@ -56,6 +56,12 @@
   border-radius: var(--radius-lg);
   animation: sheet-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.mobileDetail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
 @keyframes sheet-in {
   from {
     opacity: 0;

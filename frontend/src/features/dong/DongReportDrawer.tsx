@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, FileBarChart2, Link2, MapPin, TrainFront, X } from "lucide-react";
+import { ArrowLeft, Check, FileBarChart2, Link2, MapPin, TrainFront, X } from "lucide-react";
 import { formatCount, formatDate, formatDelta } from "../../lib/format";
 import { MiniBars, SplitBar } from "../../ui/parts";
 import { formatMonth } from "../playback/playbackSeries";
@@ -130,41 +130,40 @@ export default function DongReportDrawer({
   const visibleMainCats = showAllCats ? sortedCategories.main : sortedCategories.main.slice(0, 10);
 
   return (
-    <>
-      <div className={styles.backdrop} aria-hidden="true" onClick={onClose} />
-      <aside
-        className={styles.drawer}
-        role="dialog"
-        aria-modal="true"
-        aria-label={report ? `${report.name} 상권 리포트` : "행정동 상권 리포트"}
-      >
-        <header className={styles.header}>
-          <div className={styles.headerTop}>
-            <div className={styles.titleGroup}>
-              <span className={styles.eyebrow}>
-                <FileBarChart2 aria-hidden="true" />
-                행정동 상권 리포트
-              </span>
-              <h2 className={styles.title}>
-                {report ? (
-                  <>
-                    {report.name}
-                    <small>{report.districtName}</small>
-                  </>
-                ) : (
-                  "불러오는 중…"
-                )}
-              </h2>
-            </div>
-            <button
-              type="button"
-              className="dn-iconbtn"
-              aria-label="리포트 닫기"
-              onClick={onClose}
-            >
-              <X aria-hidden="true" />
-            </button>
+    <div className={styles.root}>
+      <header className={styles.header}>
+        <div className={styles.navRow}>
+          <button type="button" className={styles.backBtn} onClick={onClose}>
+            <ArrowLeft aria-hidden="true" />
+            순위로
+          </button>
+          <span className={styles.eyebrow}>
+            <FileBarChart2 aria-hidden="true" />
+            행정동 상권 리포트
+          </span>
+          <button
+            type="button"
+            className="dn-iconbtn"
+            aria-label="리포트 닫기"
+            onClick={onClose}
+          >
+            <X aria-hidden="true" />
+          </button>
+        </div>
+        <div className={styles.headerTop}>
+          <div className={styles.titleGroup}>
+            <h2 className={styles.title}>
+              {report ? (
+                <>
+                  {report.name}
+                  <small>{report.districtName}</small>
+                </>
+              ) : (
+                "불러오는 중…"
+              )}
+            </h2>
           </div>
+        </div>
 
           {report && (
             <>
@@ -175,16 +174,16 @@ export default function DongReportDrawer({
                   onClick={handleCopyLink}
                 >
                   {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
-                  {copied ? "링크 복사됨" : "공유 링크 복사"}
+                  {copied ? "복사됨" : "링크 복사"}
                 </button>
                 <button type="button" className={styles.actionBtn} onClick={onFocusDong}>
                   <MapPin aria-hidden="true" />
-                  지도에서 보기
+                  지도 이동
                 </button>
               </div>
               <div className={styles.scopeBar}>
                 <span>
-                  분석 범위: <b>{report.scopeLabel}</b> · 원장 {formatDate(report.asOf)}
+                  <b>{report.scopeLabel}</b> · 원장 {formatDate(report.asOf)}
                 </span>
                 {selectedCategory && (
                   <button
@@ -192,7 +191,7 @@ export default function DongReportDrawer({
                     className={styles.scopeReset}
                     onClick={() => onSelectCategory("")}
                   >
-                    전체 업종 보기
+                    전체 보기
                   </button>
                 )}
               </div>
@@ -209,79 +208,43 @@ export default function DongReportDrawer({
             <div className={styles.loadingBox}>행정동 상권 지표를 집계하는 중…</div>
           ) : (
             <>
-              {/* 1. Core KPIs + District / Region Benchmarks */}
+              {/* 1. Core KPIs (2x2 compact cards) + District / Region 3-col benchmark table */}
               <section className={styles.section}>
                 <div className={styles.sectionHead}>
-                  <h3>핵심 지표 · 주변 비교</h3>
+                  <h3>핵심 지표</h3>
                   <span>
-                    {report.district.label} · {report.region.label} 평균 대비
+                    {report.ranks.activeInDistrict
+                      ? `구 ${report.ranks.activeInDistrict.at}위/${report.ranks.activeInDistrict.of}`
+                      : ""}
+                    {report.ranks.activeInDistrict && report.ranks.activeInRegion ? " · " : ""}
+                    {report.ranks.activeInRegion
+                      ? `${report.region.label} ${report.ranks.activeInRegion.at}위`
+                      : ""}
                   </span>
                 </div>
                 <div className={styles.kpiGrid}>
-                  {/* Active Stock & Density */}
                   <div className={styles.kpiCard}>
                     <div className={styles.kpiTop}>
-                      <span>{report.scopeId ? "인허가 영업 점포" : "인허가 영업 점포 (15업종)"}</span>
-                      {report.ranks.activeInDistrict && (
-                        <span className={`${styles.kpiRank} dn-num`}>
-                          구 {report.ranks.activeInDistrict.at}위/{report.ranks.activeInDistrict.of}
-                          {report.ranks.activeInRegion
-                            ? ` · ${report.region.label} ${report.ranks.activeInRegion.at}위`
-                            : ""}
-                        </span>
-                      )}
+                      <span>{report.scopeId ? "인허가 점포" : "인허가 15업종"}</span>
                     </div>
                     <div className={`${styles.kpiValue} dn-num`}>
                       {formatCount(report.summary.active)}
                       <small>개</small>
                     </div>
                     <div className={`${styles.kpiSub} dn-num`}>
-                      인구 천명당{" "}
+                      천명당{" "}
                       {report.densityPer1000 === null
-                        ? "자료 없음"
+                        ? "—"
                         : `${report.densityPer1000.toFixed(1)}개`}
                       {report.population !== null && report.population < MIN_DENSITY_POPULATION
-                        ? " (인구 적음)"
+                        ? " (저인구)"
                         : ""}
-                    </div>
-                    <div className={`${styles.kpiBench} dn-num`}>
-                      <BenchLine
-                        label={`${report.district.label} 천명당`}
-                        value={
-                          report.district.densityPer1000 !== null
-                            ? `${report.district.densityPer1000.toFixed(1)}개`
-                            : "—"
-                        }
-                        diff={formatSignedDiff(
-                          report.population !== null && report.population >= MIN_DENSITY_POPULATION
-                            ? report.densityPer1000
-                            : null,
-                          report.district.densityPer1000,
-                          "",
-                        )}
-                      />
-                      <BenchLine
-                        label={`${report.region.label} 천명당`}
-                        value={
-                          report.region.densityPer1000 !== null
-                            ? `${report.region.densityPer1000.toFixed(1)}개`
-                            : "—"
-                        }
-                        diff={formatSignedDiff(
-                          report.population !== null && report.population >= MIN_DENSITY_POPULATION
-                            ? report.densityPer1000
-                            : null,
-                          report.region.densityPer1000,
-                          "",
-                        )}
-                      />
                     </div>
                   </div>
 
-                  {/* Annual Turnover */}
                   <div className={styles.kpiCard}>
                     <div className={styles.kpiTop}>
-                      <span>연간 회전율 (12개월)</span>
+                      <span>연간 회전율</span>
                     </div>
                     <div className={`${styles.kpiValue} dn-num`}>
                       {report.summary.active >= MIN_TURNOVER_ACTIVE &&
@@ -290,54 +253,17 @@ export default function DongReportDrawer({
                         : "표본 적음"}
                     </div>
                     <div className={`${styles.kpiSub} dn-num`}>
-                      개업 {formatCount(report.summary.open12m)} · 폐업{" "}
-                      {formatCount(report.summary.close12m)} (순증{" "}
-                      {formatDelta(report.summary.open12m - report.summary.close12m)})
-                    </div>
-                    <div className={`${styles.kpiBench} dn-num`}>
-                      <BenchLine
-                        label={`${report.district.label} 평균`}
-                        value={
-                          report.district.turnoverRate !== null
-                            ? `${report.district.turnoverRate.toFixed(1)}%`
-                            : "—"
-                        }
-                        diff={formatSignedDiff(
-                          report.summary.active >= MIN_TURNOVER_ACTIVE
-                            ? report.summary.turnoverRate
-                            : null,
-                          report.district.turnoverRate,
-                          "%p",
-                        )}
-                        neutral
-                      />
-                      <BenchLine
-                        label={`${report.region.label} 평균`}
-                        value={
-                          report.region.turnoverRate !== null
-                            ? `${report.region.turnoverRate.toFixed(1)}%`
-                            : "—"
-                        }
-                        diff={formatSignedDiff(
-                          report.summary.active >= MIN_TURNOVER_ACTIVE
-                            ? report.summary.turnoverRate
-                            : null,
-                          report.region.turnoverRate,
-                          "%p",
-                        )}
-                        neutral
-                      />
+                      +{formatCount(report.summary.open12m)} / -{formatCount(report.summary.close12m)}{" "}
+                      ({formatDelta(report.summary.open12m - report.summary.close12m)})
                     </div>
                   </div>
 
-                  {/* 3-year Survival */}
                   <div className={styles.kpiCard}>
                     <div className={styles.kpiTop}>
                       <span>3년 생존율</span>
                       {report.ranks.survival3InDistrict && (
                         <span className={`${styles.kpiRank} dn-num`}>
-                          구 {report.ranks.survival3InDistrict.at}위/
-                          {report.ranks.survival3InDistrict.of}
+                          구 {report.ranks.survival3InDistrict.at}위
                         </span>
                       )}
                     </div>
@@ -356,44 +282,11 @@ export default function DongReportDrawer({
                         ? `${report.summary.survival5.toFixed(0)}%`
                         : "—"}
                     </div>
-                    <div className={`${styles.kpiBench} dn-num`}>
-                      <BenchLine
-                        label={`${report.district.label} 평균`}
-                        value={
-                          report.district.survival3 !== null
-                            ? `${report.district.survival3.toFixed(1)}%`
-                            : "—"
-                        }
-                        diff={formatSignedDiff(
-                          report.summary.c3 >= MIN_SURVIVAL_COHORT
-                            ? report.summary.survival3
-                            : null,
-                          report.district.survival3,
-                          "%p",
-                        )}
-                      />
-                      <BenchLine
-                        label={`${report.region.label} 평균`}
-                        value={
-                          report.region.survival3 !== null
-                            ? `${report.region.survival3.toFixed(1)}%`
-                            : "—"
-                        }
-                        diff={formatSignedDiff(
-                          report.summary.c3 >= MIN_SURVIVAL_COHORT
-                            ? report.summary.survival3
-                            : null,
-                          report.region.survival3,
-                          "%p",
-                        )}
-                      />
-                    </div>
                   </div>
 
-                  {/* Average Tenure */}
                   <div className={styles.kpiCard}>
                     <div className={styles.kpiTop}>
-                      <span>영업 점포 평균 업력</span>
+                      <span>평균 업력</span>
                     </div>
                     <div className={`${styles.kpiValue} dn-num`}>
                       {report.summary.avgTenureYears !== null ? (
@@ -402,49 +295,111 @@ export default function DongReportDrawer({
                           <small>년</small>
                         </>
                       ) : (
-                        "자료 없음"
+                        "—"
                       )}
                     </div>
                     <div className={`${styles.kpiSub} dn-num`}>
-                      한시·단기(≤45일) {formatCount(report.summary.temp12m)}건 제외
-                    </div>
-                    <div className={`${styles.kpiBench} dn-num`}>
-                      <BenchLine
-                        label={`${report.district.label} 평균`}
-                        value={
-                          report.district.avgTenureYears !== null
-                            ? `${report.district.avgTenureYears.toFixed(1)}년`
-                            : "—"
-                        }
-                        diff={formatSignedDiff(
-                          report.summary.avgTenureYears,
-                          report.district.avgTenureYears,
-                          "년",
-                        )}
-                      />
-                      <BenchLine
-                        label={`${report.region.label} 평균`}
-                        value={
-                          report.region.avgTenureYears !== null
-                            ? `${report.region.avgTenureYears.toFixed(1)}년`
-                            : "—"
-                        }
-                        diff={formatSignedDiff(
-                          report.summary.avgTenureYears,
-                          report.region.avgTenureYears,
-                          "년",
-                        )}
-                      />
+                      한시·단기 {formatCount(report.summary.temp12m)}건 제외
                     </div>
                   </div>
                 </div>
+
+                {/* Compact District / Region Comparison Table */}
+                <div className={styles.benchTableWrap}>
+                  <table className={`${styles.benchTable} dn-num`}>
+                    <thead>
+                      <tr>
+                        <th>주변 비교</th>
+                        <th>이 동</th>
+                        <th>{report.district.label}</th>
+                        <th>{report.region.label}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>천명당 점포</td>
+                        <td>
+                          {report.densityPer1000 !== null
+                            ? `${report.densityPer1000.toFixed(1)}`
+                            : "—"}
+                        </td>
+                        <td>
+                          {report.district.densityPer1000 !== null
+                            ? `${report.district.densityPer1000.toFixed(1)}`
+                            : "—"}
+                        </td>
+                        <td>
+                          {report.region.densityPer1000 !== null
+                            ? `${report.region.densityPer1000.toFixed(1)}`
+                            : "—"}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>연간 회전율</td>
+                        <td>
+                          {report.summary.active >= MIN_TURNOVER_ACTIVE &&
+                          report.summary.turnoverRate !== null
+                            ? `${report.summary.turnoverRate.toFixed(1)}%`
+                            : "—"}
+                        </td>
+                        <td>
+                          {report.district.turnoverRate !== null
+                            ? `${report.district.turnoverRate.toFixed(1)}%`
+                            : "—"}
+                        </td>
+                        <td>
+                          {report.region.turnoverRate !== null
+                            ? `${report.region.turnoverRate.toFixed(1)}%`
+                            : "—"}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>3년 생존율</td>
+                        <td>
+                          {report.summary.c3 >= MIN_SURVIVAL_COHORT &&
+                          report.summary.survival3 !== null
+                            ? `${report.summary.survival3.toFixed(1)}%`
+                            : "—"}
+                        </td>
+                        <td>
+                          {report.district.survival3 !== null
+                            ? `${report.district.survival3.toFixed(1)}%`
+                            : "—"}
+                        </td>
+                        <td>
+                          {report.region.survival3 !== null
+                            ? `${report.region.survival3.toFixed(1)}%`
+                            : "—"}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>평균 업력</td>
+                        <td>
+                          {report.summary.avgTenureYears !== null
+                            ? `${report.summary.avgTenureYears.toFixed(1)}년`
+                            : "—"}
+                        </td>
+                        <td>
+                          {report.district.avgTenureYears !== null
+                            ? `${report.district.avgTenureYears.toFixed(1)}년`
+                            : "—"}
+                        </td>
+                        <td>
+                          {report.region.avgTenureYears !== null
+                            ? `${report.region.avgTenureYears.toFixed(1)}년`
+                            : "—"}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </section>
 
-              {/* 2. 23 Display Categories Table */}
+              {/* 2. 23 Display Categories List (2-line mobile/sidebar cards for 312px) */}
               <section className={styles.section}>
                 <div className={styles.sectionHead}>
                   <h3>업종별 구성 · 생존율</h3>
-                  <span>행 클릭 시 지도 필터 연동</span>
+                  <span>누르면 지도 필터</span>
                 </div>
                 <div className={styles.sortChips} role="group" aria-label="업종 정렬 기준">
                   {SORT_OPTIONS.map((opt) => (
@@ -459,89 +414,91 @@ export default function DongReportDrawer({
                     </button>
                   ))}
                 </div>
-                <div className={styles.tableWrap}>
-                  <table className={`${styles.catTable} dn-num`}>
-                    <thead>
-                      <tr>
-                        <th>업종</th>
-                        <th>영업</th>
-                        <th>1년 순증</th>
-                        <th>회전율</th>
-                        <th>3년 생존</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleMainCats.map((row) => {
-                        const active = selectedCategory === row.id;
-                        return (
-                          <tr
-                            key={row.id}
-                            className={`${styles.catRow}${active ? ` ${styles.catRowActive}` : ""}`}
+                <div className={styles.listWrap}>
+                  <ul className={styles.catList}>
+                    {visibleMainCats.map((row) => {
+                      const active = selectedCategory === row.id;
+                      return (
+                        <li key={row.id}>
+                          <button
+                            type="button"
+                            className={`${styles.catBtn}${active ? ` ${styles.catBtnActive}` : ""}`}
                             onClick={() => onSelectCategory(active ? "" : row.id)}
                           >
-                            <td>
-                              <div className={styles.catNameWrap}>
-                                <span>{row.name}</span>
-                                <span className={styles.catShareTrack} aria-hidden="true">
-                                  <i
-                                    className={styles.catShareFill}
-                                    style={{ width: `${Math.min(100, Math.max(2, row.share))}%` }}
-                                  />
-                                </span>
-                              </div>
-                            </td>
-                            <td>
-                              {formatCount(row.active)}
-                              <small style={{ color: "var(--ink-subtle)", marginLeft: 4 }}>
-                                ({row.share >= 1 ? `${row.share.toFixed(0)}%` : "<1%"})
-                              </small>
-                            </td>
-                            <td
-                              style={{
-                                color:
-                                  row.net12m > 0
-                                    ? "var(--open-ink)"
-                                    : row.net12m < 0
-                                      ? "var(--close-ink)"
-                                      : undefined,
-                              }}
-                            >
-                              {formatDelta(row.net12m)}
-                            </td>
-                            <td>
-                              {row.turnoverRate !== null ? `${row.turnoverRate.toFixed(0)}%` : "—"}
-                            </td>
-                            <td>
-                              {row.survival3 !== null ? `${row.survival3.toFixed(0)}%` : "—"}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {showAllCats &&
-                        sortedCategories.other.map((row) => {
-                          const active = selectedCategory === row.id;
-                          return (
-                            <tr
-                              key={row.id}
-                              className={`${styles.catRow} ${styles.catRowMuted}${active ? ` ${styles.catRowActive}` : ""}`}
+                            <span className={styles.catLine1}>
+                              <span className={styles.catName}>{row.name}</span>
+                              <span className={`${styles.catCount} dn-num`}>
+                                {formatCount(row.active)}개
+                                <small>{row.share >= 1 ? `${row.share.toFixed(0)}%` : "<1%"}</small>
+                              </span>
+                            </span>
+                            <span className={`${styles.catLine2} dn-num`}>
+                              <span>
+                                1년{" "}
+                                <b
+                                  style={{
+                                    fontWeight: 650,
+                                    color:
+                                      row.net12m > 0
+                                        ? "var(--open-ink)"
+                                        : row.net12m < 0
+                                          ? "var(--close-ink)"
+                                          : undefined,
+                                  }}
+                                >
+                                  {formatDelta(row.net12m)}
+                                </b>
+                                {" · "}회전{" "}
+                                {row.turnoverRate !== null ? `${row.turnoverRate.toFixed(0)}%` : "—"}
+                              </span>
+                              <span>
+                                3년생존{" "}
+                                {row.survival3 !== null ? `${row.survival3.toFixed(0)}%` : "—"}
+                              </span>
+                            </span>
+                            <span className={styles.catBarTrack} aria-hidden="true">
+                              <i
+                                className={styles.catBarFill}
+                                style={{ width: `${Math.min(100, Math.max(2, row.share))}%` }}
+                              />
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                    {showAllCats &&
+                      sortedCategories.other.map((row) => {
+                        const active = selectedCategory === row.id;
+                        return (
+                          <li key={row.id}>
+                            <button
+                              type="button"
+                              className={`${styles.catBtn} ${styles.catBtnMuted}${active ? ` ${styles.catBtnActive}` : ""}`}
                               onClick={() => onSelectCategory(active ? "" : row.id)}
                             >
-                              <td>{row.name}</td>
-                              <td>{formatCount(row.active)}</td>
-                              <td>{formatDelta(row.net12m)}</td>
-                              <td>
-                                {row.turnoverRate !== null
-                                  ? `${row.turnoverRate.toFixed(0)}%`
-                                  : "—"}
-                              </td>
-                              <td>
-                                {row.survival3 !== null ? `${row.survival3.toFixed(0)}%` : "—"}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
+                              <span className={styles.catLine1}>
+                                <span className={styles.catName}>{row.name}</span>
+                                <span className={`${styles.catCount} dn-num`}>
+                                  {formatCount(row.active)}개
+                                </span>
+                              </span>
+                              <span className={`${styles.catLine2} dn-num`}>
+                                <span>
+                                  1년 {formatDelta(row.net12m)} · 회전{" "}
+                                  {row.turnoverRate !== null
+                                    ? `${row.turnoverRate.toFixed(0)}%`
+                                    : "—"}
+                                </span>
+                                <span>
+                                  3년생존{" "}
+                                  {row.survival3 !== null ? `${row.survival3.toFixed(0)}%` : "—"}
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
                   {(sortedCategories.main.length > 10 || sortedCategories.other.length > 0) && (
                     <button
                       type="button"
@@ -663,8 +620,7 @@ export default function DongReportDrawer({
             </>
           )}
         </div>
-      </aside>
-    </>
+    </div>
   );
 }
 
