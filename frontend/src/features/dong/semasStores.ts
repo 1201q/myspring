@@ -46,11 +46,13 @@ export type DongSemasSummary = {
   total: number;
   densityPer1000: number | null;
   districtLabel: string;
+  districtIsRegion: boolean;
   districtDensityPer1000: number | null;
   regionLabel: string;
   regionDensityPer1000: number | null;
   rankInDistrict: { at: number; of: number } | null;
   rankInRegion: { at: number; of: number } | null;
+  districtBars: { code: string; name: string; value: number }[];
   majors: SemasCategoryShare[];
   nonPermit: SemasCategoryShare[];
 };
@@ -106,6 +108,15 @@ export function buildDongSemasSummary({
     .filter((f) => dongDistrict(f.properties.fullName) === districtName)
     .map((f) => f.properties.code);
   const effectiveDistrictCodes = districtCodes.length > 0 ? districtCodes : allCodes;
+  const districtIsRegion = effectiveDistrictCodes.length === allCodes.length;
+  const nameByCode = new Map(boundaries.features.map((f) => [f.properties.code, f.properties.name]));
+  const districtBars = effectiveDistrictCodes
+    .map((code) => ({
+      code,
+      name: nameByCode.get(code) ?? code,
+      value: semas.dongs[code]?.t ?? 0,
+    }))
+    .sort((a, b) => b.value - a.value);
 
   // Match population month to SEMAS snapshot month (fallback to latest)
   const popByDong = new Map<string, number | null>();
@@ -179,11 +190,13 @@ export function buildDongSemasSummary({
     total,
     densityPer1000,
     districtLabel: districtName,
+    districtIsRegion,
     districtDensityPer1000: pooledDensity(effectiveDistrictCodes),
     regionLabel: regionName,
     regionDensityPer1000: pooledDensity(allCodes),
     rankInDistrict: rankOf(effectiveDistrictCodes),
     rankInRegion: rankOf(allCodes),
+    districtBars,
     majors,
     nonPermit,
   };

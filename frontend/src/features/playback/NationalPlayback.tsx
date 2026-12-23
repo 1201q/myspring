@@ -376,7 +376,7 @@ export default function NationalPlayback({
   // 동별 Worker가 시군구 필터용 점 배정도 하므로, 둘 중 하나만 필요해도 돌립니다.
   const dongCardCode =
     card?.kind === "dong" && card.regionId === regionId && showDongs ? card.code : null;
-  const detailTargetDong = dongCardCode ?? reportDongCode;
+  const detailTargetDong = reportDongCode ?? dongCardCode;
   const dong = useDongStatistics(
     showDongs || !!areaCode || !!reportDongCode,
     data,
@@ -1231,7 +1231,7 @@ export default function NationalPlayback({
         period={period}
         rank={scopeRank.get(dongSelection.code) ?? null}
         rankScope={rankScopeName}
-        detail={dong.detail}
+        detail={dongSelection.code === detailTargetDong ? dong.detail : null}
         point={card.point}
         pinned={card.pinned}
         onOpenReport={() => openDongReport(dongSelection.code)}
@@ -1595,7 +1595,12 @@ export default function NationalPlayback({
                 selectedCategory={category}
                 onSelectCategory={changeCategory}
                 onFocusDong={focusReportDong}
-                onClose={() => setReportDongCode(null)}
+                onBack={() => setReportDongCode(null)}
+                onCloseSheet={() => {
+                  setReportDongCode(null);
+                  onRankOpenChange?.(false);
+                  onMobileRankOpenChange?.(false);
+                }}
                 semas={dongSemas}
                 semasLoading={semasStores.loading}
                 economy={economy.context}

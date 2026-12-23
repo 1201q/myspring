@@ -7,6 +7,7 @@ import type { DongFeature } from "../../ui/FilterCapsule";
 type NamedPoint = {
   name: string;
   sub?: string;
+  color?: string;
   lng: number;
   lat: number;
 };
@@ -42,7 +43,11 @@ function loadPoints(key: keyof InfraCache, url: string, subField?: string): Prom
         const name = String(f.properties?.name ?? "").trim();
         if (!name) continue;
         const sub = subField && f.properties?.[subField] ? String(f.properties[subField]) : undefined;
-        list.push({ name, sub, lng: coords[0], lat: coords[1] });
+        const color =
+          typeof f.properties?.color === "string" && f.properties.color.startsWith("#")
+            ? f.properties.color
+            : undefined;
+        list.push({ name, sub, color, lng: coords[0], lat: coords[1] });
       }
       cache[key] = list;
       return list;
@@ -59,7 +64,7 @@ function loadPoints(key: keyof InfraCache, url: string, subField?: string): Prom
 const METRO_REGIONS = new Set(["seoul", "incheon", "gyeonggi", "gangwon", "chungnam"]);
 
 export type DongInfraSummary = {
-  stations: { name: string; lines: string[]; inDong: boolean }[];
+  stations: { name: string; lines: string[]; color: string; inDong: boolean }[];
   schools: number;
   schoolNames: string[];
   hospitals: number;
@@ -106,7 +111,7 @@ export function useDongInfraSummary(
       const latPad = 0.0032;
       const lngPad = 0.004;
 
-      const stationMap = new Map<string, { lines: Set<string>; inDong: boolean }>();
+      const stationMap = new Map<string, { lines: Set<string>; color: string; inDong: boolean }>();
       for (const s of stations) {
         if (
           s.lng < west - lngPad ||
@@ -116,8 +121,13 @@ export function useDongInfraSummary(
         )
           continue;
         const inDong = locate(s.lng, s.lat) === 0;
-        const entry = stationMap.get(s.name) ?? { lines: new Set<string>(), inDong: false };
+        const entry = stationMap.get(s.name) ?? {
+          lines: new Set<string>(),
+          color: s.color ?? "#64748b",
+          inDong: false,
+        };
         if (s.sub) entry.lines.add(s.sub);
+        if (s.color && entry.color === "#64748b") entry.color = s.color;
         if (inDong) entry.inDong = true;
         stationMap.set(s.name, entry);
       }
@@ -140,6 +150,7 @@ export function useDongInfraSummary(
         .map(([name, info]) => ({
           name,
           lines: [...info.lines],
+          color: info.color,
           inDong: info.inDong,
         }))
         .sort((a, b) => Number(b.inDong) - Number(a.inDong) || b.lines.length - a.lines.length);

@@ -69,6 +69,9 @@ export type DongReportDemographics = {
   regionSingleShare: number | null;
   regionYoungShare: number | null;
   regionSeniorShare: number | null;
+  regionAgeShares: number[] | null;
+  regionHouseholdSizeShares: number[] | null;
+  yearlySeries: { year: number; population: number }[];
 };
 
 export type DongReportRanks = {
@@ -78,12 +81,24 @@ export type DongReportRanks = {
   survival3InRegion: { at: number; of: number } | null;
 };
 
+export type DongReportPercentile = {
+  me: number | null;
+  gu: number | null;
+};
+
+export type DongReportRankBar = {
+  code: string;
+  name: string;
+  value: number;
+};
+
 export type DongReportModel = {
   code: string;
   name: string;
   fullName: string;
   districtName: string;
   regionName: string;
+  districtIsRegion: boolean;
   asOf: string;
   scopeId: string;
   scopeLabel: string;
@@ -93,6 +108,12 @@ export type DongReportModel = {
   district: BenchmarkStats;
   region: BenchmarkStats;
   ranks: DongReportRanks;
+  districtActiveBars: DongReportRankBar[];
+  percentiles: {
+    density: DongReportPercentile;
+    turnover: DongReportPercentile;
+    tenure: DongReportPercentile;
+  };
   categories: DongReportCategoryRow[];
   demographics: DongReportDemographics | null;
 };
@@ -229,6 +250,8 @@ function buildDemographics(
   let regSenior = 0;
   let regHouseholdsForSize = 0;
   let regSingle = 0;
+  const regAges = new Array<number>(11).fill(0);
+  const regSizes = new Array<number>(5).fill(0);
 
   for (const code of allCodes) {
     const row: PopulationRow | null = population.rows[code]?.[idx] ?? null;
@@ -238,16 +261,31 @@ function buildDemographics(
       regPopForAge += row.population;
       regYoung += row.ages[2] + row.ages[3];
       regSenior += row.ages.slice(6).reduce((a, b) => a + b, 0);
+      for (let i = 0; i < 11; i++) regAges[i] += row.ages[i] ?? 0;
     }
     if (row.householdSizes && row.households && row.households > 0) {
       regHouseholdsForSize += row.households;
       regSingle += row.householdSizes[0];
+      for (let i = 0; i < 5; i++) regSizes[i] += row.householdSizes[i] ?? 0;
     }
   }
 
   const row = population.rows[targetCode]?.[idx] ?? null;
   if (!row) return { demographics: null, popByDong };
   const prev = prevIdx >= 0 ? (population.rows[targetCode]?.[prevIdx] ?? null) : null;
+
+  // Annual population series (latest available month of each calendar year)
+  const targetRows = population.rows[targetCode] ?? [];
+  const byYear = new Map<number, number>();
+  for (let i = 0; i < population.months.length; i++) {
+    const r = targetRows[i];
+    if (!r || r.population <= 0) continue;
+    const year = Number(population.months[i]!.slice(0, 4));
+    byYear.set(year, r.population);
+  }
+  const yearlySeries = [...byYear.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([year, pop]) => ({ year, population: pop }));
 
   return {
     popByDong,
@@ -265,8 +303,26 @@ function buildDemographics(
       regionSingleShare: regHouseholdsForSize > 0 ? (regSingle / regHouseholdsForSize) * 100 : null,
       regionYoungShare: regPopForAge > 0 ? (regYoung / regPopForAge) * 100 : null,
       regionSeniorShare: regPopForAge > 0 ? (regSenior / regPopForAge) * 100 : null,
+      regionAgeShares:
+        regPopForAge > 0 ? regAges.map((n) => (n / regPopForAge) * 100) : null,
+      regionHouseholdSizeShares:
+        regHouseholdsForSize > 0 ? regSizes.map((n) => (n / regHouseholdsForSize) * 100) : null,
+      yearlySeries,
     },
   };
+}
+
+function percentileRank(value: number | null, sortedValues: number[]): number | null {
+  if (value === null || !Number.isFinite(value) || sortedValues.length === 0) return null;
+  if (sortedValues.length === 1) return 50;
+  let below = 0;
+  let equal = 0;
+  for (const v of sortedValues) {
+    if (v < value) below++;
+    else if (v === value) equal++;
+  }
+  const rank = (below + Math.max(0, equal - 1) * 0.5) / (sortedValues.length - 1);
+  return Math.max(0, Math.min(100, Math.round(rank * 100)));
 }
 
 /**
@@ -298,6 +354,8 @@ export function buildDongReport({
     .filter((f) => dongDistrict(f.properties.fullName) === districtName)
     .map((f) => f.properties.code);
   const effectiveDistrictCodes = districtCodes.length > 0 ? districtCodes : allCodes;
+  const districtIsRegion = effectiveDistrictCodes.length === allCodes.length;
+  const nameByCode = new Map(boundaries.features.map((f) => [f.properties.code, f.properties.name]));
 
   const scopeGroup = categoryId ? DISPLAY_CATEGORIES.find((c) => c.id === categoryId) : null;
   const scopeId = scopeGroup?.id ?? "";
@@ -367,6 +425,52 @@ export function buildDongReport({
     ),
   };
 
+  // District rank bars (all dongs in district sorted descending by active count)
+  const districtActiveBars: DongReportRankBar[] = districtSummaries
+    .map(({ code, s }) => ({
+      code,
+      name: nameByCode.get(code) ?? code,
+      value: s.active,
+    }))
+    .sort((a, b) => b.value - a.value);
+
+  // Region-wide percentiles (0..100) for density, turnover, and tenure
+  const sortedDensities = regionSummaries
+    .map(({ code, s }) => {
+      const p = popByDong.get(code) ?? null;
+      return s.active > 0 && p !== null && p >= MIN_DENSITY_POPULATION ? (s.active / p) * 1000 : null;
+    })
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
+  const sortedTurnovers = regionSummaries
+    .map(({ s }) => (s.active >= MIN_TURNOVER_ACTIVE ? s.turnoverRate : null))
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
+  const sortedTenures = regionSummaries
+    .map(({ s }) => (s.active > 0 ? s.avgTenureYears : null))
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
+
+  const meDensityValid =
+    summary.active > 0 && dongPop !== null && dongPop >= MIN_DENSITY_POPULATION
+      ? densityPer1000
+      : null;
+  const meTurnoverValid = summary.active >= MIN_TURNOVER_ACTIVE ? summary.turnoverRate : null;
+  const percentiles = {
+    density: {
+      me: percentileRank(meDensityValid, sortedDensities),
+      gu: districtIsRegion ? null : percentileRank(district.densityPer1000, sortedDensities),
+    },
+    turnover: {
+      me: percentileRank(meTurnoverValid, sortedTurnovers),
+      gu: districtIsRegion ? null : percentileRank(district.turnoverRate, sortedTurnovers),
+    },
+    tenure: {
+      me: percentileRank(summary.avgTenureYears, sortedTenures),
+      gu: districtIsRegion ? null : percentileRank(district.avgTenureYears, sortedTenures),
+    },
+  };
+
   // All 25 display categories (23 ranked + 2 other) for this dong
   const allLeafCodes = metrics.leaves.map((l) => l.code);
   const dongTotalActive = aggregatePermitMetrics(metrics.dongs[dongCode], allLeafCodes).active;
@@ -401,6 +505,7 @@ export function buildDongReport({
     fullName,
     districtName,
     regionName,
+    districtIsRegion,
     asOf: metrics.sourceAsOf,
     scopeId,
     scopeLabel,
@@ -410,6 +515,8 @@ export function buildDongReport({
     district,
     region,
     ranks,
+    districtActiveBars,
+    percentiles,
     categories,
     demographics,
   };

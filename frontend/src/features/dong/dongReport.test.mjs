@@ -41,11 +41,28 @@ test("buildDongReport computes pooled district/region benchmarks, 25 categories,
   const shareSum = report.categories.reduce((acc, row) => acc + row.share, 0);
   assert.ok(Math.abs(shareSum - 100) < 0.01, `shares should sum to 100%, got ${shareSum}`);
 
-  // Demographics match
+  // Percentiles & district rank bars
+  assert.ok(report.districtActiveBars.length > 5);
+  assert.equal(report.districtIsRegion, false);
+  assert.ok(
+    report.percentiles.density.me !== null &&
+      report.percentiles.density.me >= 0 &&
+      report.percentiles.density.me <= 100,
+  );
+  assert.ok(
+    report.percentiles.turnover.me !== null &&
+      report.percentiles.turnover.me >= 0 &&
+      report.percentiles.turnover.me <= 100,
+  );
+
+  // Demographics match (including region reference shares & yearly series)
   assert.ok(report.demographics);
   assert.ok(report.demographics.population > 1000);
   assert.ok(report.demographics.regionSingleShare !== null);
   assert.ok(report.demographics.regionYoungShare !== null);
+  assert.equal(report.demographics.regionAgeShares?.length, 11);
+  assert.equal(report.demographics.regionHouseholdSizeShares?.length, 5);
+  assert.ok(report.demographics.yearlySeries.length >= 2);
 
   // Scoped report (cafe_dessert) narrows summary & benchmarks cleanly
   const cafeReport = buildDongReport({
