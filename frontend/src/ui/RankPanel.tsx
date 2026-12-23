@@ -38,6 +38,7 @@ type Props = {
     subtitle?: string;
     onBack?: () => void;
     backLabel?: string;
+    historyDepth?: number;
     actions?: ReactNode;
   };
 };
@@ -103,6 +104,7 @@ export default function RankPanel({
           subtitle={detailHeader?.subtitle}
           onBack={detailHeader?.onBack}
           backLabel={detailHeader?.backLabel}
+          historyDepth={detailHeader?.historyDepth}
           headerActions={detailHeader?.actions}
           flush
           onClose={() => onMobileOpenChange?.(false)}

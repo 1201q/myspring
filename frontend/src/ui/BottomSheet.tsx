@@ -16,6 +16,10 @@ type Props = {
   variant?: "default" | "layer";
   headerActions?: ReactNode;
   onBack?: () => void;
+  /** Optional handler for browser/Android Back when a sheet has its own inline back UI. */
+  onHistoryBack?: () => void;
+  /** Current drilldown depth (0 = root, 1 = 2nd level, 2 = 3rd level). Defaults to 1 if onBack is set, else 0. */
+  historyDepth?: number;
   backLabel?: string;
 };
 
@@ -36,7 +40,11 @@ const CLOSE_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 let sheetHistorySeq = 0;
 let activeSheetToken: number | null = null;
+let pushedDepth = 0;
+let lastSheetDepth = 0;
 let pendingHistoryBack: number | null = null;
+let ignoreNextPopCount = 0;
+let stepBackFromPop = false;
 
 /**
  * Phone sheet from the bottom edge (design system: ScreenMobile / BottomSheet).
@@ -53,6 +61,8 @@ export default function BottomSheet({
   variant = "default",
   headerActions,
   onBack,
+  onHistoryBack,
+  historyDepth,
   backLabel,
 }: Props) {
   const sheetRef = useRef<HTMLElement>(null);
@@ -64,7 +74,9 @@ export default function BottomSheet({
   const snapTimerRef = useRef<number | null>(null);
   const [tall, setTall] = useState(false);
   const closeRef = useRef(onClose);
-  const backRef = useRef(onBack);
+  const effectiveBack = onHistoryBack ?? onBack;
+  const backRef = useRef(effectiveBack);
+  const effectiveDepth = historyDepth ?? (effectiveBack ? 1 : 0);
   const isLayer = variant === "layer";
 
   useScrollFade(bodyRef, [isLayer, tall, flush]);
@@ -74,8 +86,8 @@ export default function BottomSheet({
   }, [onClose]);
 
   useEffect(() => {
-    backRef.current = onBack;
-  }, [onBack]);
+    backRef.current = effectiveBack;
+  }, [effectiveBack]);
 
   useEffect(() => {
     return () => {
@@ -124,41 +136,66 @@ export default function BottomSheet({
     return () => document.removeEventListener("keydown", onKey);
   }, [animateClose]);
 
-  // Browser/Android back button closes the bottom sheet instead of navigating away.
+  // Browser/Android back button steps up through drilldown depth, then closes the bottom sheet.
+  // Never calls pushState inside popstate (avoids Chrome's History Manipulation Intervention).
   useEffect(() => {
     if (typeof window === "undefined" || !window.history?.pushState) return;
     let closedByPop = false;
+    const isHandoff = pendingHistoryBack !== null;
     if (pendingHistoryBack !== null) {
       window.clearTimeout(pendingHistoryBack);
       pendingHistoryBack = null;
     }
+
+    const pushMarker = (token: number, depth: number) => {
+      const baseState =
+        window.history.state && typeof window.history.state === "object"
+          ? (window.history.state as Record<string, unknown>)
+          : {};
+      window.history.pushState({ ...baseState, __dnSheet: token, __dnDepth: depth }, "");
+    };
+
     if (
       activeSheetToken === null ||
       (window.history.state as { __dnSheet?: number } | null)?.__dnSheet !== activeSheetToken
     ) {
       const nextToken = ++sheetHistorySeq;
       activeSheetToken = nextToken;
-      const baseState =
-        window.history.state && typeof window.history.state === "object"
-          ? (window.history.state as Record<string, unknown>)
-          : {};
-      window.history.pushState({ ...baseState, __dnSheet: nextToken }, "");
+      pushedDepth = 0;
+      lastSheetDepth = effectiveDepth;
+      pushMarker(nextToken, 0);
+    } else if (isHandoff) {
+      if (effectiveDepth > lastSheetDepth) {
+        pushedDepth += 1;
+        pushMarker(activeSheetToken, pushedDepth);
+      } else if (effectiveDepth < lastSheetDepth && !stepBackFromPop && pushedDepth > 0) {
+        pushedDepth -= 1;
+        ignoreNextPopCount += 1;
+        window.history.back();
+      }
+      stepBackFromPop = false;
+      lastSheetDepth = effectiveDepth;
     }
+
     const token = activeSheetToken;
     const onPopState = () => {
-      const state = window.history.state as { __dnSheet?: number } | null;
-      if (state?.__dnSheet !== token) {
+      if (ignoreNextPopCount > 0) {
+        ignoreNextPopCount -= 1;
+        return;
+      }
+      const state = window.history.state as { __dnSheet?: number; __dnDepth?: number } | null;
+      if (state?.__dnSheet === token) {
+        pushedDepth = state.__dnDepth ?? 0;
         if (backRef.current) {
-          const baseState =
-            window.history.state && typeof window.history.state === "object"
-              ? (window.history.state as Record<string, unknown>)
-              : {};
-          window.history.pushState({ ...baseState, __dnSheet: token }, "");
+          stepBackFromPop = true;
           backRef.current();
           return;
         }
+      }
+      if (state?.__dnSheet !== token) {
         closedByPop = true;
         activeSheetToken = null;
+        pushedDepth = 0;
         animateClose();
       }
     };
@@ -170,6 +207,7 @@ export default function BottomSheet({
         activeSheetToken === token &&
         (window.history.state as { __dnSheet?: number } | null)?.__dnSheet === token
       ) {
+        const steps = pushedDepth + 1;
         pendingHistoryBack = window.setTimeout(() => {
           pendingHistoryBack = null;
           if (
@@ -177,12 +215,42 @@ export default function BottomSheet({
             (window.history.state as { __dnSheet?: number } | null)?.__dnSheet === token
           ) {
             activeSheetToken = null;
-            window.history.back();
+            pushedDepth = 0;
+            ignoreNextPopCount += 1;
+            window.history.go(-steps);
           }
         }, 0);
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount/unmount lifecycle only; depth changes handled below
   }, [animateClose]);
+
+  // Sync in-sheet drilldown depth changes (same BottomSheet instance, e.g. report or region sheet).
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.history?.pushState) return;
+    if (activeSheetToken === null) return;
+    if (effectiveDepth === lastSheetDepth) {
+      stepBackFromPop = false;
+      return;
+    }
+    if (effectiveDepth > lastSheetDepth) {
+      pushedDepth += 1;
+      const baseState =
+        window.history.state && typeof window.history.state === "object"
+          ? (window.history.state as Record<string, unknown>)
+          : {};
+      window.history.pushState(
+        { ...baseState, __dnSheet: activeSheetToken, __dnDepth: pushedDepth },
+        "",
+      );
+    } else if (!stepBackFromPop && pushedDepth > 0) {
+      pushedDepth -= 1;
+      ignoreNextPopCount += 1;
+      window.history.back();
+    }
+    stepBackFromPop = false;
+    lastSheetDepth = effectiveDepth;
+  }, [effectiveDepth]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (closingRef.current || event.button !== 0) return;

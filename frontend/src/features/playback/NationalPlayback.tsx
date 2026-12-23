@@ -1840,6 +1840,15 @@ export default function NationalPlayback({
             backLabel: dongReport?.parentLabel
               ? `${dongReport.parentLabel}로 돌아가기`
               : undefined,
+            historyDepth: reportDongCode
+              ? areaFeature?.properties.kind === "gu"
+                ? 3
+                : 2
+              : areaFeature
+                ? areaFeature.properties.kind === "gu"
+                  ? 2
+                  : 1
+                : 0,
             actions: (
               <ReportHeaderActions
                 onFocus={() => {

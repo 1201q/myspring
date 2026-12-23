@@ -580,7 +580,23 @@ export default function FilterCapsule({
       )}
 
       {open === "region" && mobile && (
-        <BottomSheet id={sheetId} title="재생 지역" flush onClose={() => setOpen(null)}>
+        <BottomSheet
+          id={sheetId}
+          title="재생 지역"
+          flush
+          historyDepth={(drilledCode ? 1 : 0) + (drilledDongArea ? 1 : 0)}
+          onHistoryBack={
+            drilledDongArea
+              ? () => {
+                  onDongPreview?.(null);
+                  setDrilledDongArea(null);
+                }
+              : drilledCode
+                ? () => setDrilledCode(null)
+                : undefined
+          }
+          onClose={() => setOpen(null)}
+        >
           <div className={styles["sb-mobile-region"]}>{regionGrid}</div>
         </BottomSheet>
       )}
