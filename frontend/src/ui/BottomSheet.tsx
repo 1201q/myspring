@@ -79,7 +79,16 @@ export default function BottomSheet({
   const effectiveDepth = historyDepth ?? (effectiveBack ? 1 : 0);
   const isLayer = variant === "layer";
 
-  useScrollFade(bodyRef, [isLayer, tall, flush]);
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    body.scrollTop = 0;
+    for (const scroller of body.querySelectorAll<HTMLElement>(".dn-scroll")) {
+      scroller.scrollTop = 0;
+    }
+  }, [title, subtitle, effectiveDepth]);
+
+  useScrollFade(bodyRef, [isLayer, tall, flush, title, subtitle, effectiveDepth]);
 
   useEffect(() => {
     closeRef.current = onClose;

@@ -17,6 +17,7 @@ import { FILL_KEYS } from "../ui/layers";
 import { DISPLAY_CATEGORIES } from "../data/displayCategories";
 import { useDelayedLoading } from "../lib/useDelayedLoading";
 import { LoadLine } from "../ui/States";
+import Toast from "../ui/Toast";
 import { useBusinessSelection } from "./useBusinessSelection";
 import { useMapInstance } from "./useMapInstance";
 import { useTheme, useMapTheme } from "./useMapTheme";
@@ -126,11 +127,10 @@ export default function App() {
             locating={locating}
           />
           {gpsError && (
-            <div className={styles["map-error"]} role="alert">
-              <span>{gpsError}</span>
-              <button type="button" onClick={dismissGpsError}>
-                닫기
-              </button>
+            <div className={styles["map-error"]}>
+              <Toast retryLabel="닫기" onRetry={dismissGpsError}>
+                {gpsError}
+              </Toast>
             </div>
           )}
           {layerStyles.showLegend && activeDockTab !== null && (
@@ -276,10 +276,11 @@ export default function App() {
             </Suspense>
           </PlaybackBoundary>
           {mapError && (
-            <p className={`${styles["map-error"]} dn-raised`} role="alert">
-              {mapError}
-              <button onClick={() => window.location.reload()}>새로고침</button>
-            </p>
+            <div className={styles["map-error"]}>
+              <Toast retryLabel="새로고침" onRetry={() => window.location.reload()}>
+                {mapError}
+              </Toast>
+            </div>
           )}
           <BusinessPopup mapInstance={mapInstance} {...popup} />
         </div>

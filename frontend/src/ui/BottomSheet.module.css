@@ -25,9 +25,12 @@
   box-shadow: var(--shadow-sheet);
   will-change: transform;
   animation: rise 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-  transition: max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    height 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    max-height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sheet.isLayer {
+  height: 54dvh;
   max-height: 54dvh;
 }
 /* Upward rubber-band skirt: prevents empty gap below bottom edge when over-dragged upward. */
@@ -42,6 +45,7 @@
   pointer-events: none;
 }
 .sheet.isLayer.isTall {
+  height: 78dvh;
   max-height: 78dvh;
 }
 .head {

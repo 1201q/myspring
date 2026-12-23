@@ -21,6 +21,7 @@
   pointer-events: auto;
 }
 .tabs {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -28,12 +29,29 @@
   font-weight: 600;
   color: var(--ink-subtle);
 }
+.tabs[data-ind]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1.5px;
+  width: var(--ind-w, 0px);
+  transform: translate(var(--ind-x, 0px), calc(var(--ind-y, 0px) + var(--ind-h, 0px) - 1.5px));
+  background: var(--ink);
+  pointer-events: none;
+}
+.tabs[data-ind="animated"]::after {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
 .tabs button {
   padding: 0 0 1px;
   border: 0;
   background: transparent;
   color: inherit;
   border-bottom: 1.5px solid transparent;
+  transition: color 0.16s ease;
 }
 .tabs button:hover {
   color: var(--ink);
@@ -42,6 +60,9 @@
   color: var(--ink);
   font-weight: 750;
   border-bottom-color: var(--ink);
+}
+.tabs[data-ind] button[aria-selected="true"] {
+  border-bottom-color: transparent;
 }
 .body {
   display: grid;

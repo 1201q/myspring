@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { formatCount, formatDate, formatDelta } from "../../lib/format";
+import { slidingIndicator } from "../../lib/slidingIndicator";
 import { MiniBars } from "../../ui/parts";
 import { useIsMobile } from "../../ui/useIsMobile";
 import { useScrollFade } from "../../ui/useScrollFade";
@@ -254,6 +255,10 @@ export default function DongReportDrawer({
     activeTab === "rank" &&
     (activeRankSub === "station" || activeRankSub === "market");
 
+  useEffect(() => {
+    if (bodyScrollRef.current) bodyScrollRef.current.scrollTop = 0;
+  }, [activeTab, activeRankSub, report?.code]);
+
   useScrollFade(bodyScrollRef, [activeTab, activeRankSub, report?.code, loading, mobile, isPortalRank]);
 
   return (
@@ -312,7 +317,7 @@ export default function DongReportDrawer({
 
       {/* 2 Tabs: 리포트 | 순위 */}
       {hasRankTab && (
-        <div className={styles.tabs} role="tablist" aria-label="패널 보기">
+        <div ref={slidingIndicator} className={styles.tabs} role="tablist" aria-label="패널 보기">
           {ALL_TABS.map((t) => (
             <button
               key={t.id}
@@ -332,7 +337,7 @@ export default function DongReportDrawer({
         {isPortalRank ? (
           <div className={styles.portalHost}>
             {availableRankSubs.length > 1 && (
-              <div className="dn-seg is-full" role="tablist" aria-label="순위 종류">
+              <div ref={slidingIndicator} className="dn-seg is-full" role="tablist" aria-label="순위 종류">
                 {availableRankSubs.map((sub) => (
                   <button
                     key={sub}
@@ -365,29 +370,31 @@ export default function DongReportDrawer({
                 <div className={styles.skelBar} style={{ width: "100%", height: 70 }} />
               </div>
             ) : activeTab === "rank" ? (
-              <ScopeRankTab
-                report={report}
-                availableSubs={availableRankSubs}
-                activeSub={activeRankSub}
-                onSubChange={(sub) => {
-                  setRankSub(sub);
-                  setShowAllChildren(false);
-                }}
-                sortKey={childSort}
-                onSortChange={setChildSort}
-                showAll={showAllChildren}
-                onToggleShowAll={() => setShowAllChildren((v) => !v)}
-                onPickArea={(code) => {
-                  setTab("report");
-                  onPickArea?.(code);
-                }}
-                onPickDong={(code) => {
-                  setTab("report");
-                  onPickDong?.(code);
-                }}
-              />
+              <div key="rank" className={styles.tabPane}>
+                <ScopeRankTab
+                  report={report}
+                  availableSubs={availableRankSubs}
+                  activeSub={activeRankSub}
+                  onSubChange={(sub) => {
+                    setRankSub(sub);
+                    setShowAllChildren(false);
+                  }}
+                  sortKey={childSort}
+                  onSortChange={setChildSort}
+                  showAll={showAllChildren}
+                  onToggleShowAll={() => setShowAllChildren((v) => !v)}
+                  onPickArea={(code) => {
+                    setTab("report");
+                    onPickArea?.(code);
+                  }}
+                  onPickDong={(code) => {
+                    setTab("report");
+                    onPickDong?.(code);
+                  }}
+                />
+              </div>
             ) : (
-              <>
+              <div key="report" className={styles.tabPane}>
                 <SummaryTab
                   report={report}
                   detail={detail}
@@ -417,7 +424,7 @@ export default function DongReportDrawer({
                 />
                 <PopulationTab report={report} />
                 <UnifiedMoreFold report={report} semas={semas} economy={economy} />
-              </>
+              </div>
             )}
           </div>
         )}
@@ -735,7 +742,7 @@ function CategoriesTab({
           </small>
         </div>
         <div className={styles.measWrap}>
-          <div className="dn-seg is-full" role="group" aria-label="업종 지표">
+          <div ref={slidingIndicator} className="dn-seg is-full" role="group" aria-label="업종 지표">
             {MEASURES.map((k) => (
               <button
                 key={k}
@@ -1653,7 +1660,7 @@ function ScopeRankTab({
   return (
     <section className={styles.sec}>
       {availableSubs.length > 1 && (
-        <div className="dn-seg is-full" role="tablist" aria-label="순위 종류">
+        <div ref={slidingIndicator} className="dn-seg is-full" role="tablist" aria-label="순위 종류">
           {availableSubs.map((sub) => (
             <button
               key={sub}
@@ -1674,7 +1681,7 @@ function ScopeRankTab({
         </span>
         <small className="dn-num">누르면 상세 보기 · {sorted.length}곳</small>
       </div>
-          <div className="dn-seg is-full" role="group" aria-label="정렬 지표">
+          <div ref={slidingIndicator} className="dn-seg is-full" role="group" aria-label="정렬 지표">
             {CHILD_SORTS.map((k) => (
               <button
                 key={k}

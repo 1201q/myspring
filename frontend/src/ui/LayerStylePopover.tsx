@@ -2,6 +2,7 @@ import { DONG_PALETTES, STAT_PALETTES, BIZ_PALETTES, statPalette, dongPalette } 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Check, Info, X } from "lucide-react";
+import { slidingIndicator } from "../lib/slidingIndicator";
 import type { LayerState } from "./layers";
 import {
   DEFAULT_LAYER_STYLES,
@@ -288,7 +289,7 @@ export function LayerStyleContent({
             <span>크기</span>
             <span className={styles.lbVal}>{sizeLabel}</span>
           </div>
-          <div className="dn-seg is-full" role="radiogroup" aria-label="개업·폐업 점 크기">
+          <div ref={slidingIndicator} className="dn-seg is-full" role="radiogroup" aria-label="개업·폐업 점 크기">
             {SIZE_OPTIONS.map((opt) => (
               <button
                 key={opt.key}
@@ -384,6 +385,7 @@ export function LayerStyleContent({
             <span className={styles.lbVal}>{sizeLabel}</span>
           </div>
           <div
+            ref={slidingIndicator}
             className="dn-seg is-full"
             role="radiogroup"
             aria-label={`${TARGET_META[target].title} 크기`}

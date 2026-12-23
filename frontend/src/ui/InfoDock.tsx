@@ -2,6 +2,7 @@ import type { DockKey } from "./layers";
 import { DOCK_LABEL, LEGEND_TAB_LABEL } from "./layers";
 import { LegendMenuContext } from "./legendMenu";
 import styles from "./InfoDock.module.css";
+import { slidingIndicator } from "../lib/slidingIndicator";
 
 type Props = {
   tabs: DockKey[];
@@ -36,7 +37,7 @@ export default function InfoDock({
       aria-label="범례"
     >
       {tabs.length > 1 && (
-        <div className={styles.tabs} role="tablist" aria-label="켜진 레이어 범례">
+        <div ref={slidingIndicator} className={styles.tabs} role="tablist" aria-label="켜진 레이어 범례">
           {tabs.map((key) => (
             <button
               type="button"

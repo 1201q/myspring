@@ -1,6 +1,5 @@
 // 동별 분석 in the three places (design system: InfoDock, MapCard, RankPanel): the legend in the
 // dock, one dong in the map card, and the ranked list in the rank panel.
-import { createPortal } from "react-dom";
 import { FileBarChart2, Map as MapIcon } from "lucide-react";
 import dockStyles from "../../ui/DockContent.module.css";
 import cardStyles from "../../ui/MapCard.module.css";
@@ -69,11 +68,36 @@ function formatSurvivalTriplet(ledger: DongLedgerSummary): string {
   return `${part(ledger.survival1, ledger.c1)} · ${part(ledger.survival3, ledger.c3)} · ${part(ledger.survival5, ledger.c5)}`;
 }
 
-/** Dock: metric selector, legend for the active dong metric, and truthful methodology notes. */
-export function DongLegend({
+/** LayerPanel sub-slot: metric chip selector for the dong choropleth layer. */
+export function DongMetricMenu({
   metric,
   onMetric,
-  menuSlot,
+}: {
+  metric: DongMetric;
+  onMetric: (metric: DongMetric) => void;
+}) {
+  return (
+    <>
+      <span className="lb">동별 표시 지표</span>
+      <div className="dn-pchips" role="group" aria-label="동별 표시 지표">
+        {METRIC_KEYS.map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={metric === value}
+            onClick={() => onMetric(value)}
+          >
+            {DONG_METRICS[value].shortLabel}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Dock: legend for the active dong metric and truthful methodology notes. */
+export function DongLegend({
+  metric,
   period,
   asOf,
   populationMonth,
@@ -99,8 +123,6 @@ export function DongLegend({
   subCategoryFallbackNote,
 }: {
   metric: DongMetric;
-  onMetric: (metric: DongMetric) => void;
-  menuSlot?: HTMLElement | null;
   period: string;
   asOf: string | null;
   populationMonth: string | null;
@@ -184,27 +206,7 @@ export function DongLegend({
   );
 
   return (
-    <>
-      {menuSlot &&
-        createPortal(
-          <>
-            <span className="lb">동별 표시 지표</span>
-            <div className="dn-pchips" role="group" aria-label="동별 표시 지표">
-              {METRIC_KEYS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={metric === value}
-                  onClick={() => onMetric(value)}
-                >
-                  {DONG_METRICS[value].shortLabel}
-                </button>
-              ))}
-            </div>
-          </>,
-          menuSlot,
-        )}
-      <div className={statParts.stack}>
+    <div className={statParts.stack}>
         <StatHead
           title={`동별 · ${DONG_METRICS[metric].shortLabel}`}
           when={
@@ -283,7 +285,6 @@ export function DongLegend({
 
         {isNet && subCategoryFallbackNote && <Note>{subCategoryFallbackNote}</Note>}
       </div>
-    </>
   );
 }
 

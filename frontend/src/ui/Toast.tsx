@@ -13,7 +13,7 @@ export default function Toast({
   retryLabel?: string;
 }) {
   return (
-    <p className={`${styles["toast"]} dn-raised`} role="alert">
+    <p className={styles["toast"]} role="alert">
       <TriangleAlert aria-hidden="true" />
       <span>{children}</span>
       <button type="button" onClick={onRetry}>

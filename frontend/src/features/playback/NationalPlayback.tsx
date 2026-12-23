@@ -28,7 +28,7 @@ import type { LoadProgress } from "../../data/nationalPlaybackData";
 import type { LocationGroup } from "../business/locationGroups";
 import { useDongStatistics } from "../dong/useDongStatistics";
 import { dongClass, dongColor } from "../dong/dongStatistics";
-import { DongCard, DongLegend, DongRank } from "../dong/DongParts";
+import { DongCard, DongLegend, DongMetricMenu, DongRank } from "../dong/DongParts";
 import type { DongRow } from "../dong/DongParts";
 import { usePermitMetrics } from "../dong/usePermitMetrics";
 import { usePopulation } from "../population/usePopulation";
@@ -77,6 +77,7 @@ import Toast from "../../ui/Toast";
 import { MapNote } from "../../ui/States";
 import { sumRange } from "../../lib/monthlyCounts";
 import { formatCount, formatDelta } from "../../lib/format";
+import { slidingIndicator } from "../../lib/slidingIndicator";
 import { createPortal } from "react-dom";
 import SchoolOverlay from "../schools/SchoolOverlay";
 import HospitalOverlay from "../hospitals/HospitalOverlay";
@@ -1662,7 +1663,7 @@ export default function NationalPlayback({
           <>
             <div className="dn-lp-ctl">
               <span>단위</span>
-              <div className="dn-seg" role="tablist" aria-label="인구 지도 단위">
+              <div ref={slidingIndicator} className="dn-seg" role="tablist" aria-label="인구 지도 단위">
                 {(["dong", "grid"] as const).map((tab) => (
                   <button
                     key={tab}
@@ -1944,12 +1945,15 @@ export default function NationalPlayback({
               : progressLabel(progress, name))}
         />
       )}
+      {menuSlots?.dong &&
+        createPortal(
+          <DongMetricMenu metric={dongMetric} onMetric={setDongMetric} />,
+          menuSlots.dong,
+        )}
       {dongDock &&
         createPortal(
           <DongLegend
             metric={dongMetric}
-            onMetric={setDongMetric}
-            menuSlot={menuSlots?.dong}
             period={period}
             asOf={permitMetrics.data?.sourceAsOf ?? null}
             populationMonth={ledgerPopulation.month}

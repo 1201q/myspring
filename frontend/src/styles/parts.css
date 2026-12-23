@@ -107,6 +107,7 @@
 
 /* ---------- segmented: a well with a raised cell ---------- */
 .dn-seg {
+  position: relative;
   display: inline-flex;
   flex: none;
   min-width: 0;
@@ -115,7 +116,28 @@
   border-radius: 7px;
   background: var(--surface-well);
 }
+.dn-seg[data-ind]::before {
+  content: "";
+  position: absolute;
+  top: var(--ind-y, 2px);
+  left: 0;
+  width: var(--ind-w, 0px);
+  height: var(--ind-h, calc(100% - 4px));
+  transform: translateX(var(--ind-x, 0px));
+  border-radius: var(--radius-xs);
+  background: var(--surface-well-on);
+  box-shadow: var(--shadow-seg);
+  pointer-events: none;
+  z-index: 0;
+}
+.dn-seg[data-ind="animated"]::before {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
 .dn-seg > button {
+  position: relative;
+  z-index: 1;
   height: 25px;
   padding: 0 8px;
   border: 0;
@@ -126,16 +148,25 @@
   line-height: 15px;
   font-weight: 600;
   white-space: nowrap;
+  transition: color 0.16s ease;
 }
 .dn-seg > button:hover {
   color: var(--ink);
 }
 .dn-seg > button[aria-pressed="true"],
 .dn-seg > button[aria-selected="true"],
+.dn-seg > button[aria-checked="true"],
 .dn-seg > button.is-on {
   background: var(--surface-well-on);
   color: var(--ink);
   box-shadow: var(--shadow-seg);
+}
+.dn-seg[data-ind] > button[aria-pressed="true"],
+.dn-seg[data-ind] > button[aria-selected="true"],
+.dn-seg[data-ind] > button[aria-checked="true"],
+.dn-seg[data-ind] > button.is-on {
+  background: transparent;
+  box-shadow: none;
 }
 .dn-seg.is-mini {
   border-radius: var(--radius-sm);
@@ -1519,6 +1550,17 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-muted);
+  animation: dn-mapnote-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes dn-mapnote-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .dn-mapnote b {
   color: var(--ink);

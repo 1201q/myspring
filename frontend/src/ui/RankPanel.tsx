@@ -3,6 +3,7 @@ import { BarChart3, ListOrdered, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
 import styles from "./RankPanel.module.css";
 import { useIsMobile } from "./useIsMobile";
+import { slidingIndicator } from "../lib/slidingIndicator";
 
 /** 업종 is always there; the others come with their layer. */
 export type RankTab = "biz" | "dong" | "station" | "market";
@@ -68,7 +69,7 @@ export default function RankPanel({
   const mobile = useIsMobile();
 
   const tabBar = (
-    <div className={styles.tabs} role="tablist" aria-label="순위 목록">
+    <div ref={slidingIndicator} className={styles.tabs} role="tablist" aria-label="순위 목록">
       {tabs.map((key) => (
         <button
           key={key}
@@ -130,7 +131,7 @@ export default function RankPanel({
           }}
         >
           {tabs.length > 1 && (
-            <div className="dn-seg is-full" role="tablist">
+            <div ref={slidingIndicator} className="dn-seg is-full" role="tablist">
               {tabs.map((key) => (
                 <button
                   key={key}
