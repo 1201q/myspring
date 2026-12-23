@@ -1,7 +1,7 @@
 import { dongPalette, statPalette, bizPalette } from "./palettes";
 import { Fragment, useEffect, useCallback, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { Info, Layers, ListOrdered, X } from "lucide-react";
+import { BarChart3, Info, Layers, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
 import type { LayerKey, LayerState } from "./layers";
 import {
@@ -374,7 +374,7 @@ export default function LayerPanel({
           aria-checked={layers.rank}
           onClick={() => onToggle("rank")}
         >
-          <span className={styles.lbl}>순위 버튼</span>
+          <span className={styles.lbl}>리포트 버튼</span>
           <span className="dn-switch" aria-hidden="true" />
         </button>
         <button
@@ -561,9 +561,9 @@ export function MobileQuickActions({
           aria-controls={rankOpen ? "rank-panel" : undefined}
           onClick={onOpenRank}
         >
-          <ListOrdered aria-hidden="true" />
+          <BarChart3 aria-hidden="true" />
           <span className={styles.mobRankLabel}>
-            {rankLabel ?? (rankTopName ? `순위 · ${rankTopName}` : "순위")}
+            {rankLabel ?? (rankTopName ? `순위 · ${rankTopName}` : "리포트")}
           </span>
         </button>
       )}

@@ -1834,6 +1834,11 @@ export default function NationalPlayback({
           mobileOpen={mobileRankOpen}
           onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
+          detailTrigger={
+            dongReport
+              ? { title: dongReport.name, value: `${formatCount(dongReport.summary.active)}곳` }
+              : { title: areaName }
+          }
           detailHeader={{
             title: dongReport ? dongReport.name : "지역 리포트",
             onBack: dongReport?.parentLabel ? stepUpScope : undefined,

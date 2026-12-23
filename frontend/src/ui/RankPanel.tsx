@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ListOrdered, X } from "lucide-react";
+import { BarChart3, ListOrdered, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
 import styles from "./RankPanel.module.css";
 import { useIsMobile } from "./useIsMobile";
@@ -32,6 +32,8 @@ type Props = {
   bodyRef?: (el: HTMLDivElement | null) => void;
   /** Optional unified region report view rendered inside the left panel. */
   detail?: ReactNode;
+  /** Collapsed desktop trigger summary when `detail` is active (e.g. { title: "대전", value: "37,929곳" }). */
+  detailTrigger?: { title: string; value?: string } | null;
   /** Mobile BottomSheet header metadata when `detail` is rendered (avoids duplicate header). */
   detailHeader?: {
     title: string;
@@ -60,6 +62,7 @@ export default function RankPanel({
   children,
   bodyRef,
   detail,
+  detailTrigger,
   detailHeader,
 }: Props) {
   const mobile = useIsMobile();
@@ -148,6 +151,28 @@ export default function RankPanel({
   }
 
   if (!open) {
+    if (detail) {
+      return (
+        <button
+          type="button"
+          className={`${styles.trigger} dn-surface`}
+          aria-expanded="false"
+          aria-controls="rank-panel"
+          onClick={() => onOpenChange(true)}
+        >
+          <BarChart3 aria-hidden="true" />
+          <span>리포트</span>
+          {detailTrigger && (
+            <>
+              <b>{detailTrigger.title}</b>
+              {detailTrigger.value && (
+                <span className={`${styles.triggerVal} dn-num`}>{detailTrigger.value}</span>
+              )}
+            </>
+          )}
+        </button>
+      );
+    }
     const valClass = top?.value.startsWith("+")
       ? styles["is-up"]
       : top?.value.startsWith("−") || top?.value.startsWith("-")
