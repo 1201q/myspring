@@ -125,6 +125,34 @@ test("지역 시트 미리보기와 지도 선택을 구분하고 하위 구 재
   });
   assert.equal(preview.sigunguSelectLayer.props.pickable, false);
   assert.equal(preview.previewOutlineLayer.props.data, gu);
+
+  const dong1 = { properties: { code: "1000151000", name: "가동", fullName: "시 구 가동" } };
+  const dongOther = { properties: { code: "9999951000", name: "나동", fullName: "타구 나동" } };
+  let pickedDong;
+  const dongLayers = regionLayers({
+    ...options,
+    dongBoundaries: { type: "FeatureCollection", features: [dong1, dongOther] },
+    selectedDongFeature: null,
+    changeDong: (code) => {
+      pickedDong = code;
+    },
+  });
+  assert.equal(dongLayers.dongSelectLayer.id, "dong-map-select");
+  assert.deepEqual(dongLayers.dongSelectLayer.props.data.features, [dong1]);
+  assert.equal(dongLayers.dongSelectLayer.props.onClick({ object: dong1 }), true);
+  assert.equal(pickedDong, "1000151000");
+
+  const reclickLayers = regionLayers({
+    ...options,
+    dongBoundaries: { type: "FeatureCollection", features: [dong1, dongOther] },
+    selectedDongFeature: dong1,
+    changeDong: (code) => {
+      pickedDong = code;
+    },
+  });
+  assert.equal(reclickLayers.dongOutline.id, "dong-selected");
+  assert.equal(reclickLayers.dongSelectLayer.props.onClick({ object: dong1 }), true);
+  assert.equal(pickedDong, null);
 });
 
 test("동별·인구 카드는 시설과 겹치면 선택되지 않고 지하철 승하차는 인구 카드보다 우선한다", () => {

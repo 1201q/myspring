@@ -107,6 +107,7 @@ type Props = {
   onDongSequentialChange?: (sequential: boolean) => void;
   onLoadingChange?: (loading: boolean) => void;
   regionSelectMode?: boolean;
+  onRegionSelectModeChange?: (active: boolean) => void;
   onExitRegionSelectMode?: () => void;
   gpsTarget?: { lng: number; lat: number; seq: number } | null;
   showMarkets: boolean;
@@ -183,6 +184,7 @@ export default function NationalPlayback({
   onDongSequentialChange,
   onLoadingChange,
   regionSelectMode = false,
+  onRegionSelectModeChange,
   onExitRegionSelectMode,
   gpsTarget,
   showMarkets,
@@ -270,22 +272,34 @@ export default function NationalPlayback({
       ? { code: initialUrl.areaCode, regionId: initialUrl.regionId }
       : null,
   );
-  // 지역 시트에서 포인터나 포커스가 있는 시군구. 지도에서 배경색+보더로 강조합니다.
+  // 지역 시트에서 포인터나 포커스가 있는 시군구·행정동. 지도에서 배경색+보더로 강조합니다.
   const [previewArea, setPreviewArea] = useState<string | null>(null);
+  const [previewDong, setPreviewDong] = useState<string | null>(null);
   const [regionSheet, setRegionSheet] = useState<{ open: boolean; drilledCode: string | null }>({
     open: false,
     drilledCode: null,
   });
-  const handleRegionSheetChange = useCallback((open: boolean, drilledCode: string | null) => {
-    setRegionSheet((prev) =>
-      prev.open === open && prev.drilledCode === drilledCode ? prev : { open, drilledCode },
-    );
-  }, []);
+  const prevSheetOpenRef = useRef(false);
+  const handleRegionSheetChange = useCallback(
+    (open: boolean, drilledCode: string | null) => {
+      if (prevSheetOpenRef.current !== open) {
+        prevSheetOpenRef.current = open;
+        onRegionSelectModeChange?.(open);
+      }
+      setRegionSheet((prev) =>
+        prev.open === open && prev.drilledCode === drilledCode ? prev : { open, drilledCode },
+      );
+    },
+    [onRegionSelectModeChange],
+  );
   const [hoveredAreaCode, setHoveredAreaCode] = useState<string | null>(null);
-  const activeHoveredAreaCode = regionSelectMode ? hoveredAreaCode : null;
+  const [hoveredDongCode, setHoveredDongCode] = useState<string | null>(null);
+  const effectiveRegionSelectMode = regionSelectMode || regionSheet.open;
+  const activeHoveredAreaCode = effectiveRegionSelectMode ? hoveredAreaCode : null;
+  const activeHoveredDongCode = effectiveRegionSelectMode ? hoveredDongCode : null;
   useEffect(() => {
-    if (regionSelectMode) onClearSelection();
-  }, [regionSelectMode, onClearSelection]);
+    if (effectiveRegionSelectMode) onClearSelection();
+  }, [effectiveRegionSelectMode, onClearSelection]);
   const camera = useRef<CameraState | null>(null);
   const { overlay, gridOverlay } = usePlaybackOverlays(map);
   const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
@@ -310,6 +324,7 @@ export default function NationalPlayback({
       onClearSelection();
       setArea(null);
       setPreviewArea(null);
+      setPreviewDong(null);
       setReportDongCode(null);
       selectRegion(id);
       onRegionChange(id);
@@ -399,6 +414,14 @@ export default function NationalPlayback({
     return displayCategoryById(category)?.name ?? category;
   }, [category]);
   const population = usePopulation(showPopulation || showDongs || panelActive, regionId);
+  const reportBoundaries = dong.boundaries ?? population.boundaries;
+  const reportDongFeature = useMemo(
+    () =>
+      reportDongCode && reportBoundaries
+        ? (reportBoundaries.features.find((f) => f.properties.code === reportDongCode) ?? null)
+        : null,
+    [reportDongCode, reportBoundaries],
+  );
   const semasStores = useSemasStores(panelActive, regionId, dong.boundaries);
   const populationMonth = formatMonth(currentMonth).replace(".", "-");
   const populationMonthIndex = population.data?.months.indexOf(populationMonth) ?? -1;
@@ -455,17 +478,69 @@ export default function NationalPlayback({
     areaFeature,
     dong,
     includeTemporary,
+    reportDongCode,
   );
-  const areaName = areaFeature ? `${name} ${areaFeature.properties.label}` : name;
+  const areaName = areaFeature
+    ? reportDongFeature
+      ? `${name} ${areaFeature.properties.label} ${reportDongFeature.properties.name}`
+      : `${name} ${areaFeature.properties.label}`
+    : reportDongFeature
+      ? `${name} ${reportDongFeature.properties.name}`
+      : name;
   const changeArea = useCallback(
     (code: string | null) => {
       setPlaying(false);
       setPreviewArea(null);
+      setPreviewDong(null);
       setReportDongCode(null);
       onClearSelection();
       setArea(code ? { code, regionId } : null);
     },
     [regionId, onClearSelection],
+  );
+  const changeDong = useCallback(
+    (code: string | null) => {
+      setPlaying(false);
+      setPreviewDong(null);
+      setCard(null);
+      onClearSelection();
+      if (!code) {
+        setReportDongCode(null);
+        if (areaFeature && map) {
+          const [west, south, east, north] = areaBounds(areaFeature.geometry);
+          map.fitBounds(
+            [
+              [west, south],
+              [east, north],
+            ],
+            { padding: 60, duration: 600, maxZoom: 14 },
+          );
+        }
+        return;
+      }
+      const parentArea =
+        sigunguData?.features.find(
+          (f) => f.properties.kind !== "si" && dongInArea(code, f.properties),
+        )?.properties.code ?? null;
+      if (parentArea && parentArea !== areaCode) {
+        setArea({ code: parentArea, regionId });
+      }
+      setReportDongCode(code);
+      const feature = reportBoundaries?.features.find((f) => f.properties.code === code);
+      if (feature && map) {
+        const [west, south, east, north] = ringBounds(
+          polygonsOf(feature.geometry).map(([shell]) => shell),
+        );
+        map.fitBounds(
+          [
+            [west, south],
+            [east, north],
+          ],
+          { padding: 140, maxZoom: 14, duration: 500 },
+        );
+      }
+    },
+    [sigunguData, areaCode, areaFeature, regionId, reportBoundaries, map, onClearSelection],
   );
   useEffect(() => {
     if (!map || !selectedRegion) return;
@@ -486,6 +561,7 @@ export default function NationalPlayback({
       else if (area) changeArea(null);
     }
     if (!fit) return;
+    if (fit === "area" && reportDongCode) return;
     const bbox = areaFeature ? areaBounds(areaFeature.geometry) : selectedRegion.bbox;
     if (fit === "region") map.resize();
     map.fitBounds(
@@ -506,6 +582,7 @@ export default function NationalPlayback({
     area,
     areaCode,
     areaFeature,
+    reportDongCode,
     changeRegion,
     changeArea,
   ]);
@@ -757,7 +834,7 @@ export default function NationalPlayback({
         map,
         theme,
         palette,
-        regionSelectMode,
+        regionSelectMode: effectiveRegionSelectMode,
         regionSheet,
         selectableBoundaries,
         regionFeature,
@@ -765,14 +842,19 @@ export default function NationalPlayback({
         areaFeature,
         activeHoveredAreaCode,
         previewArea,
+        dongBoundaries: reportBoundaries,
+        selectedDongFeature: reportDongFeature,
+        activeHoveredDongCode,
+        previewDong,
         changeRegion,
         changeArea,
+        changeDong,
       }),
     [
       map,
       theme,
       palette,
-      regionSelectMode,
+      effectiveRegionSelectMode,
       regionSheet,
       selectableBoundaries,
       regionFeature,
@@ -780,8 +862,13 @@ export default function NationalPlayback({
       areaFeature,
       activeHoveredAreaCode,
       previewArea,
+      reportBoundaries,
+      reportDongFeature,
+      activeHoveredDongCode,
+      previewDong,
       changeRegion,
       changeArea,
+      changeDong,
     ],
   );
   const places = useMemo(
@@ -789,7 +876,7 @@ export default function NationalPlayback({
       placeLayers({
         map,
         regionId,
-        regionSelectMode,
+        regionSelectMode: effectiveRegionSelectMode,
         dong: showDongs ? dongFeatures : null,
         population: showPopulation ? populationFeatures : null,
         onSelect: (place) => {
@@ -797,7 +884,15 @@ export default function NationalPlayback({
           setCard(place);
         },
       }),
-    [map, regionId, regionSelectMode, showDongs, dongFeatures, showPopulation, populationFeatures],
+    [
+      map,
+      regionId,
+      effectiveRegionSelectMode,
+      showDongs,
+      dongFeatures,
+      showPopulation,
+      populationFeatures,
+    ],
   );
   const events = useMemo(
     () =>
@@ -805,7 +900,7 @@ export default function NationalPlayback({
         map,
         points,
         regionId,
-        regionSelectMode,
+        regionSelectMode: effectiveRegionSelectMode,
         extensions,
         showElevation,
         showMarkets,
@@ -823,7 +918,7 @@ export default function NationalPlayback({
       map,
       points,
       regionId,
-      regionSelectMode,
+      effectiveRegionSelectMode,
       extensions,
       showElevation,
       showMarkets,
@@ -842,8 +937,9 @@ export default function NationalPlayback({
       ...playbackPicking({
         map,
         regionId,
-        regionSelectMode,
+        regionSelectMode: effectiveRegionSelectMode,
         areaCode,
+        dongCode: reportDongCode,
         data,
         locations,
         grid: sgisGrid ? gridOverlay.current : null,
@@ -854,6 +950,7 @@ export default function NationalPlayback({
         setPlaying,
         setCard,
         setHoveredAreaCode,
+        setHoveredDongCode,
         setHoveredRegionId,
       }),
       layers: [
@@ -864,6 +961,9 @@ export default function NationalPlayback({
         regionsOnMap.sigunguSelectLayer,
         regionsOnMap.previewOutlineLayer,
         regionsOnMap.areaOutline,
+        regionsOnMap.dongSelectLayer,
+        regionsOnMap.dongPreviewOutlineLayer,
+        regionsOnMap.dongOutline,
       ],
     });
   }, [
@@ -871,7 +971,7 @@ export default function NationalPlayback({
     regionsOnMap,
     places,
     events,
-    regionSelectMode,
+    effectiveRegionSelectMode,
     regionId,
     data,
     locations,
@@ -880,6 +980,7 @@ export default function NationalPlayback({
     sgisMeters,
     sgisYear,
     areaCode,
+    reportDongCode,
     gridOverlay,
     overlay,
     onHoverLocation,
@@ -893,6 +994,7 @@ export default function NationalPlayback({
     includeTemporary,
     regionId,
     areaCode,
+    reportDongCode,
     visibleKinds,
     onClearSelection,
   ]);
@@ -1138,14 +1240,6 @@ export default function NationalPlayback({
                 : formatLedgerMetric(dongMetric, topRankedDong.metricValue!),
           }
         : null;
-  const reportBoundaries = dong.boundaries ?? population.boundaries;
-  const reportDongFeature = useMemo(
-    () =>
-      reportDongCode && reportBoundaries
-        ? (reportBoundaries.features.find((f) => f.properties.code === reportDongCode) ?? null)
-        : null,
-    [reportDongCode, reportBoundaries],
-  );
   const activeScopeFeature = useMemo<DongFeature | null>(() => {
     if (reportDongFeature) return reportDongFeature;
     if (areaFeature) {
@@ -1258,31 +1352,19 @@ export default function NationalPlayback({
   );
   const openDongReport = useCallback(
     (code: string) => {
-      setPlaying(false);
-      setCard(null);
-      setReportDongCode(code);
+      changeDong(code);
       onRankOpenChange?.(true);
       onMobileRankOpenChange?.(true);
     },
-    [onRankOpenChange, onMobileRankOpenChange],
+    [changeDong, onRankOpenChange, onMobileRankOpenChange],
   );
   const pickDongForReport = useCallback(
     (code: string) => {
-      openDongReport(code);
-      const feature = reportBoundaries?.features.find((f) => f.properties.code === code);
-      if (!feature || !map) return;
-      const [west, south, east, north] = ringBounds(
-        polygonsOf(feature.geometry).map(([shell]) => shell),
-      );
-      map.fitBounds(
-        [
-          [west, south],
-          [east, north],
-        ],
-        { padding: 140, maxZoom: 14, duration: 500 },
-      );
+      changeDong(code);
+      onRankOpenChange?.(true);
+      onMobileRankOpenChange?.(true);
     },
-    [openDongReport, reportBoundaries, map],
+    [changeDong, onRankOpenChange, onMobileRankOpenChange],
   );
   const focusActiveScope = useCallback(() => {
     if (!map) return;
@@ -1323,13 +1405,13 @@ export default function NationalPlayback({
   }, [map, reportDongFeature, areaFeature, selectedRegion]);
   const stepUpScope = useCallback(() => {
     if (reportDongCode) {
-      setReportDongCode(null);
+      changeDong(null);
       return;
     }
     if (areaCode) {
       changeArea(null);
     }
-  }, [reportDongCode, areaCode, changeArea]);
+  }, [reportDongCode, areaCode, changeDong, changeArea]);
   // Sync shareable URL query parameters whenever key exploration state changes.
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1476,6 +1558,7 @@ export default function NationalPlayback({
       );
       setPlaying(false);
       setCard(null);
+      changeDong(feature.properties.code);
       if (showDongs) {
         map.once("moveend", () => {
           const center = map.project([(west + east) / 2, (south + north) / 2]);
@@ -1487,8 +1570,6 @@ export default function NationalPlayback({
             pinned: true,
           });
         });
-      } else {
-        setReportDongCode(feature.properties.code);
       }
       map.fitBounds(
         [
@@ -1498,7 +1579,7 @@ export default function NationalPlayback({
         { padding: 160, maxZoom: 14, duration: 500 },
       );
     },
-    [map, regionId, showDongs],
+    [map, regionId, showDongs, changeDong],
   );
   const step = (direction: number) => {
     setPlaying(false);
@@ -1686,6 +1767,7 @@ export default function NationalPlayback({
           onAreaChange={changeArea}
           onAreaPreview={setPreviewArea}
           onRegionSheetChange={handleRegionSheetChange}
+          regionSelectMode={regionSelectMode}
           categories={categories}
           category={category}
           onCategoryChange={(value) => {
@@ -1695,7 +1777,11 @@ export default function NationalPlayback({
           categoryCounts={categoryCounts}
           categoryError={categoryError}
           onRetryCategories={onRetryCategories}
-          dongBoundaries={dong.boundaries}
+          dongBoundaries={reportBoundaries}
+          dongCode={reportDongCode}
+          dongName={reportDongFeature?.properties.name ?? null}
+          onDongChange={changeDong}
+          onDongPreview={setPreviewDong}
           onSelectDong={selectDongFromSearch}
         />
         <MobileQuickActions
@@ -1862,33 +1948,48 @@ export default function NationalPlayback({
       {regionSelectMode && (
         <MapNote
           secondaryLabel={
-            areaFeature
-              ? areaFeature.properties.kind === "gu" && areaFeature.properties.parent
-                ? `${sigunguData?.features.find((f) => f.properties.code === areaFeature.properties.parent)?.properties.name ?? "상위 시"} 전체`
-                : `${name} 전체`
-              : undefined
+            reportDongFeature && areaFeature
+              ? `${areaFeature.properties.name} 전체`
+              : areaFeature
+                ? areaFeature.properties.kind === "gu" && areaFeature.properties.parent
+                  ? `${sigunguData?.features.find((f) => f.properties.code === areaFeature.properties.parent)?.properties.name ?? "상위 시"} 전체`
+                  : `${name} 전체`
+                : undefined
           }
           onSecondaryAction={
-            areaFeature
-              ? () =>
-                  changeArea(
-                    areaFeature.properties.kind === "gu" ? areaFeature.properties.parent : null,
-                  )
-              : undefined
+            reportDongFeature
+              ? () => changeDong(null)
+              : areaFeature
+                ? () =>
+                    changeArea(
+                      areaFeature.properties.kind === "gu" ? areaFeature.properties.parent : null,
+                    )
+                : undefined
           }
           actionLabel="완료"
           onAction={onExitRegionSelectMode}
         >
           <span className="dn-mapnote-full">
-            <b>{areaFeature ? areaFeature.properties.label : `${name} 전체`}</b> ·{" "}
+            <b>
+              {reportDongFeature && areaFeature
+                ? `${areaFeature.properties.label} ${reportDongFeature.properties.name}`
+                : areaFeature
+                  ? areaFeature.properties.label
+                  : `${name} 전체`}
+            </b>{" "}
+            ·{" "}
             {areaFeature?.properties.kind === "si"
               ? "하위 구 또는 다른 시군을 눌러 선택"
-              : "지도에서 시군구 또는 다른 시도를 눌러 선택"}
+              : areaFeature
+                ? "지도에서 행정동 또는 다른 시군구를 눌러 선택"
+                : "지도에서 시군구 또는 다른 시도를 눌러 선택"}
           </span>
           <span className="dn-mapnote-short">
             {areaFeature?.properties.kind === "si"
               ? "구·시군을 눌러 선택"
-              : "지도를 눌러 지역 선택"}
+              : areaFeature
+                ? "행정동·시군구를 눌러 선택"
+                : "지도를 눌러 지역 선택"}
           </span>
         </MapNote>
       )}

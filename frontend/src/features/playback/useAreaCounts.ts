@@ -13,18 +13,26 @@ export function useAreaCounts(
   areaFeature: SigunguBoundaries["features"][number] | null,
   dong: Pick<ReturnType<typeof useDongStatistics>, "boundaries" | "assignments">,
   includeTemporary: boolean,
+  dongCode: string | null = null,
 ) {
   const areaCode = areaFeature?.properties.code ?? null;
-  const areaMask = useMemo(
-    () =>
-      areaFeature && dong.boundaries
-        ? areaDongMask(
-            dong.boundaries.features.map((feature) => feature.properties.code),
-            areaFeature.properties,
-          )
-        : null,
-    [areaFeature, dong.boundaries],
-  );
+  const areaMask = useMemo(() => {
+    if (!dong.boundaries) return null;
+    if (dongCode) {
+      const mask = new Uint8Array(dong.boundaries.features.length);
+      for (let i = 0; i < dong.boundaries.features.length; i++) {
+        if (dong.boundaries.features[i].properties.code === dongCode) mask[i] = 1;
+      }
+      return mask;
+    }
+    if (areaFeature) {
+      return areaDongMask(
+        dong.boundaries.features.map((feature) => feature.properties.code),
+        areaFeature.properties,
+      );
+    }
+    return null;
+  }, [dongCode, areaFeature, dong.boundaries]);
   const areaFlags = useMemo(
     () =>
       areaMask && dong.assignments
@@ -60,9 +68,10 @@ export function useAreaCounts(
         : null,
     [data],
   );
-  const areaPending = !!areaCode && !areaCounts;
-  // manifest의 monthlyCounts와 같은 배치. 시군구·한시 제외 설정을 반영합니다.
-  const monthlyCounts = areaCode
+  const hasScope = !!dongCode || !!areaCode;
+  const areaPending = hasScope && !areaCounts;
+  // manifest의 monthlyCounts와 같은 배치. 시군구·행정동·한시 제외 설정을 반영합니다.
+  const monthlyCounts = hasScope
     ? areaCounts
     : ((includeTemporary ? data?.manifest.monthlyCounts : normalMonthlyCounts) ?? null);
 

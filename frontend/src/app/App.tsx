@@ -226,6 +226,7 @@ export default function App() {
                 onDongSequentialChange={setDongSequential}
                 onLoadingChange={setMapLoading}
                 regionSelectMode={regionSelectMode}
+                onRegionSelectModeChange={setRegionSelectMode}
                 onExitRegionSelectMode={() => setRegionSelectMode(false)}
                 gpsTarget={gpsTarget}
                 showMarkets={layers.commercialRent}
