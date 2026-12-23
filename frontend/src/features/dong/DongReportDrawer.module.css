@@ -306,13 +306,67 @@
   font-weight: 700;
 }
 
+.annualChart {
+  position: relative;
+  width: 100%;
+  height: 92px;
+  padding: 14px 0 4px;
+  box-sizing: border-box;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.annualMax {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+  pointer-events: none;
+}
+
+.annualPlot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
 .annualSvg {
   display: block;
   width: 100%;
-  height: 92px;
+  height: 100%;
   overflow: visible;
-  cursor: crosshair;
-  touch-action: none;
+}
+
+.annualGuide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--ink-subtle);
+  opacity: 0.55;
+  transform: translateX(-0.5px);
+  pointer-events: none;
+}
+
+.annualDot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--surface-raised);
+  pointer-events: none;
+}
+
+.annualDotOpen {
+  background: var(--open-ink);
+}
+
+.annualDotClose {
+  background: var(--close-ink);
 }
 
 .annualAxis {
@@ -1188,8 +1242,14 @@
   font-weight: 650;
 }
 
-.isMobile .annualSvg {
+.isMobile .annualChart {
   height: 112px;
+  padding-top: 16px;
+}
+
+.isMobile .annualMax {
+  font-size: 11px;
+  line-height: 13px;
 }
 
 .isMobile .annualAxis {
