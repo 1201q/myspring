@@ -1,8 +1,8 @@
 import { planCamera, type CameraState } from "./mapCamera";
 import type { DockKey, FillKey, LayerKey } from "../../ui/layers";
 import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
-import { buildDongReport } from "../dong/dongReport";
-import { buildDongSemasSummary } from "../dong/semasStores";
+import { buildScopeReport } from "../dong/dongReport";
+import { buildScopeSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
 import { useDongEconomyContext } from "../dong/useDongEconomyContext";
 import { useDongInfraSummary } from "../dong/useDongInfraSummary";
@@ -373,12 +373,15 @@ export default function NationalPlayback({
   const areaCode = areaFeature?.properties.code ?? null;
   useEffect(() => onAreaCodeChange(areaCode), [areaCode, onAreaCodeChange]);
   const areaChoices = useMemo(() => (sigunguData ? areaOptions(sigunguData) : []), [sigunguData]);
+  const panelActive = Boolean(
+    (showRanks && (rankOpen || mobileRankOpen)) || reportDongCode,
+  );
   // 동별 Worker가 시군구 필터용 점 배정도 하므로, 둘 중 하나만 필요해도 돌립니다.
   const dongCardCode =
     card?.kind === "dong" && card.regionId === regionId && showDongs ? card.code : null;
   const detailTargetDong = reportDongCode ?? dongCardCode;
   const dong = useDongStatistics(
-    showDongs || !!areaCode || !!reportDongCode,
+    showDongs || !!areaCode || panelActive,
     data,
     from,
     currentMonth,
@@ -387,7 +390,7 @@ export default function NationalPlayback({
     includeTemporary,
   );
   const permitMetrics = usePermitMetrics(
-    showDongs || !!reportDongCode,
+    showDongs || panelActive,
     regionId,
     dong.boundaries,
   );
@@ -395,8 +398,8 @@ export default function NationalPlayback({
     if (!category) return "전체 업종";
     return displayCategoryById(category)?.name ?? category;
   }, [category]);
-  const population = usePopulation(showPopulation || showDongs || !!reportDongCode, regionId);
-  const semasStores = useSemasStores(!!reportDongCode, regionId, dong.boundaries);
+  const population = usePopulation(showPopulation || showDongs || panelActive, regionId);
+  const semasStores = useSemasStores(panelActive, regionId, dong.boundaries);
   const populationMonth = formatMonth(currentMonth).replace(".", "-");
   const populationMonthIndex = population.data?.months.indexOf(populationMonth) ?? -1;
   const populationFeatures = useMemo(() => {
@@ -458,6 +461,7 @@ export default function NationalPlayback({
     (code: string | null) => {
       setPlaying(false);
       setPreviewArea(null);
+      setReportDongCode(null);
       onClearSelection();
       setArea(code ? { code, regionId } : null);
     },
@@ -1142,51 +1146,190 @@ export default function NationalPlayback({
         : null,
     [reportDongCode, reportBoundaries],
   );
+  const activeScopeFeature = useMemo<DongFeature | null>(() => {
+    if (reportDongFeature) return reportDongFeature;
+    if (areaFeature) {
+      return {
+        type: "Feature",
+        geometry: areaFeature.geometry,
+        properties: {
+          code: areaFeature.properties.code,
+          name: areaFeature.properties.name,
+          fullName: areaFeature.properties.label,
+          boundaryVersion: "area",
+        },
+      };
+    }
+    if (regionFeature) {
+      return {
+        type: "Feature",
+        geometry: regionFeature.geometry,
+        properties: {
+          code: regionId,
+          name,
+          fullName: name,
+          boundaryVersion: "region",
+        },
+      };
+    }
+    return null;
+  }, [reportDongFeature, areaFeature, regionFeature, regionId, name]);
+  const activeScopeTargetCodes = useMemo(() => {
+    if (reportDongCode) return [reportDongCode];
+    if (!reportBoundaries) return [];
+    if (areaFeature) {
+      return reportBoundaries.features
+        .filter((f) => dongInArea(f.properties.code, areaFeature.properties))
+        .map((f) => f.properties.code);
+    }
+    return reportBoundaries.features.map((f) => f.properties.code);
+  }, [reportDongCode, reportBoundaries, areaFeature]);
   const dongReport = useMemo(() => {
-    if (!reportDongCode || !reportBoundaries || !permitMetrics.data) return null;
-    return buildDongReport({
-      dongCode: reportDongCode,
+    if (!reportBoundaries || !permitMetrics.data) return null;
+    return buildScopeReport({
+      regionId,
       regionName: name,
+      areaCode,
+      dongCode: reportDongCode,
       boundaries: reportBoundaries,
+      sigunguData,
       metrics: permitMetrics.data,
       population: population.data,
       categoryId: category,
     });
-  }, [reportDongCode, reportBoundaries, permitMetrics.data, population.data, name, category]);
+  }, [
+    regionId,
+    name,
+    areaCode,
+    reportDongCode,
+    reportBoundaries,
+    sigunguData,
+    permitMetrics.data,
+    population.data,
+    category,
+  ]);
   const dongSemas = useMemo(() => {
-    if (!reportDongCode || !reportBoundaries || !semasStores.data) return null;
-    return buildDongSemasSummary({
-      dongCode: reportDongCode,
+    if (!reportBoundaries || !semasStores.data) return null;
+    return buildScopeSemasSummary({
       regionName: name,
+      areaCode,
+      dongCode: reportDongCode,
       boundaries: reportBoundaries,
+      sigunguData,
       semas: semasStores.data,
       population: population.data,
     });
-  }, [reportDongCode, reportBoundaries, semasStores.data, population.data, name]);
-  const economy = useDongEconomyContext(reportDongFeature, dongReport?.population ?? null);
-  const infra = useDongInfraSummary(reportDongFeature, regionId);
+  }, [
+    name,
+    areaCode,
+    reportDongCode,
+    reportBoundaries,
+    sigunguData,
+    semasStores.data,
+    population.data,
+  ]);
+  const scopeDetail = useMemo(() => {
+    if (reportDongCode) return dong.detail;
+    if (!data || !monthlyCounts) return null;
+    const catCount = data.manifest.categories.length;
+    const start = Math.max(min, currentMonth - 11);
+    const months: [number, number][] = [];
+    for (let m = start; m <= currentMonth; m++) {
+      let o = 0;
+      let cl = 0;
+      for (const c of codes) {
+        const s = sumRange(monthlyCounts, catCount, m - min, m - min, c);
+        o += s.open;
+        cl += s.close;
+      }
+      months.push([o, cl]);
+    }
+    return { months };
+  }, [reportDongCode, dong.detail, data, monthlyCounts, min, currentMonth, codes]);
+  const economy = useDongEconomyContext(
+    panelActive ? activeScopeFeature : null,
+    dongReport?.population ?? null,
+    activeScopeTargetCodes,
+    !!reportDongCode || !!areaCode,
+  );
+  const infra = useDongInfraSummary(
+    panelActive && (!!reportDongCode || !!areaCode) ? activeScopeFeature : null,
+    regionId,
+  );
   const openDongReport = useCallback(
     (code: string) => {
       setPlaying(false);
       setCard(null);
       setReportDongCode(code);
       onRankOpenChange?.(true);
+      onMobileRankOpenChange?.(true);
     },
-    [onRankOpenChange],
+    [onRankOpenChange, onMobileRankOpenChange],
   );
-  const focusReportDong = useCallback(() => {
-    if (!reportDongFeature || !map) return;
-    const [west, south, east, north] = ringBounds(
-      polygonsOf(reportDongFeature.geometry).map(([shell]) => shell),
-    );
-    map.fitBounds(
-      [
-        [west, south],
-        [east, north],
-      ],
-      { padding: 140, maxZoom: 14, duration: 500 },
-    );
-  }, [reportDongFeature, map]);
+  const pickDongForReport = useCallback(
+    (code: string) => {
+      openDongReport(code);
+      const feature = reportBoundaries?.features.find((f) => f.properties.code === code);
+      if (!feature || !map) return;
+      const [west, south, east, north] = ringBounds(
+        polygonsOf(feature.geometry).map(([shell]) => shell),
+      );
+      map.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        { padding: 140, maxZoom: 14, duration: 500 },
+      );
+    },
+    [openDongReport, reportBoundaries, map],
+  );
+  const focusActiveScope = useCallback(() => {
+    if (!map) return;
+    if (reportDongFeature) {
+      const [west, south, east, north] = ringBounds(
+        polygonsOf(reportDongFeature.geometry).map(([shell]) => shell),
+      );
+      map.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        { padding: 140, maxZoom: 14, duration: 500 },
+      );
+      return;
+    }
+    if (areaFeature) {
+      const [west, south, east, north] = areaBounds(areaFeature.geometry);
+      map.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        { padding: 60, maxZoom: 14, duration: 500 },
+      );
+      return;
+    }
+    if (selectedRegion) {
+      const [west, south, east, north] = selectedRegion.bbox;
+      map.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        { padding: 45, maxZoom: 11, duration: 500 },
+      );
+    }
+  }, [map, reportDongFeature, areaFeature, selectedRegion]);
+  const stepUpScope = useCallback(() => {
+    if (reportDongCode) {
+      setReportDongCode(null);
+      return;
+    }
+    if (areaCode) {
+      changeArea(null);
+    }
+  }, [reportDongCode, areaCode, changeArea]);
   // Sync shareable URL query parameters whenever key exploration state changes.
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1584,33 +1727,35 @@ export default function NationalPlayback({
           onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
           detail={
-            reportDongCode ? (
-              <DongReportDrawer
-                report={dongReport}
-                loading={!dongReport && !permitMetrics.error}
-                error={permitMetrics.error || undefined}
-                detail={dong.detail}
-                currentMonth={currentMonth}
-                period={period}
-                selectedCategory={category}
-                onSelectCategory={changeCategory}
-                onFocusDong={focusReportDong}
-                onBack={() => setReportDongCode(null)}
-                onCloseSheet={() => {
-                  setReportDongCode(null);
-                  onRankOpenChange?.(false);
-                  onMobileRankOpenChange?.(false);
-                }}
-                semas={dongSemas}
-                semasLoading={semasStores.loading}
-                economy={economy.context}
-                economyLoading={economy.loading}
-                infra={infra.summary}
-                infraLoading={infra.loading}
-              />
-            ) : undefined
+            <DongReportDrawer
+              report={dongReport}
+              loading={!dongReport && !permitMetrics.error}
+              error={permitMetrics.error || undefined}
+              detail={scopeDetail}
+              currentMonth={currentMonth}
+              period={period}
+              selectedCategory={category}
+              onSelectCategory={changeCategory}
+              onFocusDong={focusActiveScope}
+              onBack={stepUpScope}
+              onCloseSheet={() => {
+                onRankOpenChange?.(false);
+                onMobileRankOpenChange?.(false);
+              }}
+              onPickArea={changeArea}
+              onPickDong={pickDongForReport}
+              hasStationRank={rankTabs.includes("station")}
+              hasMarketRank={rankTabs.includes("market")}
+              onExternalRankTab={onRankTab}
+              rankBodyRef={rankBodyRef}
+              semas={dongSemas}
+              semasLoading={semasStores.loading}
+              economy={economy.context}
+              economyLoading={economy.loading}
+              infra={infra.summary}
+              infraLoading={infra.loading}
+            />
           }
-          onCloseDetail={() => setReportDongCode(null)}
         >
           {rankContent}
         </RankPanel>

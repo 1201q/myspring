@@ -30,9 +30,8 @@ type Props = {
   /** Tab body. When absent, the body is left empty for the layer's owner to portal into. */
   children?: ReactNode;
   bodyRef?: (el: HTMLDivElement | null) => void;
-  /** Optional drill-down detail view (e.g., DongReportDrawer) replacing the rank list inside the same left panel. */
+  /** Optional unified region report view rendered inside the left panel. */
   detail?: ReactNode;
-  onCloseDetail?: () => void;
 };
 
 /**
@@ -52,7 +51,6 @@ export default function RankPanel({
   children,
   bodyRef,
   detail,
-  onCloseDetail,
 }: Props) {
   const mobile = useIsMobile();
 
@@ -87,19 +85,19 @@ export default function RankPanel({
   );
 
   if (mobile) {
+    if (!mobileOpen) return null;
     if (detail) {
       return (
         <BottomSheet
           id="rank-panel"
-          title="행정동 상권 리포트"
+          title="상권 분석"
           flush
-          onClose={() => onCloseDetail?.()}
+          onClose={() => onMobileOpenChange?.(false)}
         >
           <div className={styles.mobileDetail}>{detail}</div>
         </BottomSheet>
       );
     }
-    if (!mobileOpen) return null;
     return (
       <BottomSheet id="rank-panel" title="순위" flush onClose={() => onMobileOpenChange?.(false)}>
         <div
@@ -134,7 +132,7 @@ export default function RankPanel({
     );
   }
 
-  if (!open && !detail) {
+  if (!open) {
     const valClass = top?.value.startsWith("+")
       ? styles["is-up"]
       : top?.value.startsWith("−") || top?.value.startsWith("-")

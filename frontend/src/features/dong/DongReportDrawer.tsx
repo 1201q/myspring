@@ -20,17 +20,22 @@ import type { DongInfraSummary } from "./useDongInfraSummary";
 import type { DongSemasSummary } from "./semasStores";
 import type { DongEconomyContext } from "./useDongEconomyContext";
 import { MIN_DENSITY_POPULATION, MIN_SURVIVAL_COHORT, MIN_TURNOVER_ACTIVE } from "./permitMetrics";
-import type { DongReportCategoryRow, DongReportModel, DongReportRankBar } from "./dongReport";
+import type {
+  ChildRankItem,
+  DongReportCategoryRow,
+  DongReportModel,
+  DongReportRankBar,
+} from "./dongReport";
 import styles from "./DongReportDrawer.module.css";
 
-type ReportTab = "summary" | "categories" | "commercial" | "population";
+type ReportTab = "report" | "rank";
 type MeasureKey = "점포" | "순증" | "회전율" | "생존율" | "업력";
+type ChildSortKey = "점포" | "순증" | "생존율";
+type RankSubTab = "area" | "dong" | "station" | "market";
 
-const TABS: { id: ReportTab; label: string }[] = [
-  { id: "summary", label: "요약" },
-  { id: "categories", label: "업종" },
-  { id: "commercial", label: "상권" },
-  { id: "population", label: "인구" },
+const ALL_TABS: { id: ReportTab; label: string }[] = [
+  { id: "report", label: "리포트" },
+  { id: "rank", label: "순위" },
 ];
 
 const MEASURES: MeasureKey[] = ["점포", "순증", "회전율", "생존율", "업력"];
@@ -78,6 +83,12 @@ export default function DongReportDrawer({
   onFocusDong,
   onBack,
   onCloseSheet,
+  onPickArea,
+  onPickDong,
+  hasStationRank = false,
+  hasMarketRank = false,
+  onExternalRankTab,
+  rankBodyRef,
   semas,
   semasLoading,
   economy,
@@ -94,10 +105,16 @@ export default function DongReportDrawer({
   selectedCategory: string;
   onSelectCategory: (categoryId: string) => void;
   onFocusDong: () => void;
-  /** Returns to the rank list inside the left sheet (back button & Esc). */
+  /** Steps up one geographic level (dong -> area -> region). */
   onBack: () => void;
   /** Closes the entire left sheet (X button). */
   onCloseSheet: () => void;
+  onPickArea?: (areaCode: string) => void;
+  onPickDong?: (dongCode: string) => void;
+  hasStationRank?: boolean;
+  hasMarketRank?: boolean;
+  onExternalRankTab?: (tab: "station" | "market" | "biz") => void;
+  rankBodyRef?: (el: HTMLDivElement | null) => void;
   semas: DongSemasSummary | null;
   semasLoading: boolean;
   economy: DongEconomyContext | null;
@@ -106,19 +123,47 @@ export default function DongReportDrawer({
   infraLoading: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<ReportTab>("summary");
+  const [tab, setTab] = useState<ReportTab>("report");
   const [measure, setMeasure] = useState<MeasureKey>("점포");
+  const [rankSub, setRankSub] = useState<RankSubTab>("area");
+  const [childSort, setChildSort] = useState<ChildSortKey>("점포");
   const [showAllCats, setShowAllCats] = useState(false);
+  const [showAllChildren, setShowAllChildren] = useState(false);
   const [copied, setCopied] = useState(false);
   const [tip, setTip] = useState<{ text: string; left: number; top: number } | null>(null);
 
+  const hasChildRank = !!report && (report.childAreas.length > 0 || report.childDongs.length > 0);
+  const hasRankTab = hasChildRank || hasStationRank || hasMarketRank;
+  const activeTab: ReportTab = !hasRankTab && tab === "rank" ? "report" : tab;
+
+  const availableRankSubs = useMemo<RankSubTab[]>(() => {
+    const subs: RankSubTab[] = [];
+    if (report && report.childAreas.length > 0) subs.push("area");
+    if (report && report.childDongs.length > 0) subs.push("dong");
+    if (hasStationRank) subs.push("station");
+    if (hasMarketRank) subs.push("market");
+    return subs;
+  }, [report, hasStationRank, hasMarketRank]);
+  const activeRankSub: RankSubTab = availableRankSubs.includes(rankSub)
+    ? rankSub
+    : (availableRankSubs[0] ?? "dong");
+
   useEffect(() => {
+    if (activeTab === "rank" && (activeRankSub === "station" || activeRankSub === "market")) {
+      onExternalRankTab?.(activeRankSub);
+    } else {
+      onExternalRankTab?.("biz");
+    }
+  }, [activeTab, activeRankSub, onExternalRankTab]);
+
+  useEffect(() => {
+    if (!report?.parentLabel) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onBack();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onBack]);
+  }, [onBack, report?.parentLabel]);
 
   // Hover & focus tooltip for any [data-tip] inside this report
   useEffect(() => {
@@ -161,111 +206,174 @@ export default function DongReportDrawer({
     }
   };
 
+  const isPortalRank =
+    !error &&
+    !loading &&
+    !!report &&
+    activeTab === "rank" &&
+    (activeRankSub === "station" || activeRankSub === "market");
+
   return (
     <div ref={rootRef} className={styles.root}>
-      {/* Header: Back · District & Dong Name · Link · Locate · Close */}
+      {/* Header: matches RankPanel sheetHead geometry */}
       <header className={styles.head}>
-        <button
-          type="button"
-          className="dn-iconbtn"
-          aria-label="순위로 돌아가기"
-          data-tip="순위로 돌아가기"
-          onClick={onBack}
-        >
-          <ChevronLeft aria-hidden="true" />
-        </button>
-        <div>
-          <small>{report ? `${report.districtName} · 상권 리포트` : "상권 리포트"}</small>
-          <h3>{report ? report.name : "불러오는 중…"}</h3>
+        <div className={styles.headLead}>
+          {report?.parentLabel && (
+            <button
+              type="button"
+              className={`dn-iconbtn ${styles.backBtn}`}
+              aria-label={`${report.parentLabel}로 돌아가기`}
+              data-tip={`${report.parentLabel}로 돌아가기`}
+              onClick={onBack}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </button>
+          )}
+          <div className={styles.headText}>
+            <small className="dn-num">{report ? report.eyebrow : "상권 리포트"}</small>
+            <h2>{report ? report.name : "불러오는 중…"}</h2>
+          </div>
         </div>
-        <button
-          type="button"
-          className="dn-iconbtn"
-          aria-label="링크 복사"
-          data-tip={copied ? "링크 복사됨" : "링크 복사"}
-          onClick={handleCopyLink}
-        >
-          {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
-        </button>
-        <button
-          type="button"
-          className="dn-iconbtn"
-          aria-label="지도에서 이 동 보기"
-          data-tip="지도에서 이 동 보기"
-          onClick={onFocusDong}
-        >
-          <LocateFixed aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="dn-iconbtn"
-          aria-label="리포트 닫기"
-          data-tip="시트 닫기"
-          onClick={onCloseSheet}
-        >
-          <X aria-hidden="true" />
-        </button>
+        <div className={styles.headActions}>
+          <button
+            type="button"
+            className="dn-iconbtn"
+            aria-label="링크 복사"
+            data-tip={copied ? "링크 복사됨" : "링크 복사"}
+            onClick={handleCopyLink}
+          >
+            {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className="dn-iconbtn"
+            aria-label="지도에서 보기"
+            data-tip="지도에서 보기"
+            onClick={onFocusDong}
+          >
+            <LocateFixed aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="dn-iconbtn"
+            aria-label="패널 닫기"
+            data-tip="패널 닫기"
+            onClick={onCloseSheet}
+          >
+            <X aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
-      {/* 4 Tabs */}
-      <div className={styles.tabs} role="tablist" aria-label="리포트 항목">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {/* 2 Tabs: 리포트 | 순위 */}
+      {hasRankTab && (
+        <div className={styles.tabs} role="tablist" aria-label="패널 보기">
+          {ALL_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.id}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Scrollable Body */}
-      <div className={styles.body} role="tabpanel">
-        {error ? (
-          <div className={styles.emptyBox} role="alert">
-            리포트를 불러오지 못했습니다.
+      {/* Scrollable Body (uses dn-scroll negative inline margin like RankPanel) */}
+      <div className={styles.bodyWrap} role="tabpanel">
+        {isPortalRank ? (
+          <div className={styles.portalHost}>
+            {availableRankSubs.length > 1 && (
+              <div className="dn-seg is-full" role="tablist" aria-label="순위 종류">
+                {availableRankSubs.map((sub) => (
+                  <button
+                    key={sub}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeRankSub === sub}
+                    onClick={() => {
+                      setRankSub(sub);
+                      setShowAllChildren(false);
+                    }}
+                  >
+                    {RANK_SUB_LABELS[sub]}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className={styles.rankPortalWrap} ref={rankBodyRef} />
           </div>
-        ) : loading || !report ? (
-          <div className={styles.skelWrap} aria-busy="true">
-            <div className={styles.skelBar} style={{ width: "55%", height: 28 }} />
-            <div className={styles.skelBar} style={{ width: "100%", height: 64 }} />
-            <div className={styles.skelBar} style={{ width: "100%", height: 90 }} />
-            <div className={styles.skelBar} style={{ width: "100%", height: 70 }} />
-          </div>
-        ) : tab === "summary" ? (
-          <SummaryTab
-            report={report}
-            detail={detail}
-            currentMonth={currentMonth}
-            period={period}
-            selectedCategory={selectedCategory}
-            onSelectCategory={onSelectCategory}
-          />
-        ) : tab === "categories" ? (
-          <CategoriesTab
-            report={report}
-            measure={measure}
-            onMeasure={setMeasure}
-            showAll={showAllCats}
-            onToggleShowAll={() => setShowAllCats((v) => !v)}
-            selectedCategory={selectedCategory}
-            onSelectCategory={onSelectCategory}
-            semas={semas}
-            semasLoading={semasLoading}
-          />
-        ) : tab === "commercial" ? (
-          <CommercialTab
-            report={report}
-            economy={economy}
-            economyLoading={economyLoading}
-            infra={infra}
-            infraLoading={infraLoading}
-          />
         ) : (
-          <PopulationTab report={report} />
+          <div className={`${styles.body} dn-scroll`}>
+            {error ? (
+              <div className={styles.emptyBox} role="alert">
+                리포트를 불러오지 못했습니다.
+              </div>
+            ) : loading || !report ? (
+              <div className={styles.skelWrap} aria-busy="true">
+                <div className={styles.skelBar} style={{ width: "55%", height: 28 }} />
+                <div className={styles.skelBar} style={{ width: "100%", height: 64 }} />
+                <div className={styles.skelBar} style={{ width: "100%", height: 90 }} />
+                <div className={styles.skelBar} style={{ width: "100%", height: 70 }} />
+              </div>
+            ) : activeTab === "rank" ? (
+              <ScopeRankTab
+                report={report}
+                availableSubs={availableRankSubs}
+                activeSub={activeRankSub}
+                onSubChange={(sub) => {
+                  setRankSub(sub);
+                  setShowAllChildren(false);
+                }}
+                sortKey={childSort}
+                onSortChange={setChildSort}
+                showAll={showAllChildren}
+                onToggleShowAll={() => setShowAllChildren((v) => !v)}
+                onPickArea={(code) => {
+                  setTab("report");
+                  onPickArea?.(code);
+                }}
+                onPickDong={(code) => {
+                  setTab("report");
+                  onPickDong?.(code);
+                }}
+              />
+            ) : (
+              <>
+                <SummaryTab
+                  report={report}
+                  detail={detail}
+                  currentMonth={currentMonth}
+                  period={period}
+                  selectedCategory={selectedCategory}
+                  onSelectCategory={onSelectCategory}
+                />
+                <CategoriesTab
+                  report={report}
+                  measure={measure}
+                  onMeasure={setMeasure}
+                  showAll={showAllCats}
+                  onToggleShowAll={() => setShowAllCats((v) => !v)}
+                  selectedCategory={selectedCategory}
+                  onSelectCategory={onSelectCategory}
+                  semas={semas}
+                  semasLoading={semasLoading}
+                />
+                <CommercialTab
+                  report={report}
+                  economy={economy}
+                  economyLoading={economyLoading}
+                  infra={infra}
+                  infraLoading={infraLoading}
+                />
+                <PopulationTab report={report} />
+                <UnifiedMoreFold report={report} semas={semas} economy={economy} />
+              </>
+            )}
+          </div>
         )}
       </div>
 
@@ -298,11 +406,6 @@ function SummaryTab({
   selectedCategory: string;
   onSelectCategory: (id: string) => void;
 }) {
-  const rankScope = report.districtIsRegion ? report.regionName : report.districtName;
-  const activeRank = report.districtIsRegion
-    ? report.ranks.activeInRegion
-    : report.ranks.activeInDistrict;
-
   const flowOpen = detail ? detail.months.reduce((s, m) => s + m[0], 0) : report.summary.open12m;
   const flowClose = detail ? detail.months.reduce((s, m) => s + m[1], 0) : report.summary.close12m;
   const flowRange =
@@ -354,15 +457,20 @@ function SummaryTab({
               )}
             </small>
           </div>
-          {report.districtActiveBars.length > 1 && activeRank && (
+          {report.districtActiveBars.length > 1 && (
             <RankBars
               bars={report.districtActiveBars}
-              meCode={report.code}
+              meCode={report.scopeLevel === "region" ? "" : report.code}
               unit="개"
               caption={
-                <>
-                  {rankScope} <b>{activeRank.at}위</b> / {activeRank.of}
-                </>
+                report.rankBarCaption ? (
+                  <>
+                    {report.rankBarCaption.scope} <b>{report.rankBarCaption.at}위</b> /{" "}
+                    {report.rankBarCaption.of}
+                  </>
+                ) : (
+                  <>시군구 {report.districtActiveBars.length}곳</>
+                )
               }
             />
           )}
@@ -391,58 +499,59 @@ function SummaryTab({
         </section>
       )}
 
-      {/* Percentile Position among Region Dongs */}
-      <section className={styles.sec}>
-        <div className={styles.secHead}>
-          <span>
-            {report.regionName} {formatCount(report.region.dongCount)}개 동 가운데
-          </span>
-          <span className={styles.key}>
-            <span>
-              <i className={styles.keyMe} />이 동
-            </span>
-            {!report.districtIsRegion && (
+      {/* Percentile Position among Region Dongs / Areas (omitted at province level) */}
+      {report.percentiles && (
+        <section className={styles.sec}>
+          <div className={styles.secHead}>
+            <span>{report.percentileScopeLabel}</span>
+            <span className={styles.key}>
               <span>
-                <i className={styles.keyGu} />
-                {report.districtName}
+                <i className={styles.keyMe} />
+                {report.scopeLevel === "area" ? "이 지역" : "이 동"}
               </span>
-            )}
-            <span>
-              <i className={styles.keyMid} />
-              중간 절반
-            </span>
-          </span>
-        </div>
-        <div className={styles.pos}>
-          <PosRow
-            label="점포 밀도"
-            value={densityStr}
-            me={report.percentiles.density.me}
-            gu={report.percentiles.density.gu}
-            regionName={report.regionName}
-          />
-          <PosRow
-            label="회전율"
-            value={turnoverStr}
-            me={report.percentiles.turnover.me}
-            gu={report.percentiles.turnover.gu}
-            regionName={report.regionName}
-          />
-          <PosRow
-            label="평균 업력"
-            value={tenureStr}
-            me={report.percentiles.tenure.me}
-            gu={report.percentiles.tenure.gu}
-            regionName={report.regionName}
-          />
-          <div className={styles.posAxis} aria-hidden="true">
-            <span>
-              <span>낮음</span>
-              <span>높음</span>
+              {!report.districtIsRegion && (
+                <span>
+                  <i className={styles.keyGu} />
+                  {report.districtName}
+                </span>
+              )}
+              <span>
+                <i className={styles.keyMid} />
+                중간 절반
+              </span>
             </span>
           </div>
-        </div>
-      </section>
+          <div className={styles.pos}>
+            <PosRow
+              label="점포 밀도"
+              value={densityStr}
+              me={report.percentiles.density.me}
+              gu={report.percentiles.density.gu}
+              regionName={report.regionName}
+            />
+            <PosRow
+              label="회전율"
+              value={turnoverStr}
+              me={report.percentiles.turnover.me}
+              gu={report.percentiles.turnover.gu}
+              regionName={report.regionName}
+            />
+            <PosRow
+              label="평균 업력"
+              value={tenureStr}
+              me={report.percentiles.tenure.me}
+              gu={report.percentiles.tenure.gu}
+              regionName={report.regionName}
+            />
+            <div className={styles.posAxis} aria-hidden="true">
+              <span>
+                <span>낮음</span>
+                <span>높음</span>
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Survival Curve */}
       {hasSurvival && (
@@ -451,12 +560,15 @@ function SummaryTab({
             <span>문 연 뒤 살아남은 비율</span>
             <span className={styles.key}>
               <span>
-                <i className={styles.keyMe} />이 동
+                <i className={styles.keyMe} />
+                {report.scopeLevel === "region" ? report.regionName : "이 지역"}
               </span>
-              <span>
-                <i className={styles.keyLn} />
-                {report.regionName}
-              </span>
+              {report.scopeLevel !== "region" && (
+                <span>
+                  <i className={styles.keyLn} />
+                  {report.regionName}
+                </span>
+              )}
             </span>
           </div>
           <div className={styles.lineWrap}>
@@ -464,6 +576,7 @@ function SummaryTab({
               xs={[0, 1, 3, 5]}
               ys={[100, report.summary.survival1!, report.summary.survival3!, report.summary.survival5!]}
               refYs={
+                report.scopeLevel !== "region" &&
                 report.region.survival1 !== null &&
                 report.region.survival3 !== null &&
                 report.region.survival5 !== null
@@ -478,110 +591,13 @@ function SummaryTab({
                 const yr = [0, 1, 3, 5][i];
                 const mine = [100, report.summary.survival1!, report.summary.survival3!, report.summary.survival5!][i];
                 const reg = [100, report.region.survival1, report.region.survival3, report.region.survival5][i];
-                return `${yr}년 ${mine.toFixed(1)}%${reg != null ? ` · ${report.regionName} ${reg.toFixed(1)}%` : ""}`;
+                return `${yr}년 ${mine.toFixed(1)}%${report.scopeLevel !== "region" && reg != null ? ` · ${report.regionName} ${reg.toFixed(1)}%` : ""}`;
               }}
               ticks={["개업", "1년", "3년", "5년"]}
             />
           </div>
         </section>
       )}
-
-      {/* Collapsible Table + Info */}
-      <MoreFold
-        table={
-          <table className={styles.cmpTable}>
-            <thead>
-              <tr>
-                <td />
-                <th scope="col">이 동</th>
-                {!report.districtIsRegion && <th scope="col">{report.districtName}</th>}
-                <th scope="col">{report.regionName}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <CmpRow
-                label="천명당 점포"
-                me={densityStr ?? "—"}
-                gu={
-                  report.district.densityPer1000 !== null
-                    ? `${report.district.densityPer1000.toFixed(1)}개`
-                    : "—"
-                }
-                reg={
-                  report.region.densityPer1000 !== null
-                    ? `${report.region.densityPer1000.toFixed(1)}개`
-                    : "—"
-                }
-                hideGu={report.districtIsRegion}
-              />
-              <CmpRow
-                label="연간 회전율"
-                me={turnoverStr ?? "—"}
-                gu={
-                  report.district.turnoverRate !== null
-                    ? `${report.district.turnoverRate.toFixed(1)}%`
-                    : "—"
-                }
-                reg={
-                  report.region.turnoverRate !== null
-                    ? `${report.region.turnoverRate.toFixed(1)}%`
-                    : "—"
-                }
-                hideGu={report.districtIsRegion}
-              />
-              <CmpRow
-                label="1년 생존율"
-                me={
-                  report.summary.c1 >= MIN_SURVIVAL_COHORT && report.summary.survival1 !== null
-                    ? `${report.summary.survival1.toFixed(1)}%`
-                    : "—"
-                }
-                gu={report.district.survival1 !== null ? `${report.district.survival1.toFixed(1)}%` : "—"}
-                reg={report.region.survival1 !== null ? `${report.region.survival1.toFixed(1)}%` : "—"}
-                hideGu={report.districtIsRegion}
-              />
-              <CmpRow
-                label="3년 생존율"
-                me={
-                  report.summary.c3 >= MIN_SURVIVAL_COHORT && report.summary.survival3 !== null
-                    ? `${report.summary.survival3.toFixed(1)}%`
-                    : "—"
-                }
-                gu={report.district.survival3 !== null ? `${report.district.survival3.toFixed(1)}%` : "—"}
-                reg={report.region.survival3 !== null ? `${report.region.survival3.toFixed(1)}%` : "—"}
-                hideGu={report.districtIsRegion}
-              />
-              <CmpRow
-                label="5년 생존율"
-                me={
-                  report.summary.c5 >= MIN_SURVIVAL_COHORT && report.summary.survival5 !== null
-                    ? `${report.summary.survival5.toFixed(1)}%`
-                    : "—"
-                }
-                gu={report.district.survival5 !== null ? `${report.district.survival5.toFixed(1)}%` : "—"}
-                reg={report.region.survival5 !== null ? `${report.region.survival5.toFixed(1)}%` : "—"}
-                hideGu={report.districtIsRegion}
-              />
-              <CmpRow
-                label="평균 업력"
-                me={tenureStr ?? "—"}
-                gu={
-                  report.district.avgTenureYears !== null
-                    ? `${report.district.avgTenureYears.toFixed(1)}년`
-                    : "—"
-                }
-                reg={
-                  report.region.avgTenureYears !== null
-                    ? `${report.region.avgTenureYears.toFixed(1)}년`
-                    : "—"
-                }
-                hideGu={report.districtIsRegion}
-              />
-            </tbody>
-          </table>
-        }
-        info={`행정안전부 LOCALDATA ${formatDate(report.asOf)}. 인허가 15업종만 세고, 당일 폐업과 45일 이하 한시·단기 기록은 뺐습니다. 점포 밀도는 주민 1,000명당 점포 수입니다.`}
-      />
     </>
   );
 }
@@ -789,41 +805,6 @@ function CategoriesTab({
           )}
         </section>
       )}
-
-      <MoreFold
-        table={
-          <table className={styles.catsTable}>
-            <thead>
-              <tr>
-                <th scope="col">업종</th>
-                <th scope="col">점포</th>
-                <th scope="col">순증</th>
-                <th scope="col">회전</th>
-                <th scope="col">생존</th>
-                <th scope="col">업력</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ranked.map((c) => {
-                const net = c.open12m - c.close12m;
-                return (
-                  <tr key={c.id}>
-                    <th scope="row">{c.name}</th>
-                    <td>{formatCount(c.active)}</td>
-                    <td className={net > 0 ? styles.up : net < 0 ? styles.down : undefined}>
-                      {formatDelta(net)}
-                    </td>
-                    <td>{c.turnoverRate !== null ? `${Math.round(c.turnoverRate)}%` : "—"}</td>
-                    <td>{c.survival3 !== null ? `${Math.round(c.survival3)}%` : "—"}</td>
-                    <td>{c.avgTenureYears !== null ? `${c.avgTenureYears.toFixed(1)}년` : "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        }
-        info={`업종별은 행정안전부 LOCALDATA ${formatDate(report.asOf)}, 전체 상가는 소상공인시장진흥공단 ${semas?.asOfMonth ?? "2026.09"} 자료입니다. 조사 기준이 달라 두 수를 더하지 않습니다. 생존율은 개업 3년 뒤 기준이고, 표본이 10곳 미만이면 회전율과 생존율을 내지 않습니다.`}
-      />
     </>
   );
 }
@@ -849,7 +830,7 @@ function CommercialTab({
   const hasAny = hasDuo || rents.length > 0 || (infra && (infra.stations.length > 0 || true));
 
   if (!economyLoading && !infraLoading && !hasAny) {
-    return <div className={styles.emptyBox}>이 동의 상권 자료가 없습니다.</div>;
+    return null;
   }
 
   return (
@@ -966,38 +947,6 @@ function CommercialTab({
           </div>
         </section>
       )}
-
-      <MoreFold
-        table={
-          <dl className="dn-kv dn-num">
-            {sgis && (
-              <>
-                <dt>직주비</dt>
-                <dd>{sgis.jobRatio !== null ? sgis.jobRatio.toFixed(2) : "—"}</dd>
-                <dt>종사자</dt>
-                <dd>{formatCount(sgis.workers)}명</dd>
-                <dt>사업체</dt>
-                <dd>{formatCount(sgis.businesses)}개</dd>
-              </>
-            )}
-            {rents.flatMap((r) => [
-              r.smallRent !== null ? (
-                <KvPair key={`${r.name}-sr`} k={`${r.name} 소규모 임대료`} v={`${formatCount(r.smallRent)}원/㎡`} />
-              ) : null,
-              r.smallVacancy !== null ? (
-                <KvPair key={`${r.name}-sv`} k={`${r.name} 소규모 공실률`} v={`${r.smallVacancy.toFixed(1)}%`} />
-              ) : null,
-              r.largeRent !== null ? (
-                <KvPair key={`${r.name}-lr`} k={`${r.name} 중대형 임대료`} v={`${formatCount(r.largeRent)}원/㎡`} />
-              ) : null,
-              r.largeVacancy !== null ? (
-                <KvPair key={`${r.name}-lv`} k={`${r.name} 중대형 공실률`} v={`${r.largeVacancy.toFixed(1)}%`} />
-              ) : null,
-            ])}
-          </dl>
-        }
-        info="통계청 SGIS 센서스 2024년, 한국부동산원 상업용부동산 임대동향조사. 상권 경계가 동과 겹치면 보여 줍니다."
-      />
     </>
   );
 }
@@ -1006,7 +955,7 @@ function CommercialTab({
 function PopulationTab({ report }: { report: DongReportModel }) {
   const demo = report.demographics;
   if (!demo) {
-    return <div className={styles.emptyBox}>이 동의 주민등록 인구 자료가 없습니다.</div>;
+    return null;
   }
 
   const series = demo.yearlySeries;
@@ -1053,18 +1002,21 @@ function PopulationTab({ report }: { report: DongReportModel }) {
         </div>
       </section>
 
-      {ageShares && demo.regionAgeShares && (
+      {ageShares && (
         <section className={styles.sec}>
           <div className={styles.secHead}>
             <span>연령</span>
             <span className={styles.key}>
               <span>
-                <i className={styles.keyMe} />이 동
+                <i className={styles.keyMe} />
+                {report.scopeLevel === "region" ? report.regionName : "이 지역"}
               </span>
-              <span>
-                <i className={styles.keyLnInk} />
-                {report.regionName}
-              </span>
+              {demo.regionAgeShares && (
+                <span>
+                  <i className={styles.keyLnInk} />
+                  {report.regionName}
+                </span>
+              )}
             </span>
           </div>
           <RefCols
@@ -1077,7 +1029,7 @@ function PopulationTab({ report }: { report: DongReportModel }) {
         </section>
       )}
 
-      {sizeShares && demo.regionHouseholdSizeShares && (
+      {sizeShares && (
         <section className={styles.sec}>
           <div className={styles.secHead}>
             <span>세대원 수</span>
@@ -1093,45 +1045,127 @@ function PopulationTab({ report }: { report: DongReportModel }) {
           />
         </section>
       )}
+    </>
+  );
+}
 
-      <MoreFold
-        table={
+function UnifiedMoreFold({
+  report,
+  semas,
+  economy,
+}: {
+  report: DongReportModel;
+  semas: DongSemasSummary | null;
+  economy: DongEconomyContext | null;
+}) {
+  const densityStr =
+    report.densityPer1000 !== null &&
+    report.population !== null &&
+    report.population >= MIN_DENSITY_POPULATION
+      ? `${report.densityPer1000.toFixed(1)}개`
+      : "—";
+  const turnoverStr =
+    report.summary.active >= MIN_TURNOVER_ACTIVE && report.summary.turnoverRate !== null
+      ? `${report.summary.turnoverRate.toFixed(1)}%`
+      : "—";
+  const tenureStr =
+    report.summary.avgTenureYears !== null ? `${report.summary.avgTenureYears.toFixed(1)}년` : "—";
+  const sgis = economy?.sgis ?? null;
+  const demo = report.demographics;
+
+  return (
+    <MoreFold
+      table={
+        <div style={{ display: "grid", gap: 14 }}>
           <table className={styles.cmpTable}>
             <thead>
               <tr>
                 <td />
-                <th scope="col">이 동</th>
-                <th scope="col">{report.regionName}</th>
+                <th scope="col">{report.scopeLevel === "region" ? report.regionName : "이 지역"}</th>
+                {!report.districtIsRegion && <th scope="col">{report.districtName}</th>}
+                {report.scopeLevel !== "region" && <th scope="col">{report.regionName}</th>}
               </tr>
             </thead>
             <tbody>
               <CmpRow
-                label="1인 세대"
-                me={demo.singleShare !== null ? `${demo.singleShare.toFixed(1)}%` : "—"}
-                gu=""
-                reg={demo.regionSingleShare !== null ? `${demo.regionSingleShare.toFixed(1)}%` : "—"}
-                hideGu
+                label="천명당 점포"
+                me={densityStr}
+                gu={report.district.densityPer1000 !== null ? `${report.district.densityPer1000.toFixed(1)}개` : "—"}
+                reg={report.region.densityPer1000 !== null ? `${report.region.densityPer1000.toFixed(1)}개` : "—"}
+                hideGu={report.districtIsRegion}
+                hideReg={report.scopeLevel === "region"}
               />
               <CmpRow
-                label="20–39세"
-                me={demo.youngShare !== null ? `${demo.youngShare.toFixed(1)}%` : "—"}
-                gu=""
-                reg={demo.regionYoungShare !== null ? `${demo.regionYoungShare.toFixed(1)}%` : "—"}
-                hideGu
+                label="연간 회전율"
+                me={turnoverStr}
+                gu={report.district.turnoverRate !== null ? `${report.district.turnoverRate.toFixed(1)}%` : "—"}
+                reg={report.region.turnoverRate !== null ? `${report.region.turnoverRate.toFixed(1)}%` : "—"}
+                hideGu={report.districtIsRegion}
+                hideReg={report.scopeLevel === "region"}
               />
               <CmpRow
-                label="60세 이상"
-                me={demo.seniorShare !== null ? `${demo.seniorShare.toFixed(1)}%` : "—"}
-                gu=""
-                reg={demo.regionSeniorShare !== null ? `${demo.regionSeniorShare.toFixed(1)}%` : "—"}
-                hideGu
+                label="1년 생존율"
+                me={report.summary.c1 >= MIN_SURVIVAL_COHORT && report.summary.survival1 !== null ? `${report.summary.survival1.toFixed(1)}%` : "—"}
+                gu={report.district.survival1 !== null ? `${report.district.survival1.toFixed(1)}%` : "—"}
+                reg={report.region.survival1 !== null ? `${report.region.survival1.toFixed(1)}%` : "—"}
+                hideGu={report.districtIsRegion}
+                hideReg={report.scopeLevel === "region"}
+              />
+              <CmpRow
+                label="3년 생존율"
+                me={report.summary.c3 >= MIN_SURVIVAL_COHORT && report.summary.survival3 !== null ? `${report.summary.survival3.toFixed(1)}%` : "—"}
+                gu={report.district.survival3 !== null ? `${report.district.survival3.toFixed(1)}%` : "—"}
+                reg={report.region.survival3 !== null ? `${report.region.survival3.toFixed(1)}%` : "—"}
+                hideGu={report.districtIsRegion}
+                hideReg={report.scopeLevel === "region"}
+              />
+              <CmpRow
+                label="5년 생존율"
+                me={report.summary.c5 >= MIN_SURVIVAL_COHORT && report.summary.survival5 !== null ? `${report.summary.survival5.toFixed(1)}%` : "—"}
+                gu={report.district.survival5 !== null ? `${report.district.survival5.toFixed(1)}%` : "—"}
+                reg={report.region.survival5 !== null ? `${report.region.survival5.toFixed(1)}%` : "—"}
+                hideGu={report.districtIsRegion}
+                hideReg={report.scopeLevel === "region"}
+              />
+              <CmpRow
+                label="평균 업력"
+                me={tenureStr}
+                gu={report.district.avgTenureYears !== null ? `${report.district.avgTenureYears.toFixed(1)}년` : "—"}
+                reg={report.region.avgTenureYears !== null ? `${report.region.avgTenureYears.toFixed(1)}년` : "—"}
+                hideGu={report.districtIsRegion}
+                hideReg={report.scopeLevel === "region"}
               />
             </tbody>
           </table>
-        }
-        info={`행정안전부 주민등록 인구통계 ${demo.month}.${demo.change !== null ? ` 전월보다 ${formatDelta(demo.change)}명` : ""}${demo.peoplePerHousehold !== null ? `, 한 세대에 평균 ${demo.peoplePerHousehold.toFixed(2)}명이 삽니다.` : ""}`}
-      />
-    </>
+          {(sgis || demo) && (
+            <dl className="dn-kv dn-num">
+              {sgis && (
+                <>
+                  <dt>직주비 (종사자 ÷ 인구)</dt>
+                  <dd>{sgis.jobRatio !== null ? sgis.jobRatio.toFixed(2) : "—"}</dd>
+                  <dt>종사자 / 사업체</dt>
+                  <dd>
+                    {formatCount(sgis.workers)}명 / {formatCount(sgis.businesses)}개
+                  </dd>
+                </>
+              )}
+              {demo && (
+                <>
+                  <dt>1인 세대 비중</dt>
+                  <dd>{demo.singleShare !== null ? `${demo.singleShare.toFixed(1)}%` : "—"}</dd>
+                  <dt>20–39세 / 60세 이상</dt>
+                  <dd>
+                    {demo.youngShare !== null ? `${demo.youngShare.toFixed(1)}%` : "—"} /{" "}
+                    {demo.seniorShare !== null ? `${demo.seniorShare.toFixed(1)}%` : "—"}
+                  </dd>
+                </>
+              )}
+            </dl>
+          )}
+        </div>
+      }
+      info={`인허가 15업종: 행정안전부 LOCALDATA ${formatDate(report.asOf)} (당일 폐업·45일 이하 한시 제외). 전체 상가: 소상공인시장진흥공단 ${semas?.asOfMonth ?? "2026.09"} (비인허가 포함, 인허가 수치와 합산 금지). 직주비·종사자: 통계청 SGIS 2024년. 임대료·공실률: 한국부동산원 2026.2Q. 인구: 행정안전부 주민등록 인구통계${demo ? ` ${demo.month}` : ""}.`}
+    />
   );
 }
 
@@ -1272,25 +1306,29 @@ function RefCols({
   isAge = false,
 }: {
   me: number[];
-  refVals: number[];
+  refVals: number[] | null;
   labels: string[];
   regionName: string;
   isAge?: boolean;
 }) {
-  const max = Math.max(1, ...me, ...refVals);
+  const max = Math.max(1, ...me, ...(refVals ?? []));
   return (
     <div>
       <div className={styles.refcols}>
         {me.map((v, i) => {
-          const r = refVals[i] ?? 0;
+          const r = refVals ? (refVals[i] ?? 0) : null;
           const lbl = isAge && i < 10 ? `${labels[i]}대` : labels[i];
           return (
             <span
               key={labels[i]}
-              data-tip={`${lbl} ${v.toFixed(1)}% · ${regionName} ${r.toFixed(1)}%`}
+              data-tip={
+                r !== null
+                  ? `${lbl} ${v.toFixed(1)}% · ${regionName} ${r.toFixed(1)}%`
+                  : `${lbl} ${v.toFixed(1)}%`
+              }
             >
               <i style={{ height: `${(v / max) * 100}%` }} />
-              <u style={{ bottom: `${(r / max) * 100}%` }} />
+              {r !== null && <u style={{ bottom: `${(r / max) * 100}%` }} />}
             </span>
           );
         })}
@@ -1301,6 +1339,173 @@ function RefCols({
         ))}
       </div>
     </div>
+  );
+}
+
+/* ---------- Tab: 순위 (하위 시군구 · 행정동 · 역 · 상권) ---------- */
+const RANK_SUB_LABELS: Record<RankSubTab, string> = {
+  area: "시군구",
+  dong: "행정동",
+  station: "역",
+  market: "상권",
+};
+
+const CHILD_SORTS: ChildSortKey[] = ["점포", "순증", "생존율"];
+
+function childSortVal(item: ChildRankItem, key: ChildSortKey): number | null {
+  switch (key) {
+    case "점포":
+      return item.active;
+    case "순증":
+      return item.net12m;
+    case "생존율":
+      return item.survival3;
+  }
+}
+
+function ScopeRankTab({
+  report,
+  availableSubs,
+  activeSub,
+  onSubChange,
+  sortKey,
+  onSortChange,
+  showAll,
+  onToggleShowAll,
+  onPickArea,
+  onPickDong,
+}: {
+  report: DongReportModel;
+  availableSubs: RankSubTab[];
+  activeSub: RankSubTab;
+  onSubChange: (sub: RankSubTab) => void;
+  sortKey: ChildSortKey;
+  onSortChange: (key: ChildSortKey) => void;
+  showAll: boolean;
+  onToggleShowAll: () => void;
+  onPickArea?: (code: string) => void;
+  onPickDong?: (code: string) => void;
+}) {
+  const rawItems = activeSub === "area" ? report.childAreas : report.childDongs;
+
+  const sorted = useMemo(() => {
+    return [...rawItems].sort((a, b) => {
+      const av = childSortVal(a, sortKey);
+      const bv = childSortVal(b, sortKey);
+      if (av === null && bv === null) return b.active - a.active;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      return bv - av || b.active - a.active;
+    });
+  }, [rawItems, sortKey]);
+
+  const isNet = sortKey === "순증";
+  const maxVal = useMemo(() => {
+    if (isNet) return Math.max(1, ...sorted.map((c) => Math.max(c.open12m, c.close12m)));
+    return Math.max(1, ...sorted.map((c) => childSortVal(c, sortKey) ?? 0));
+  }, [sorted, sortKey, isNet]);
+
+  const visible = showAll ? sorted : sorted.slice(0, 15);
+
+  return (
+    <section className={styles.sec}>
+      {availableSubs.length > 1 && (
+        <div className="dn-seg is-full" role="tablist" aria-label="순위 종류">
+          {availableSubs.map((sub) => (
+            <button
+              key={sub}
+              type="button"
+              role="tab"
+              aria-selected={activeSub === sub}
+              onClick={() => onSubChange(sub)}
+            >
+              {RANK_SUB_LABELS[sub]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className={styles.secHead}>
+        <span>
+          {activeSub === "area" ? `${report.name} 시군구` : `${report.name} 행정동`}
+        </span>
+        <small className="dn-num">누르면 상세 보기 · {sorted.length}곳</small>
+      </div>
+          <div className="dn-seg is-full" role="group" aria-label="정렬 지표">
+            {CHILD_SORTS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={sortKey === k}
+                onClick={() => onSortChange(k)}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+          <div className={styles.meas}>
+            {visible.map((item) => {
+              const v = childSortVal(item, sortKey);
+              return (
+                <button
+                  key={item.code}
+                  type="button"
+                  data-rank-row
+                  data-tip={`${item.sub ? `${item.sub} ` : ""}${item.name} · 점포 ${formatCount(item.active)}개 · 1년 개업 ${formatCount(item.open12m)} / 폐업 ${formatCount(item.close12m)}`}
+                  onClick={() => {
+                    if (item.kind === "area") onPickArea?.(item.code);
+                    else onPickDong?.(item.code);
+                  }}
+                >
+                  <span className={styles.measNm}>
+                    {item.name}
+                    {item.sub && <small>{item.sub}</small>}
+                  </span>
+                  {isNet ? (
+                    <span className={styles.measNet} aria-hidden="true">
+                      <span>
+                        {item.close12m > 0 && (
+                          <i
+                            className={styles.measNetClose}
+                            style={{ width: `${(item.close12m / maxVal) * 100}%` }}
+                          />
+                        )}
+                      </span>
+                      <span>
+                        {item.open12m > 0 && (
+                          <i
+                            className={styles.measNetOpen}
+                            style={{ width: `${(item.open12m / maxVal) * 100}%` }}
+                          />
+                        )}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className={styles.measTr} aria-hidden="true">
+                      {v !== null && v > 0 && (
+                        <i style={{ width: `${Math.min(100, (v / maxVal) * 100)}%` }} />
+                      )}
+                    </span>
+                  )}
+                  <span className={v === null ? styles.measValNa : styles.measVal}>
+                    {v === null
+                      ? "표본 적음"
+                      : isNet
+                        ? formatDelta(v)
+                        : sortKey === "생존율"
+                          ? `${Math.round(v)}%`
+                          : formatCount(v)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {sorted.length > 15 && (
+            <button type="button" className="dn-btn" onClick={onToggleShowAll}>
+              {showAll ? "상위 15곳만 보기" : `전체 ${sorted.length}곳 보기`}
+            </button>
+          )}
+    </section>
   );
 }
 
@@ -1364,29 +1569,22 @@ function CmpRow({
   gu,
   reg,
   hideGu = false,
+  hideReg = false,
 }: {
   label: string;
   me: string;
   gu: string;
   reg: string;
   hideGu?: boolean;
+  hideReg?: boolean;
 }) {
   return (
     <tr>
       <th scope="row">{label}</th>
       <td>{me}</td>
       {!hideGu && <td>{gu}</td>}
-      <td>{reg}</td>
+      {!hideReg && <td>{reg}</td>}
     </tr>
-  );
-}
-
-function KvPair({ k, v }: { k: string; v: string }) {
-  return (
-    <>
-      <dt>{k}</dt>
-      <dd>{v}</dd>
-    </>
   );
 }
 

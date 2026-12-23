@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { buildDongReport } from "./dongReport.ts";
+import { buildDongReport, buildScopeReport } from "./dongReport.ts";
 
 test("buildDongReport computes pooled district/region benchmarks, 25 categories, and demographics on real Seoul data", async () => {
   const [boundaries, metrics, population] = await Promise.all([
@@ -78,4 +78,59 @@ test("buildDongReport computes pooled district/region benchmarks, 25 categories,
   assert.equal(cafeReport.scopeLabel, "카페·디저트");
   assert.ok(cafeReport.summary.active < report.summary.active);
   assert.ok(cafeReport.summary.active > 0);
+});
+
+test("buildScopeReport supports region (광역) and area (기초) scopes with child rankings", async () => {
+  const [boundaries, sigunguData, metrics, population] = await Promise.all([
+    readFile(new URL("../../../public/data/dongs/seoul-20261001.geojson", import.meta.url), "utf8").then(
+      JSON.parse,
+    ),
+    readFile(new URL("../../../public/data/sigungu/seoul-20261001.geojson", import.meta.url), "utf8").then(
+      JSON.parse,
+    ),
+    readFile(new URL("../../../public/data/permit-metrics/seoul.json", import.meta.url), "utf8").then(
+      JSON.parse,
+    ),
+    readFile(new URL("../../../public/data/population/seoul.json", import.meta.url), "utf8").then(
+      JSON.parse,
+    ),
+  ]);
+
+  const seoulReport = buildScopeReport({
+    regionId: "seoul",
+    regionName: "서울",
+    areaCode: null,
+    dongCode: null,
+    boundaries,
+    sigunguData,
+    metrics,
+    population,
+  });
+  assert.ok(seoulReport);
+  assert.equal(seoulReport.scopeLevel, "region");
+  assert.equal(seoulReport.parentLabel, null);
+  assert.equal(seoulReport.percentiles, null);
+  assert.equal(seoulReport.childAreas.length, 25);
+  assert.equal(seoulReport.childDongs.length, boundaries.features.length);
+  assert.ok(seoulReport.demographics && seoulReport.demographics.population > 8_000_000);
+
+  const seongdong = sigunguData.features.find((f) => f.properties.name === "성동구");
+  assert.ok(seongdong);
+  const areaReport = buildScopeReport({
+    regionId: "seoul",
+    regionName: "서울",
+    areaCode: seongdong.properties.code,
+    dongCode: null,
+    boundaries,
+    sigunguData,
+    metrics,
+    population,
+  });
+  assert.ok(areaReport);
+  assert.equal(areaReport.scopeLevel, "area");
+  assert.equal(areaReport.name, "성동구");
+  assert.equal(areaReport.parentLabel, "서울");
+  assert.ok(areaReport.percentiles && areaReport.percentiles.density.me !== null);
+  assert.ok(areaReport.childDongs.length === 17);
+  assert.ok(areaReport.rankBarCaption && areaReport.rankBarCaption.of === 25);
 });

@@ -125,64 +125,82 @@ function overlapsDong(dongFeature: DongFeature, rentFeature: CommercialRentFeatu
 
 /**
  * Lazily loads SGIS 2024 workers/businesses (job-to-resident ratio) and overlapping
- * major commercial district rent/vacancy rates for the dong report.
+ * major commercial district rent/vacancy rates for any scope (dong, area, or region).
  */
 export function useDongEconomyContext(
   feature: DongFeature | null,
   dongPopulation: number | null,
+  targetCodes?: string[],
+  includeRents = true,
 ): { context: DongEconomyContext | null; loading: boolean } {
   const code = feature?.properties.code ?? null;
-  const [state, setState] = useState<{ code: string; context: DongEconomyContext } | null>(null);
+  const codesKey = targetCodes ? `${code}:${targetCodes.length}` : code;
+  const [state, setState] = useState<{ key: string; context: DongEconomyContext } | null>(null);
 
   useEffect(() => {
-    if (!feature || !code) return;
+    if (!feature || !code || !codesKey) return;
     let cancelled = false;
+    const codes = targetCodes && targetCodes.length > 0 ? targetCodes : [code];
 
-    Promise.all([loadSgis(), loadRents()]).then(([sgisFile, rentFeatures]) => {
-      if (cancelled) return;
+    Promise.all([loadSgis(), includeRents ? loadRents() : Promise.resolve(null)]).then(
+      ([sgisFile, rentFeatures]) => {
+        if (cancelled) return;
 
-      let sgis: DongSgisEconomy | null = null;
-      const entry = sgisFile?.dongs[code];
-      if (sgisFile && entry) {
-        const [businesses, workers, sgisPop] = entry;
-        const denom = sgisPop > 0 ? sgisPop : (dongPopulation ?? 0);
-        const jobRatio = denom > 0 ? workers / denom : null;
-        sgis = {
-          year: sgisFile.year,
-          businesses,
-          workers,
-          jobRatio,
-          typeLabel: classifyJobRatio(jobRatio),
-        };
-      }
-
-      const rents: DongCommercialRentItem[] = [];
-      if (rentFeatures) {
-        for (const rf of rentFeatures) {
-          if (!overlapsDong(feature, rf)) continue;
-          const p = rf.properties;
-          rents.push({
-            name: String(p.name ?? ""),
-            quarter: "2026.2Q",
-            smallRent: numOrNull(p.small_2026q2),
-            largeRent: numOrNull(p.large_2026q2),
-            complexRent: numOrNull(p.complex_2026q2),
-            smallVacancy: vacancyOrNull(p.vacancy_small_2026q2),
-            largeVacancy: vacancyOrNull(p.vacancy_large_2026q2),
-            complexVacancy: vacancyOrNull(p.vacancy_complex_2026q2),
-          });
-          if (rents.length >= 3) break;
+        let sgis: DongSgisEconomy | null = null;
+        if (sgisFile) {
+          let businesses = 0;
+          let workers = 0;
+          let sgisPop = 0;
+          let found = false;
+          for (const c of codes) {
+            const entry = sgisFile.dongs[c];
+            if (!entry) continue;
+            found = true;
+            businesses += entry[0];
+            workers += entry[1];
+            sgisPop += entry[2];
+          }
+          if (found) {
+            const denom = sgisPop > 0 ? sgisPop : (dongPopulation ?? 0);
+            const jobRatio = denom > 0 ? workers / denom : null;
+            sgis = {
+              year: sgisFile.year,
+              businesses,
+              workers,
+              jobRatio,
+              typeLabel: classifyJobRatio(jobRatio),
+            };
+          }
         }
-      }
 
-      setState({ code, context: { sgis, rents } });
-    });
+        const rents: DongCommercialRentItem[] = [];
+        if (rentFeatures && includeRents) {
+          for (const rf of rentFeatures) {
+            if (!overlapsDong(feature, rf)) continue;
+            const p = rf.properties;
+            rents.push({
+              name: String(p.name ?? ""),
+              quarter: "2026.2Q",
+              smallRent: numOrNull(p.small_2026q2),
+              largeRent: numOrNull(p.large_2026q2),
+              complexRent: numOrNull(p.complex_2026q2),
+              smallVacancy: vacancyOrNull(p.vacancy_small_2026q2),
+              largeVacancy: vacancyOrNull(p.vacancy_large_2026q2),
+              complexVacancy: vacancyOrNull(p.vacancy_complex_2026q2),
+            });
+            if (rents.length >= 3) break;
+          }
+        }
+
+        setState({ key: codesKey, context: { sgis, rents } });
+      },
+    );
 
     return () => {
       cancelled = true;
     };
-  }, [feature, code, dongPopulation]);
+  }, [feature, code, codesKey, dongPopulation, targetCodes, includeRents]);
 
-  const current = code && state?.code === code ? state.context : null;
-  return { context: current, loading: !!code && !current };
+  const current = codesKey && state?.key === codesKey ? state.context : null;
+  return { context: current, loading: !!codesKey && !current };
 }
