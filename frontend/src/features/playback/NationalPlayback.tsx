@@ -1421,10 +1421,18 @@ export default function NationalPlayback({
       changeDong(null);
       return;
     }
+    if (areaFeature) {
+      changeArea(
+        areaFeature.properties.kind === "gu" && areaFeature.properties.parent
+          ? areaFeature.properties.parent
+          : null,
+      );
+      return;
+    }
     if (areaCode) {
       changeArea(null);
     }
-  }, [reportDongCode, areaCode, changeDong, changeArea]);
+  }, [reportDongCode, areaFeature, areaCode, changeDong, changeArea]);
   // Sync shareable URL query parameters whenever key exploration state changes.
   useEffect(() => {
     if (typeof window === "undefined") return;

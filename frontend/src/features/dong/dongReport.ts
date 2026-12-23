@@ -803,6 +803,13 @@ export function buildScopeReport({
     };
   });
 
+  const parentCity =
+    isArea && selectedArea.properties.kind === "gu" && selectedArea.properties.parent
+      ? (sigunguData?.features.find(
+          (f) => f.properties.code === selectedArea.properties.parent,
+        )?.properties ?? null)
+      : null;
+
   const childAreas: ChildRankItem[] = !isArea
     ? areaPeers
         .map((p) => ({
@@ -816,7 +823,30 @@ export function buildScopeReport({
           survival3: p.s.c3 >= MIN_SURVIVAL_COHORT ? p.s.survival3 : null,
         }))
         .sort((a, b) => b.active - a.active)
-    : [];
+    : selectedArea.properties.kind === "si" && sigunguData
+      ? sigunguData.features
+          .filter(
+            (f) =>
+              f.properties.kind === "gu" && f.properties.parent === selectedArea.properties.code,
+          )
+          .map((gu) => {
+            const guCodes = boundaries.features
+              .filter((b) => dongInArea(b.properties.code, gu.properties))
+              .map((b) => b.properties.code);
+            const s = poolSummary(metrics.dongs, guCodes, scopeLeafCodes);
+            return {
+              code: gu.properties.code,
+              name: gu.properties.name,
+              kind: "area" as const,
+              active: s.active,
+              open12m: s.open12m,
+              close12m: s.close12m,
+              net12m: s.open12m - s.close12m,
+              survival3: s.c3 >= MIN_SURVIVAL_COHORT ? s.survival3 : null,
+            };
+          })
+          .sort((a, b) => b.active - a.active)
+      : [];
 
   const childDongs: ChildRankItem[] = targetFeatures
     .map((f) => {
@@ -840,8 +870,8 @@ export function buildScopeReport({
     code: isArea ? selectedArea.properties.code : regionId,
     name: isArea ? selectedArea.properties.label : regionName,
     fullName: isArea ? `${regionName} ${selectedArea.properties.label}` : regionName,
-    eyebrow: isArea ? `${regionName} · 기초 상권 리포트` : "광역 상권 리포트",
-    parentLabel: isArea ? regionName : null,
+    eyebrow: isArea ? `${regionName} · 지역 상세 리포트` : "지역 리포트",
+    parentLabel: isArea ? (parentCity?.name ?? regionName) : null,
     districtName: isArea ? selectedArea.properties.label : regionName,
     regionName,
     districtIsRegion: true,
