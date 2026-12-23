@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronLeft, Search } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, Search, X } from "lucide-react";
 import { EmptyState } from "./States";
 import type { AreaOption, SigunguProperties } from "../data/sigungu";
 import type { DisplayCategory } from "../data/displayCategories";
@@ -174,6 +174,12 @@ export default function FilterCapsule({
     setOpen((value) => (value === next ? null : next));
   };
 
+  useEffect(() => {
+    if (mobile && open === "dong") {
+      dongInputRef.current?.focus();
+    }
+  }, [mobile, open]);
+
   const placeName = area
     ? dongName
       ? `${regionName} ${area.label} ${dongName}`
@@ -181,6 +187,16 @@ export default function FilterCapsule({
     : dongName
       ? `${regionName} ${dongName}`
       : `${regionName} 전체`;
+  const mobilePlaceName = area
+    ? dongName
+      ? `${area.name} ${dongName}`
+      : area.kind === "gu"
+        ? area.label
+        : `${regionName} ${area.label}`
+    : dongName
+      ? `${regionName} ${dongName}`
+      : `${regionName} 전체`;
+  const displayPlaceName = mobile ? mobilePlaceName : placeName;
   const topCode = area?.kind === "gu" ? area.parent : (area?.code ?? null);
   const activeDrillCode = drilledCode;
   const city = areas.find((o) => o.code === activeDrillCode && o.children.length);
@@ -251,7 +267,7 @@ export default function FilterCapsule({
   }, [trimmedDong, activeDongs]);
 
   const pickDongResult = (feature: DongFeature) => {
-    setDongQuery(feature.properties.name);
+    setDongQuery(mobile ? "" : feature.properties.name);
     setOpen(null);
     onSelectDong?.(feature);
     dongInputRef.current?.blur();
@@ -458,115 +474,166 @@ export default function FilterCapsule({
     </div>
   );
 
+  const mobileDongSearch = mobile && open === "dong";
+
+  const dongInput = (
+    <input
+      ref={dongInputRef}
+      type="search"
+      role="combobox"
+      aria-autocomplete="list"
+      className={styles["sb-in"]}
+      placeholder={mobile ? "행정동 이름 검색" : "동 검색"}
+      aria-label="행정동 이름으로 지도 이동"
+      aria-expanded={open === "dong" && !!trimmedDong}
+      aria-controls={open === "dong" && trimmedDong ? dongListId : undefined}
+      value={dongQuery}
+      onFocus={() => setOpen("dong")}
+      onChange={(e) => {
+        setDongQuery(e.target.value);
+        setOpen("dong");
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          if (mobile) setDongQuery("");
+          setOpen(null);
+          dongInputRef.current?.blur();
+        } else if (e.key === "Enter" && dongMatches[0]) {
+          e.preventDefault();
+          pickDongResult(dongMatches[0]);
+        }
+      }}
+    />
+  );
+
   return (
     <div className={styles["sb-wrap"]} data-open={open ? "true" : undefined} ref={root}>
       <div className={styles["dn-searchbar"]} role="group" aria-label="지역, 업종, 동 검색">
-        <span className={styles["sb-brand"]} title="On동네">
-          <BrandLogo className={styles["sb-logo"]} />
-        </span>
-        <button
-          type="button"
-          className={styles["sb-seg"]}
-          aria-haspopup="dialog"
-          aria-expanded={open === "region"}
-          aria-controls={open === "region" ? sheetId : undefined}
-          aria-label={`재생 지역: ${placeName}`}
-          disabled={!regions.length}
-          onClick={() => toggle("region")}
-        >
-          <span>{placeName}</span>
-          <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className={`${styles["sb-seg"]}${category ? ` ${styles["is-filtered"]}` : ""}`}
-          aria-haspopup="dialog"
-          aria-expanded={open === "category"}
-          aria-controls={open === "category" ? sheetId : undefined}
-          aria-label={`업종: ${categoryName}`}
-          disabled={!categories.length && !categoryError}
-          onClick={() => (categoryError ? onRetryCategories() : toggle("category"))}
-        >
-          <span className={categoryError ? styles["sb-error"] : undefined}>
-            {categories.length || categoryError ? categoryName : "업종 불러오는 중"}
-          </span>
-          <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
-        </button>
-        <div className={styles["sb-in-wrap"]}>
-          <input
-            ref={dongInputRef}
-            type="search"
-            role="combobox"
-            aria-autocomplete="list"
-            className={styles["sb-in"]}
-            placeholder="동 검색"
-            aria-label="행정동 이름으로 지도 이동"
-            aria-expanded={open === "dong" && !!trimmedDong}
-            aria-controls={open === "dong" && trimmedDong ? dongListId : undefined}
-            value={dongQuery}
-            onFocus={() => setOpen("dong")}
-            onChange={(e) => {
-              setDongQuery(e.target.value);
-              setOpen("dong");
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
+        {mobileDongSearch ? (
+          <>
+            <button
+              type="button"
+              className={styles["sb-search-back"]}
+              aria-label="동 검색 닫기"
+              onClick={() => {
+                setDongQuery("");
                 setOpen(null);
-                dongInputRef.current?.blur();
-              } else if (e.key === "Enter" && dongMatches[0]) {
-                e.preventDefault();
-                pickDongResult(dongMatches[0]);
-              }
-            }}
-          />
-          {open === "dong" && trimmedDong && (
-            <div
-              id={dongListId}
-              className={`${styles["sb-pop"]} ${styles["is-right"]} dn-menu ${styles["sb-dong-menu"]}`}
-              role="listbox"
-              aria-label="행정동 검색 결과"
+              }}
             >
-              {!activeDongs ? (
-                <p
-                  className="dn-menu-note"
-                  role="status"
-                  style={{ display: "flex", alignItems: "center", gap: 6 }}
-                >
-                  <span className="dn-spin" aria-hidden="true" />
-                  <span>행정동 목록을 불러오는 중…</span>
-                </p>
-              ) : dongMatches.length ? (
-                dongMatches.map((feature) => (
-                  <button
-                    type="button"
-                    key={feature.properties.code}
-                    role="option"
-                    aria-selected={false}
-                    className="dn-menu-item"
-                    onClick={() => pickDongResult(feature)}
-                  >
-                    <span>{feature.properties.name}</span>
-                    <small>{feature.properties.fullName.replace(` ${feature.properties.name}`, "")}</small>
-                  </button>
-                ))
-              ) : (
-                <EmptyState
-                  menu
-                  icon={Search}
-                  title={`‘${trimmedDong}’과 맞는 동이 없습니다`}
-                  description="다른 시도나 시군구에 있는 동인지 확인해 보세요."
-                  actionLabel="재생 지역 바꾸기"
-                  actionVariant="ghost"
-                  onAction={() => {
-                    setDongQuery("");
-                    toggle("region");
-                  }}
-                />
-              )}
-            </div>
+              <ArrowLeft aria-hidden="true" />
+            </button>
+            <div className={styles["sb-in-wrap"]}>{dongInput}</div>
+            {dongQuery && (
+              <button
+                type="button"
+                className={styles["sb-search-clear"]}
+                aria-label="검색어 지우기"
+                onClick={() => {
+                  setDongQuery("");
+                  dongInputRef.current?.focus();
+                }}
+              >
+                <X aria-hidden="true" />
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <span className={styles["sb-brand"]} title="On동네">
+              <BrandLogo className={styles["sb-logo"]} />
+            </span>
+            <button
+              type="button"
+              className={`${styles["sb-seg"]} ${styles["sb-seg-region"]}`}
+              aria-haspopup="dialog"
+              aria-expanded={open === "region"}
+              aria-controls={open === "region" ? sheetId : undefined}
+              aria-label={`재생 지역: ${placeName}`}
+              disabled={!regions.length}
+              onClick={() => toggle("region")}
+            >
+              <span>{displayPlaceName}</span>
+              <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`${styles["sb-seg"]} ${styles["sb-seg-cat"]}${category ? ` ${styles["is-filtered"]}` : ""}`}
+              aria-haspopup="dialog"
+              aria-expanded={open === "category"}
+              aria-controls={open === "category" ? sheetId : undefined}
+              aria-label={`업종: ${categoryName}`}
+              disabled={!categories.length && !categoryError}
+              onClick={() => (categoryError ? onRetryCategories() : toggle("category"))}
+            >
+              <span className={categoryError ? styles["sb-error"] : undefined}>
+                {categories.length || categoryError ? categoryName : "업종 불러오는 중"}
+              </span>
+              <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
+            </button>
+            {mobile ? (
+              <button
+                type="button"
+                className={styles["sb-search-btn"]}
+                aria-label="동 검색"
+                onClick={() => setOpen("dong")}
+              >
+                <Search aria-hidden="true" />
+              </button>
+            ) : (
+              <div className={styles["sb-in-wrap"]}>{dongInput}</div>
+            )}
+          </>
+        )}
+      </div>
+
+      {open === "dong" && trimmedDong && (
+        <div
+          id={dongListId}
+          className={`${styles["sb-pop"]} ${styles["is-right"]} dn-menu ${styles["sb-dong-menu"]}`}
+          role="listbox"
+          aria-label="행정동 검색 결과"
+        >
+          {!activeDongs ? (
+            <p
+              className="dn-menu-note"
+              role="status"
+              style={{ display: "flex", alignItems: "center", gap: 6 }}
+            >
+              <span className="dn-spin" aria-hidden="true" />
+              <span>행정동 목록을 불러오는 중…</span>
+            </p>
+          ) : dongMatches.length ? (
+            dongMatches.map((feature) => (
+              <button
+                type="button"
+                key={feature.properties.code}
+                role="option"
+                aria-selected={false}
+                className="dn-menu-item"
+                onClick={() => pickDongResult(feature)}
+              >
+                <span>{feature.properties.name}</span>
+                <small>
+                  {feature.properties.fullName.replace(` ${feature.properties.name}`, "")}
+                </small>
+              </button>
+            ))
+          ) : (
+            <EmptyState
+              menu
+              icon={Search}
+              title={`‘${trimmedDong}’과 맞는 동이 없습니다`}
+              description="다른 시도나 시군구에 있는 동인지 확인해 보세요."
+              actionLabel="재생 지역 바꾸기"
+              actionVariant="ghost"
+              onAction={() => {
+                setDongQuery("");
+                toggle("region");
+              }}
+            />
           )}
         </div>
-      </div>
+      )}
 
       {open === "region" && !mobile && (
         <div

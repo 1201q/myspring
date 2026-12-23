@@ -361,10 +361,57 @@
   .sb-seg {
     padding: 0 10px;
     font-size: 13.5px;
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .sb-seg-region {
+    flex: 1 1 auto;
+  }
+  .sb-seg-cat {
+    flex: 0 1 auto;
+    max-width: 42%;
   }
   .sb-seg > span {
-    max-width: 112px;
+    max-width: none;
+  }
+  .sb-search-btn,
+  .sb-search-back,
+  .sb-search-clear {
+    flex: none;
+    width: var(--control-touch);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-muted);
+  }
+  .sb-search-btn {
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  }
+  .sb-search-back {
+    border-radius: var(--radius-md) 0 0 var(--radius-md);
+  }
+  .sb-search-clear {
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  }
+  .sb-search-btn:active,
+  .sb-search-back:active,
+  .sb-search-clear:active {
+    background: var(--fill-pressed);
+    color: var(--ink);
+  }
+  .sb-search-btn svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.9;
+  }
+  .sb-search-back svg,
+  .sb-search-clear svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 1.9;
   }
   .sb-in-wrap {
     flex: 1;
@@ -373,7 +420,16 @@
   .sb-in {
     width: 100%;
     min-width: 0;
+    padding: 0 6px 0 2px;
     font-size: 15px;
+  }
+  .sb-in::-webkit-search-cancel-button {
+    display: none;
+  }
+  .sb-dong-menu {
+    left: 0;
+    right: 0;
+    width: auto;
   }
   .dn-region-sido button {
     font-size: 13.5px;
