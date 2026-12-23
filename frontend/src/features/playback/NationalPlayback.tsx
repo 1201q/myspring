@@ -1835,8 +1835,7 @@ export default function NationalPlayback({
           onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
           detailHeader={{
-            title: dongReport ? dongReport.name : "불러오는 중…",
-            subtitle: dongReport ? dongReport.eyebrow : "지역 리포트",
+            title: dongReport ? dongReport.name : "지역 리포트",
             onBack: dongReport?.parentLabel ? stepUpScope : undefined,
             backLabel: dongReport?.parentLabel
               ? `${dongReport.parentLabel}로 돌아가기`

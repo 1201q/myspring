@@ -154,7 +154,7 @@
   flex: none;
 }
 
-.hero b {
+.hero > div:first-child > b {
   display: block;
   font-size: 28px;
   line-height: 32px;
@@ -566,18 +566,18 @@
 .meas {
   display: grid;
   gap: 1px;
-  margin: 0 -6px;
 }
 
 .meas button {
-  width: 100%;
+  width: calc(100% + 12px);
+  margin-inline: -6px;
   height: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) 44px;
+  grid-template-columns: 84px minmax(0, 1fr) minmax(48px, auto);
   align-items: center;
   gap: 8px;
   text-align: left;
@@ -1117,7 +1117,7 @@
 
 /* Mobile BottomSheet adaptations: roomy padding, larger type & touch targets */
 .isMobile .tabs {
-  padding: 0 14px;
+  padding: 0 16px;
   gap: 20px;
 }
 
@@ -1127,12 +1127,13 @@
 }
 
 .isMobile .bodyWrap {
-  padding: 16px 14px 20px;
-  --scroll-pad: 14px;
+  padding: 16px 16px 0;
+  --scroll-pad: 16px;
 }
 
 .isMobile .body {
   gap: 20px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
 
 .isMobile .sec {
@@ -1152,9 +1153,10 @@
   font-size: 11.5px;
 }
 
-.isMobile .hero b {
-  font-size: 32px;
-  line-height: 36px;
+.isMobile .hero > div:first-child > b {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
 }
 
 .isMobile .hero small {
@@ -1177,8 +1179,13 @@
 
 .isMobile .splitSub,
 .isMobile .annualHead {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+}
+
+.isMobile .annualYr {
+  font-weight: 650;
 }
 
 .isMobile .annualSvg {
@@ -1195,8 +1202,12 @@
 }
 
 .isMobile .posRow {
-  height: 36px;
-  font-size: 14px;
+  height: 34px;
+  font-size: 13px;
+}
+
+.isMobile .posRow b {
+  font-weight: 600;
 }
 
 .isMobile .posRow b.na {
@@ -1209,9 +1220,15 @@
 }
 
 .isMobile .meas button {
+  height: auto;
   min-height: 40px;
-  padding-block: 7px;
-  font-size: 13.5px;
+  padding: 6px 6px;
+  grid-template-columns: 92px minmax(0, 1fr) minmax(52px, auto);
+  font-size: 13px;
+}
+
+.isMobile .measVal {
+  font-weight: 600;
 }
 
 .isMobile .measNm small {
@@ -1231,8 +1248,9 @@
 }
 
 .isMobile .duoNums b {
-  font-size: 18px;
-  line-height: 23px;
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 650;
 }
 
 .isMobile .rentBars {
@@ -1256,7 +1274,9 @@
 }
 
 .isMobile .facs b {
-  font-size: 18px;
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 650;
 }
 
 .isMobile .moreSummary {
@@ -1286,5 +1306,11 @@
 
 .isMobile :global(.dn-btn) {
   min-height: 40px;
+  font-size: 13.5px;
+}
+
+.isMobile .rankPortalWrap :global(.dn-item) {
+  min-height: 44px;
+  padding: 8px 6px;
   font-size: 13.5px;
 }

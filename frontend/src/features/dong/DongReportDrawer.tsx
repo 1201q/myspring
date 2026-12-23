@@ -15,6 +15,7 @@ import {
 import { formatCount, formatDate, formatDelta } from "../../lib/format";
 import { MiniBars } from "../../ui/parts";
 import { useIsMobile } from "../../ui/useIsMobile";
+import { useScrollFade } from "../../ui/useScrollFade";
 import { formatMonth, type AnnualFlowSeries } from "../playback/playbackSeries";
 import type { DongDetail } from "./dongStatistics";
 import type { DongInfraSummary } from "./useDongInfraSummary";
@@ -161,6 +162,7 @@ export default function DongReportDrawer({
   infraLoading: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
   const mobile = useIsMobile();
   const [tab, setTab] = useState<ReportTab>("report");
   const [measure, setMeasure] = useState<MeasureKey>("점포");
@@ -204,10 +206,10 @@ export default function DongReportDrawer({
     return () => document.removeEventListener("keydown", onKey);
   }, [onBack, report?.parentLabel]);
 
-  // Hover & focus tooltip for any [data-tip] inside this report
+  // Hover & focus tooltip for any [data-tip] inside this report (desktop only)
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || mobile) return;
     const hide = () => setTip(null);
     const show = (event: Event) => {
       const target = (event.target as Element | null)?.closest?.("[data-tip]");
@@ -233,7 +235,7 @@ export default function DongReportDrawer({
       root.removeEventListener("mouseleave", hide, true);
       root.removeEventListener("focusout", hide);
     };
-  }, []);
+  }, [mobile]);
 
   const handleCopyLink = async () => {
     try {
@@ -251,6 +253,8 @@ export default function DongReportDrawer({
     !!report &&
     activeTab === "rank" &&
     (activeRankSub === "station" || activeRankSub === "market");
+
+  useScrollFade(bodyScrollRef, [activeTab, activeRankSub, report?.code, loading, mobile, isPortalRank]);
 
   return (
     <div ref={rootRef} className={`${styles.root}${mobile ? ` ${styles.isMobile}` : ""}`}>
@@ -348,7 +352,7 @@ export default function DongReportDrawer({
             <div className={styles.rankPortalWrap} ref={rankBodyRef} />
           </div>
         ) : (
-          <div className={`${styles.body} dn-scroll`}>
+          <div ref={bodyScrollRef} className={`${styles.body} dn-scroll dn-scroll-fade`}>
             {error ? (
               <div className={styles.emptyBox} role="alert">
                 리포트를 불러오지 못했습니다.
@@ -419,7 +423,7 @@ export default function DongReportDrawer({
         )}
       </div>
 
-      {tip && (
+      {!mobile && tip && (
         <div
           className={styles.tip}
           role="tooltip"
