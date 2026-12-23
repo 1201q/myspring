@@ -56,6 +56,12 @@
   border-radius: var(--radius-lg);
   animation: sheet-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.mobileDetail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
 @keyframes sheet-in {
   from {
     opacity: 0;
@@ -96,11 +102,28 @@
   letter-spacing: -0.025em;
 }
 .tabs {
+  position: relative;
   flex: none;
   display: flex;
   gap: 12px;
   padding: 0 12px;
   border-bottom: 1px solid var(--divider);
+}
+.tabs[data-ind]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: var(--ind-w, 0px);
+  transform: translateX(var(--ind-x, 0px));
+  background: var(--ink);
+  pointer-events: none;
+}
+.tabs[data-ind="animated"]::after {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .tabs button {
   height: 36px;
@@ -112,6 +135,7 @@
   color: var(--ink-subtle);
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
+  transition: color 0.16s ease;
 }
 .tabs button:hover {
   color: var(--ink);
@@ -119,6 +143,9 @@
 .tabs button[aria-selected="true"] {
   color: var(--ink);
   border-bottom-color: var(--ink);
+}
+.tabs[data-ind] button[aria-selected="true"] {
+  border-bottom-color: transparent;
 }
 
 .body {

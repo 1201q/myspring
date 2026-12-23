@@ -41,7 +41,7 @@ export const LAYER_DEFINITIONS = [
   { key: "hospitals", group: "poi", label: "종합병원", icon: Hospital },
   { key: "markets", group: "poi", label: "전통시장", icon: ShoppingBasket },
   { key: "culture", group: "poi", label: "문화시설", icon: Landmark },
-  { key: "rank", group: "display", label: "순위 패널", icon: ListOrdered, defaultOn: true },
+  { key: "rank", group: "display", label: "리포트 패널", icon: ListOrdered, defaultOn: true },
   { key: "temporary", group: "display", label: "한시·단기 포함", icon: CalendarClock },
 ] as const;
 

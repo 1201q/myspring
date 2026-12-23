@@ -98,6 +98,12 @@
   --stat-amber-3: #8c561e;
   --stat-amber-4: #c27622;
   --stat-amber-5: #f59e0b;
+  --mix-1: #3182f6;
+  --mix-2: #22c3a0;
+  --mix-3: #f59e0b;
+  --mix-4: #8b5cf6;
+  --mix-5: #ec4899;
+  --mix-other: #475569;
   --stat-rose-1: #381924;
   --stat-rose-2: #61243a;
   --stat-rose-3: #943254;
@@ -249,6 +255,12 @@
   --stat-amber-3: #f2b963;
   --stat-amber-4: #dc8218;
   --stat-amber-5: #a65608;
+  --mix-1: #3182f6;
+  --mix-2: #22c3a0;
+  --mix-3: #f59e0b;
+  --mix-4: #8b5cf6;
+  --mix-5: #ec4899;
+  --mix-other: #b6bcc6;
   --stat-rose-1: #fcecf1;
   --stat-rose-2: #f8cad8;
   --stat-rose-3: #ef94b1;

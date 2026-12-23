@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, Info } from "lucide-react";
 import { useLegendMenu } from "./legendMenu";
 import styles from "./StatParts.module.css";
+import { slidingIndicator } from "../lib/slidingIndicator";
 
 /** Legend meta line: title ▾ (opens layer chip menu) · reference time · info popover. */
 export function StatHead({
@@ -92,7 +93,7 @@ export function Segmented<T extends string | number>({
   return (
     <div className={styles.field}>
       <small>{label}</small>
-      <div className="dn-seg is-full" role="group" aria-label={label}>
+      <div ref={slidingIndicator} className="dn-seg is-full" role="group" aria-label={label}>
         {options.map((option) => (
           <button
             type="button"

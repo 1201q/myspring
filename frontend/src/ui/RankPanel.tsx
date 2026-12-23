@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { ListOrdered, X } from "lucide-react";
+import { BarChart3, ListOrdered, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
 import styles from "./RankPanel.module.css";
 import { useIsMobile } from "./useIsMobile";
+import { slidingIndicator } from "../lib/slidingIndicator";
 
 /** 업종 is always there; the others come with their layer. */
 export type RankTab = "biz" | "dong" | "station" | "market";
@@ -30,6 +31,19 @@ type Props = {
   /** Tab body. When absent, the body is left empty for the layer's owner to portal into. */
   children?: ReactNode;
   bodyRef?: (el: HTMLDivElement | null) => void;
+  /** Optional unified region report view rendered inside the left panel. */
+  detail?: ReactNode;
+  /** Collapsed desktop trigger summary when `detail` is active (e.g. { title: "대전", value: "37,929곳" }). */
+  detailTrigger?: { title: string; value?: string } | null;
+  /** Mobile BottomSheet header metadata when `detail` is rendered (avoids duplicate header). */
+  detailHeader?: {
+    title: string;
+    subtitle?: string;
+    onBack?: () => void;
+    backLabel?: string;
+    historyDepth?: number;
+    actions?: ReactNode;
+  };
 };
 
 /**
@@ -48,11 +62,14 @@ export default function RankPanel({
   onMobileOpenChange,
   children,
   bodyRef,
+  detail,
+  detailTrigger,
+  detailHeader,
 }: Props) {
   const mobile = useIsMobile();
 
   const tabBar = (
-    <div className={styles.tabs} role="tablist" aria-label="순위 목록">
+    <div ref={slidingIndicator} className={styles.tabs} role="tablist" aria-label="순위 목록">
       {tabs.map((key) => (
         <button
           key={key}
@@ -83,8 +100,32 @@ export default function RankPanel({
 
   if (mobile) {
     if (!mobileOpen) return null;
+    if (detail) {
+      return (
+        <BottomSheet
+          id="rank-panel"
+          title={detailHeader?.title ?? "지역 리포트"}
+          subtitle={detailHeader?.subtitle}
+          onBack={detailHeader?.onBack}
+          backLabel={detailHeader?.backLabel}
+          historyDepth={detailHeader?.historyDepth}
+          headerActions={detailHeader?.actions}
+          flush
+          fixedHeight
+          onClose={() => onMobileOpenChange?.(false)}
+        >
+          <div className={styles.mobileDetail}>{detail}</div>
+        </BottomSheet>
+      );
+    }
     return (
-      <BottomSheet id="rank-panel" title="순위" flush onClose={() => onMobileOpenChange?.(false)}>
+      <BottomSheet
+        id="rank-panel"
+        title="순위"
+        flush
+        fixedHeight
+        onClose={() => onMobileOpenChange?.(false)}
+      >
         <div
           className={styles.mobileSheet}
           ref={(node) => {
@@ -97,7 +138,7 @@ export default function RankPanel({
           }}
         >
           {tabs.length > 1 && (
-            <div className="dn-seg is-full" role="tablist">
+            <div ref={slidingIndicator} className="dn-seg is-full" role="tablist">
               {tabs.map((key) => (
                 <button
                   key={key}
@@ -118,6 +159,28 @@ export default function RankPanel({
   }
 
   if (!open) {
+    if (detail) {
+      return (
+        <button
+          type="button"
+          className={`${styles.trigger} dn-surface`}
+          aria-expanded="false"
+          aria-controls="rank-panel"
+          onClick={() => onOpenChange(true)}
+        >
+          <BarChart3 aria-hidden="true" />
+          <span>리포트</span>
+          {detailTrigger && (
+            <>
+              <b>{detailTrigger.title}</b>
+              {detailTrigger.value && (
+                <span className={`${styles.triggerVal} dn-num`}>{detailTrigger.value}</span>
+              )}
+            </>
+          )}
+        </button>
+      );
+    }
     const valClass = top?.value.startsWith("+")
       ? styles["is-up"]
       : top?.value.startsWith("−") || top?.value.startsWith("-")
@@ -140,6 +203,18 @@ export default function RankPanel({
           </>
         )}
       </button>
+    );
+  }
+
+  if (detail) {
+    return (
+      <section
+        id="rank-panel"
+        className={`${styles.sheet} dn-raised`}
+        aria-label="행정동 상권 리포트"
+      >
+        {detail}
+      </section>
     );
   }
 

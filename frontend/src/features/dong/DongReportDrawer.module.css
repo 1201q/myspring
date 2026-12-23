@@ -1,0 +1,1418 @@
+/* DongReport — 전반꿀 디자인 시스템 v2 (components/DongReport) */
+.root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--ink);
+}
+
+.head {
+  flex: none;
+  padding: 14px 12px 12px 16px;
+  border-bottom: 1px solid var(--divider);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.headLead {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.backBtn {
+  flex: none;
+  margin-left: -8px;
+}
+
+.headText {
+  flex: 1;
+  min-width: 0;
+}
+
+.headText small {
+  display: block;
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 550;
+  color: var(--ink-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headText h2 {
+  margin: 1px 0 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tabs {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.tabs[data-ind]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: var(--ind-w, 0px);
+  transform: translateX(var(--ind-x, 0px));
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.tabs[data-ind="animated"]::after {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tabs button {
+  height: 36px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tabs button:hover {
+    color: var(--ink);
+  }
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.tabs[data-ind] button[aria-selected="true"] {
+  border-bottom-color: transparent;
+}
+
+.tabPane {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  animation: tab-pane-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tab-pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bodyWrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 14px;
+  --scroll-pad: 14px;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.sec {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sec + .sec {
+  padding-top: 14px;
+  border-top: 1px solid var(--divider);
+}
+
+.secHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 650;
+  color: var(--ink-subtle);
+}
+
+.secHead small {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* Hero + district rank bar */
+.hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hero > div:first-child {
+  flex: none;
+}
+
+.hero > div:first-child > b {
+  display: block;
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero small {
+  display: block;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 550;
+  color: var(--ink-muted);
+}
+
+.heroFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.heroFilter:hover {
+  text-decoration: underline;
+}
+
+.rank {
+  flex: 1;
+  min-width: 0;
+  max-width: 150px;
+}
+
+.rankBars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 32px;
+}
+
+.rankBars i {
+  flex: 1;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--stat-gray-2);
+}
+
+.rankBars i.isMe {
+  background: var(--stat-5);
+}
+
+.rank small {
+  display: block;
+  text-align: right;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.rank small b {
+  display: inline;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+/* Inline legend keys */
+.key {
+  display: flex;
+  gap: 10px;
+  font-size: 10px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+
+.key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.keyMe {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--stat-5);
+}
+
+.keyGu {
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--ink-muted);
+}
+
+.keyLn {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink-muted);
+}
+
+.keyLnInk {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+.keyMid {
+  width: 14px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-pressed);
+}
+
+/* 12-month mirrored flow */
+.flow12 {
+  display: grid;
+  gap: 6px;
+}
+
+.annualWrap {
+  display: grid;
+  gap: 6px;
+}
+
+.annualHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 650;
+  color: var(--ink-muted);
+}
+
+.annualYr {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.annualChart {
+  position: relative;
+  width: 100%;
+  height: 92px;
+  padding: 14px 0 4px;
+  box-sizing: border-box;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.annualMax {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+  pointer-events: none;
+}
+
+.annualPlot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.annualSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.annualGuide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--ink-subtle);
+  opacity: 0.55;
+  transform: translateX(-0.5px);
+  pointer-events: none;
+}
+
+.annualDot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--surface-raised);
+  pointer-events: none;
+}
+
+.annualDotOpen {
+  background: var(--open-ink);
+}
+
+.annualDotClose {
+  background: var(--close-ink);
+}
+
+.annualAxis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+
+.annualPartial {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--ink-subtle);
+}
+
+.splitSub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 650;
+  color: var(--ink-muted);
+}
+
+.splitSubOpen {
+  color: var(--open-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.splitSubClose {
+  color: var(--close-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.markOpen {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--open);
+}
+
+.markClose {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.6px solid var(--close);
+}
+
+/* Percentile position (dn-pos) */
+.pos {
+  display: grid;
+  gap: 2px;
+}
+
+.posRow {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink-muted);
+}
+
+.posRow b {
+  text-align: right;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.posRow b.na {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-subtle);
+}
+
+.posTrack {
+  position: relative;
+  height: 12px;
+}
+
+.posTrack::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  border-radius: 1px;
+  background: var(--fill-pressed);
+}
+
+.posTrack::after {
+  content: "";
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  top: 3px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-pressed);
+}
+
+.posGu {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink-muted);
+}
+
+.posMe {
+  position: absolute;
+  z-index: 2;
+  top: 1px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--stat-5);
+  box-shadow: 0 0 0 2px var(--surface-raised);
+}
+
+.posAxis {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 48px;
+  gap: 10px;
+  height: 12px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+
+.posAxis span {
+  display: flex;
+  justify-content: space-between;
+  grid-column: 2;
+}
+
+/* Line chart (survival curve, yearly population) */
+.lineWrap {
+  padding-top: 16px;
+}
+
+.lineBox {
+  position: relative;
+  height: 66px;
+}
+
+.lineBoxCompact {
+  height: 32px;
+}
+
+.lineBox svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lineArea {
+  fill: var(--stat-5);
+  opacity: 0.12;
+}
+
+.linePath {
+  fill: none;
+  stroke: var(--stat-5);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.lineRef {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.lineDot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--stat-5);
+  box-shadow: 0 0 0 2px var(--surface-raised);
+}
+
+.lineLabel {
+  position: absolute;
+  transform: translate(-50%, -24px);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lineLabelEnd {
+  transform: translate(-100%, -24px);
+  margin-left: 4px;
+}
+
+.lineTicks {
+  position: relative;
+  height: 12px;
+  margin-top: 4px;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+
+.lineTicks span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.lineTicks span:first-child {
+  transform: none;
+}
+
+.lineTicks span:last-child {
+  transform: translateX(-100%);
+}
+
+/* Measure bars (dn-meas) */
+.measWrap {
+  display: grid;
+  gap: 8px;
+}
+
+.meas {
+  display: grid;
+  gap: 1px;
+}
+
+.meas button {
+  width: calc(100% + 12px);
+  margin-inline: -6px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) minmax(48px, auto);
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .meas button:hover {
+    background: var(--fill-hover);
+  }
+}
+.meas button:active {
+  background: var(--fill-pressed);
+}
+
+.meas button[aria-pressed="true"] {
+  background: var(--fill-pressed);
+}
+
+.measNm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.measNm small {
+  display: block;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ink-subtle);
+  line-height: 12px;
+}
+
+.portalHost {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.portalHost > * {
+  flex: none;
+}
+
+.rankPortalWrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rankPortalWrap > * {
+  flex: none;
+}
+
+.rankPortalWrap > :global(.dn-scroll) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.measTr {
+  display: flex;
+  height: 10px;
+}
+
+.measTr i {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  background: var(--stat-4);
+}
+
+.measNet {
+  display: flex;
+  height: 10px;
+  gap: 2px;
+}
+
+.measNet > span {
+  flex: 1;
+  display: flex;
+}
+
+.measNet > span:first-child {
+  justify-content: flex-end;
+}
+
+.measNetClose {
+  height: 100%;
+  min-width: 2px;
+  border-radius: var(--radius-xs) 0 0 var(--radius-xs);
+  background: var(--close);
+}
+
+.measNetOpen {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  background: var(--open);
+}
+
+.measVal {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.measValNa {
+  text-align: right;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-subtle);
+  white-space: nowrap;
+}
+
+/* Composition bar (dn-mix) */
+.mix {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.mix i {
+  min-width: 2px;
+}
+
+.mixKey {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.mixKey li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.mixKey i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.mixKey span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.mixKey b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Duo bar (residents vs workers) */
+.duo {
+  display: grid;
+  gap: 6px;
+}
+
+.duoNums {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 550;
+  color: var(--ink-muted);
+}
+
+.duoNums span:last-child {
+  text-align: right;
+}
+
+.duoNums b {
+  display: block;
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.duoBar {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.duoBar i:first-child {
+  background: var(--stat-3);
+}
+
+.duoBar i:last-child {
+  background: var(--stat-5);
+}
+
+/* Rent & vacancy bars */
+.rentBars {
+  display: grid;
+  grid-template-columns: 60px 1fr 1fr;
+  gap: 8px 12px;
+  align-items: end;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 550;
+  color: var(--ink-muted);
+}
+
+.rentBars small {
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+
+.rentBars b {
+  display: block;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rentBars i {
+  display: block;
+  height: 6px;
+  margin-top: 3px;
+  min-width: 2px;
+  border-radius: 0 3px 3px 0;
+  background: var(--stat-4);
+}
+
+/* Stations & facilities */
+.stations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  line-height: 20px;
+  font-weight: 650;
+}
+
+.stations span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stations i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 3px solid var(--line-color, var(--ink-subtle));
+}
+
+.stations small {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--ink-subtle);
+}
+
+.facs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.facs > div {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 2px 0;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 550;
+  color: var(--ink-muted);
+}
+
+.facs > div + div {
+  border-left: 1px solid var(--divider);
+}
+
+.facs svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+
+.facs b {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 750;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.facNone,
+.facNone b {
+  color: var(--ink-subtle);
+  font-weight: 550;
+}
+
+/* Distribution columns with region reference ticks (dn-refcols) */
+.refcols {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  height: 64px;
+}
+
+.refcols > span {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+}
+
+.refcols i {
+  width: 100%;
+  min-height: 1px;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background: var(--stat-4);
+}
+
+.refcols u {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-bottom: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--surface-raised);
+  text-decoration: none;
+}
+
+.atRow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  margin-top: 3px;
+  text-align: center;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+
+/* Collapsible table & data notes (dn-rp-more) */
+.more {
+  display: grid;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--divider);
+}
+
+.moreActs {
+  display: flex;
+  gap: 4px;
+  margin: 0 -8px;
+}
+
+.moreActs button {
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .moreActs button:hover {
+    background: var(--fill-hover);
+    color: var(--ink);
+  }
+}
+.moreActs button:active {
+  background: var(--fill-pressed);
+  color: var(--ink);
+}
+
+.moreActs button[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--fill-pressed);
+}
+
+.moreNote {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ink-subtle);
+  word-break: keep-all;
+}
+
+/* Comparison & category tables inside 표로 보기 */
+.cmpTable,
+.catsTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.cmpTable :is(th, td) {
+  height: 30px;
+  padding: 4px 0 4px 6px;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 500;
+  text-align: right;
+  color: var(--ink-muted);
+}
+
+.cmpTable tr > :first-child {
+  width: 82px;
+  padding-left: 0;
+  text-align: left;
+}
+
+.cmpTable thead :is(th, td) {
+  height: 22px;
+  padding-top: 0;
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--ink-subtle);
+}
+
+.cmpTable tbody tr > * {
+  border-top: 1px solid var(--divider);
+}
+
+.cmpTable tbody td:nth-child(2) {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.catsTable :is(th, td) {
+  height: 32px;
+  padding: 0;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  text-align: right;
+  color: var(--ink-muted);
+}
+
+.catsTable th:first-child {
+  width: 34%;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catsTable thead th {
+  height: 24px;
+  color: var(--ink-subtle);
+  border-bottom: 1px solid var(--divider);
+}
+
+.catsTable tbody td:nth-child(2) {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.up {
+  color: var(--open-ink);
+}
+
+.down {
+  color: var(--close-ink);
+}
+
+/* Floating inverted tooltip (dn-tip) */
+.tip {
+  position: fixed;
+  z-index: 9999;
+  max-width: 220px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--selected);
+  color: var(--on-selected);
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 600;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skeleton / Empty */
+.skelWrap {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.skelBar {
+  height: 16px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-sub);
+  opacity: 0.7;
+}
+
+.emptyBox {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+/* Mobile BottomSheet adaptations: roomy padding, larger type & touch targets */
+.isMobile .tabs {
+  padding: 0 16px;
+  gap: 20px;
+}
+
+.isMobile .tabs button {
+  height: 44px;
+  font-size: 14.5px;
+}
+
+.isMobile .bodyWrap {
+  padding: 16px 16px 0;
+  --scroll-pad: 16px;
+}
+
+.isMobile .body {
+  gap: 20px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.isMobile .sec {
+  gap: 13px;
+}
+
+.isMobile .sec + .sec {
+  padding-top: 20px;
+}
+
+.isMobile .secHead {
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.isMobile .secHead small {
+  font-size: 11.5px;
+}
+
+.isMobile .hero > div:first-child > b {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+}
+
+.isMobile .hero small {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.isMobile .heroFilter {
+  font-size: 12.5px;
+}
+
+.isMobile .rank small {
+  font-size: 12px;
+}
+
+.isMobile .key {
+  font-size: 11.5px;
+  gap: 12px;
+}
+
+.isMobile .splitSub,
+.isMobile .annualHead {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+}
+
+.isMobile .annualYr {
+  font-weight: 650;
+}
+
+.isMobile .annualChart {
+  height: 112px;
+  padding-top: 16px;
+}
+
+.isMobile .annualMax {
+  font-size: 11px;
+  line-height: 13px;
+}
+
+.isMobile .annualAxis {
+  font-size: 11.5px;
+}
+
+.isMobile .annualPartial {
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.isMobile .posRow {
+  height: 34px;
+  font-size: 13px;
+}
+
+.isMobile .posRow b {
+  font-weight: 600;
+}
+
+.isMobile .posRow b.na {
+  font-size: 12.5px;
+}
+
+.isMobile .posAxis {
+  height: 15px;
+  font-size: 11.5px;
+}
+
+.isMobile .meas button {
+  height: auto;
+  min-height: 40px;
+  padding: 6px 6px;
+  grid-template-columns: 92px minmax(0, 1fr) minmax(52px, auto);
+  font-size: 13px;
+}
+
+.isMobile .measVal {
+  font-weight: 600;
+}
+
+.isMobile .measNm small {
+  font-size: 11.5px;
+}
+
+.isMobile .measValNa {
+  font-size: 12px;
+}
+
+.isMobile .mixLeg {
+  font-size: 13.5px;
+}
+
+.isMobile .duoNums {
+  font-size: 13px;
+}
+
+.isMobile .duoNums b {
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 650;
+}
+
+.isMobile .rentBars {
+  font-size: 13.5px;
+}
+
+.isMobile .rentBars small {
+  font-size: 11.5px;
+}
+
+.isMobile .stations {
+  font-size: 13.5px;
+}
+
+.isMobile .stations small {
+  font-size: 12px;
+}
+
+.isMobile .facs {
+  font-size: 12.5px;
+}
+
+.isMobile .facs b {
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 650;
+}
+
+.isMobile .moreSummary {
+  font-size: 13px;
+  padding-block: 6px;
+}
+
+.isMobile .moreNote {
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.isMobile .cmpTable :is(th, td) {
+  height: 36px;
+  font-size: 13px;
+}
+
+.isMobile .catsTable :is(th, td) {
+  height: 36px;
+  font-size: 12.5px;
+}
+
+.isMobile :global(.dn-seg) button {
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.isMobile :global(.dn-btn) {
+  min-height: 40px;
+  font-size: 13.5px;
+}
+
+.isMobile .rankPortalWrap :global(.dn-item) {
+  min-height: 44px;
+  padding: 8px 6px;
+  font-size: 13.5px;
+}

@@ -68,37 +68,39 @@
   overflow-y: auto;
 }
 .mobileBody {
-  padding: 0 2px 8px;
+  padding: 0 2px 6px;
   display: grid;
 }
 .mobileBody .sec:first-child {
-  padding-top: 5px;
+  padding-top: 0;
 }
 
 .sec {
-  padding: 10px 0;
+  padding: 10px 0 11px;
   display: grid;
-  gap: 7px;
+  gap: 2px;
   border-bottom: 1px solid var(--divider);
 }
 .sec:last-child {
   border-bottom: 0;
-  padding-bottom: 0;
+  padding-bottom: 2px;
 }
 
 .lb {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-height: 22px;
+  margin-bottom: 4px;
   font-size: 11.5px;
   font-weight: 700;
   color: var(--ink-subtle);
 }
 .lbVal {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-weight: 550;
+  color: var(--ink-subtle);
 }
 
 .palOpts {
@@ -106,21 +108,29 @@
   gap: 3px;
 }
 .palOpt {
+  width: calc(100% + 12px);
+  margin-inline: -6px;
   height: 32px;
-  padding: 0 8px;
+  padding: 0 6px;
   display: flex;
   align-items: center;
   gap: 9px;
   text-align: left;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-muted);
 }
-.palOpt:hover {
-  background: var(--fill-hover);
+@media (hover: hover) and (pointer: fine) {
+  .palOpt:hover {
+    background: var(--fill-hover);
+    color: var(--ink);
+  }
+}
+.palOpt:active {
+  background: var(--fill-pressed);
   color: var(--ink);
 }
 .palOpt[aria-checked="true"] {
@@ -265,8 +275,13 @@
   border-radius: var(--radius-sm);
   background: var(--surface-sub);
 }
-.shapes > button:hover {
-  background: var(--fill-hover);
+@media (hover: hover) and (pointer: fine) {
+  .shapes > button:hover {
+    background: var(--fill-hover);
+  }
+}
+.shapes > button:active {
+  background: var(--fill-pressed);
 }
 .shapes > button[aria-checked="true"] {
   background: var(--accent-soft);
@@ -309,8 +324,13 @@
   font-weight: 600;
   color: var(--ink);
 }
-.toggleRow:hover {
-  background: var(--fill-hover);
+@media (hover: hover) and (pointer: fine) {
+  .toggleRow:hover {
+    background: var(--fill-hover);
+  }
+}
+.toggleRow:active {
+  background: var(--fill-pressed);
 }
 .toggleLabel {
   display: inline-flex;
@@ -353,13 +373,15 @@
 /* Mobile sheet touch-sized controls */
 .mobileBody .sec {
   padding: 12px 0;
-  gap: 9px;
+  gap: 2px;
 }
 .mobileBody .lb {
-  font-size: 13px;
+  min-height: 28px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
 }
 .mobileBody .lbVal {
-  font-size: 13px;
+  font-size: 12px;
 }
 .mobileBody .rangeEnds {
   font-size: 11.5px;
@@ -370,8 +392,8 @@
   line-height: 18px;
 }
 .mobileBody .palOpt {
-  height: 40px;
-  font-size: 13.5px;
+  height: 44px;
+  font-size: 14px;
 }
 .mobileBody .shapes > button {
   height: 40px;

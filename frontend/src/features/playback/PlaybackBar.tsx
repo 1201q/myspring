@@ -5,6 +5,7 @@ import { formatMonth, monthIndex, monthNumber, monthYear } from "./playbackSerie
 import styles from "./PlaybackBar.module.css";
 import { formatCount } from "../../lib/format";
 import { useDismiss } from "../../lib/useDismiss";
+import { slidingIndicator } from "../../lib/slidingIndicator";
 import { Stepper } from "../../ui/parts";
 
 const UNITS = [
@@ -229,6 +230,7 @@ export default function PlaybackBar(props: Props) {
         {scrub}
 
         <div
+          ref={slidingIndicator}
           className={`dn-seg ${styles["pb-seg-desktop"]}`}
           role="group"
           aria-label="재생 단위"
@@ -422,7 +424,7 @@ function MonthPicker({
           );
         })}
       </div>
-      <div className="dn-seg is-full" role="group" aria-label="재생 단위">
+      <div ref={slidingIndicator} className="dn-seg is-full" role="group" aria-label="재생 단위">
         {UNITS.map((u) => (
           <button
             type="button"

@@ -3,11 +3,13 @@ import { PathStyleExtension, type PathStyleExtensionProps } from "@deck.gl/exten
 import type { Map as LibreMap } from "maplibre-gl";
 import type { RegionBoundaries, RegionProperties } from "../../data/regionBoundaries";
 import {
+  dongInArea,
   nextAreaOnMapClick,
   selectableAreaFeatures,
   type SigunguBoundaries,
   type SigunguProperties,
 } from "../../data/sigungu.ts";
+import type { DongBoundaries, DongProperties } from "../dong/dongStatistics";
 import type { Theme, MapPalette } from "../../lib/theme";
 import { hasMarketAt } from "../areaLayers.ts";
 import { hasPointOverlayAt } from "./playbackPicking.ts";
@@ -24,8 +26,13 @@ type Options = {
   areaFeature: SigunguBoundaries["features"][number] | null;
   activeHoveredAreaCode: string | null;
   previewArea: string | null;
+  dongBoundaries?: DongBoundaries | null;
+  selectedDongFeature?: DongBoundaries["features"][number] | null;
+  activeHoveredDongCode?: string | null;
+  previewDong?: string | null;
   changeRegion: (id: string) => void;
   changeArea: (code: string | null) => void;
+  changeDong?: (code: string | null) => void;
 };
 
 export function regionLayers({
@@ -40,8 +47,13 @@ export function regionLayers({
   areaFeature,
   activeHoveredAreaCode,
   previewArea,
+  dongBoundaries = null,
+  selectedDongFeature = null,
+  activeHoveredDongCode = null,
+  previewDong = null,
   changeRegion,
   changeArea,
+  changeDong,
 }: Options) {
   const regionLayer = selectableBoundaries
     ? new GeoJsonLayer<RegionProperties>({
@@ -152,12 +164,102 @@ export function regionLayers({
         pickable: false,
         filled: false,
         stroked: true,
+        getLineColor: selectedDongFeature
+          ? [...palette.accent, 115]
+          : [...palette.accent, 255],
+        getLineWidth: selectedDongFeature ? 1.4 : 2,
+        lineWidthUnits: "pixels",
+        updateTriggers: {
+          getLineColor: [palette, !!selectedDongFeature],
+          getLineWidth: [!!selectedDongFeature],
+        },
+      })
+    : null;
+  const selectableDongs: DongBoundaries | null =
+    regionSelectMode &&
+    areaFeature &&
+    areaFeature.properties.kind !== "si" &&
+    dongBoundaries &&
+    changeDong
+      ? {
+          type: "FeatureCollection",
+          features: dongBoundaries.features.filter((f) =>
+            dongInArea(f.properties.code, areaFeature.properties),
+          ),
+        }
+      : null;
+  const highlightedDongCode = activeHoveredDongCode ?? previewDong;
+  const dongSelectLayer =
+    selectableDongs && selectableDongs.features.length > 0 && changeDong
+      ? new GeoJsonLayer<DongProperties>({
+          id: "dong-map-select",
+          data: selectableDongs,
+          pickable: true,
+          filled: true,
+          stroked: true,
+          getFillColor: (f) =>
+            f.properties.code === highlightedDongCode ? [...palette.accent, 46] : [0, 0, 0, 0],
+          getLineColor: (f) =>
+            f.properties.code === highlightedDongCode
+              ? [...palette.accent, 235]
+              : theme === "dark"
+                ? [242, 244, 246, 85]
+                : [17, 24, 39, 75],
+          getLineWidth: (f) => (f.properties.code === highlightedDongCode ? 2.2 : 1),
+          lineWidthUnits: "pixels",
+          updateTriggers: {
+            getFillColor: [highlightedDongCode, palette],
+            getLineColor: [highlightedDongCode, palette, theme],
+            getLineWidth: [highlightedDongCode],
+          },
+          onClick: (info) => {
+            if (!regionSelectMode || !info.object) return false;
+            const clicked = info.object.properties.code;
+            changeDong(selectedDongFeature?.properties.code === clicked ? null : clicked);
+            return true;
+          },
+        })
+      : null;
+  const dongPreviewFeature =
+    previewDong && !dongSelectLayer && dongBoundaries
+      ? (dongBoundaries.features.find((f) => f.properties.code === previewDong) ?? null)
+      : null;
+  const dongPreviewOutlineLayer = dongPreviewFeature
+    ? new GeoJsonLayer<DongProperties>({
+        id: "dong-preview-outline",
+        data: dongPreviewFeature,
+        pickable: false,
+        filled: true,
+        stroked: true,
+        getFillColor: [...palette.accent, 46],
+        getLineColor: [...palette.accent, 235],
+        getLineWidth: 2.2,
+        lineWidthUnits: "pixels",
+        updateTriggers: { getFillColor: [palette], getLineColor: [palette] },
+      })
+    : null;
+  const dongOutline = selectedDongFeature
+    ? new GeoJsonLayer<DongProperties>({
+        id: "dong-selected",
+        data: selectedDongFeature,
+        pickable: false,
+        filled: false,
+        stroked: true,
         getLineColor: [...palette.accent, 255],
-        getLineWidth: 2,
+        getLineWidth: 2.2,
         lineWidthUnits: "pixels",
         updateTriggers: { getLineColor: [palette] },
       })
     : null;
 
-  return { regionLayer, regionOutline, sigunguSelectLayer, previewOutlineLayer, areaOutline };
+  return {
+    regionLayer,
+    regionOutline,
+    sigunguSelectLayer,
+    previewOutlineLayer,
+    areaOutline,
+    dongSelectLayer,
+    dongPreviewOutlineLayer,
+    dongOutline,
+  };
 }

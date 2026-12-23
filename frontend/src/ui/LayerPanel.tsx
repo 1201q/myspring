@@ -1,7 +1,7 @@
 import { dongPalette, statPalette, bizPalette } from "./palettes";
-import { Fragment, useEffect, useCallback, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { Info, Layers, ListOrdered, X } from "lucide-react";
+import { BarChart3, Info, Layers, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
 import type { LayerKey, LayerState } from "./layers";
 import {
@@ -52,12 +52,153 @@ function fillStripVars(
   return null;
 }
 
-function LayerSlot({ layer, onSubSlot }: { layer: LayerKey; onSubSlot: Props["onSubSlot"] }) {
-  const bind = useCallback(
-    (node: HTMLDivElement | null) => onSubSlot(layer, node),
-    [layer, onSubSlot],
+function FillLayerSlots({
+  active,
+  onSubSlot,
+}: {
+  active: "dong" | "population" | null;
+  onSubSlot: Props["onSubSlot"];
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const dongRef = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef(active);
+  const [animReady, setAnimReady] = useState(false);
+
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setAnimReady(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, []);
+
+  // Register/unregister portal targets for dong & population.
+  useEffect(() => {
+    onSubSlot("dong", active === "dong" ? dongRef.current : null);
+    onSubSlot("population", active === "population" ? popRef.current : null);
+    return () => {
+      onSubSlot("dong", null);
+      onSubSlot("population", null);
+    };
+  }, [active, onSubSlot]);
+
+  // Always keep wrap height in px (never `auto`) so CSS transitions work from the very first switch.
+  // While `active` is non-null, ignore transient 0px frames during portal handoff so it never dips to 0.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    const inner = innerRef.current;
+    if (!wrap || !inner) return;
+
+    const sync = () => {
+      if (!activeRef.current) {
+        wrap.style.height = "0px";
+        return;
+      }
+      const h = inner.offsetHeight;
+      if (h > 0) {
+        wrap.style.height = `${h}px`;
+      }
+    };
+
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, []);
+
+  // Collapse smoothly to 0px when switching to a fill without sub-controls (e.g. 공시지가/고도/없음).
+  useLayoutEffect(() => {
+    activeRef.current = active;
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    if (!active) {
+      wrap.style.height = "0px";
+    }
+  }, [active]);
+
+  return (
+    <div
+      ref={wrapRef}
+      className={styles.fillSlotWrap}
+      data-open={active ? "true" : "false"}
+      data-anim={animReady ? "true" : undefined}
+      aria-hidden={!active || undefined}
+    >
+      <div ref={innerRef} className={styles.fillSlotInner}>
+        <div
+          ref={dongRef}
+          className={`${styles.sub}${active === "dong" ? ` ${styles.subActive}` : ""}`}
+          hidden={active !== "dong"}
+        />
+        <div
+          ref={popRef}
+          className={`${styles.sub}${active === "population" ? ` ${styles.subActive}` : ""}`}
+          hidden={active !== "population"}
+        />
+      </div>
+    </div>
   );
-  return <div className={styles.sub} ref={bind} />;
+}
+
+function LayerSlot({
+  layer,
+  open,
+  onSubSlot,
+}: {
+  layer: LayerKey;
+  open: boolean;
+  onSubSlot: Props["onSubSlot"];
+}) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [hasContent, setHasContent] = useState(false);
+  const [animReady, setAnimReady] = useState(false);
+
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setAnimReady(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, []);
+
+  useEffect(() => {
+    const node = innerRef.current;
+    onSubSlot(layer, open ? node : null);
+    return () => onSubSlot(layer, null);
+  }, [layer, open, onSubSlot]);
+
+  useEffect(() => {
+    const node = innerRef.current;
+    if (!node) return;
+    const sync = () => setHasContent(node.childElementCount > 0);
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(node, { childList: true });
+    return () => mo.disconnect();
+  }, []);
+
+  const expanded = open && hasContent;
+
+  return (
+    <div
+      className={styles.subWrap}
+      data-open={expanded ? "true" : "false"}
+      data-anim={animReady ? "true" : undefined}
+      aria-hidden={!expanded || undefined}
+    >
+      <div className={styles.subClip}>
+        <div className={styles.sub} ref={innerRef} />
+      </div>
+    </div>
+  );
 }
 
 type Props = {
@@ -209,8 +350,10 @@ export default function LayerPanel({
             );
           })}
         </div>
-        {layers.dong && <LayerSlot layer="dong" onSubSlot={onSubSlot} />}
-        {layers.population && <LayerSlot layer="population" onSubSlot={onSubSlot} />}
+        <FillLayerSlots
+          active={layers.dong ? "dong" : layers.population ? "population" : null}
+          onSubSlot={onSubSlot}
+        />
       </section>
 
       <section className={styles.sec} data-section="overlay" aria-label="겹쳐 보기">
@@ -229,7 +372,7 @@ export default function LayerPanel({
               <span className={styles.lbl}>{title}</span>
               <span className="dn-switch" aria-hidden="true" />
             </button>
-            {layers[key] && <LayerSlot layer={key} onSubSlot={onSubSlot} />}
+            <LayerSlot layer={key} open={layers[key]} onSubSlot={onSubSlot} />
           </Fragment>
         ))}
       </section>
@@ -274,7 +417,7 @@ export default function LayerPanel({
                   <span className="dn-switch" aria-hidden="true" />
                 </button>
               </div>
-              {on && <LayerSlot layer={key} onSubSlot={onSubSlot} />}
+              <LayerSlot layer={key} open={on} onSubSlot={onSubSlot} />
             </div>
           );
         })}
@@ -374,7 +517,7 @@ export default function LayerPanel({
           aria-checked={layers.rank}
           onClick={() => onToggle("rank")}
         >
-          <span className={styles.lbl}>순위 버튼</span>
+          <span className={styles.lbl}>리포트 버튼</span>
           <span className="dn-switch" aria-hidden="true" />
         </button>
         <button
@@ -417,7 +560,6 @@ export default function LayerPanel({
           id="layer-panel"
           title={`${styleTargetTitle(activeStyleTarget)} 스타일`}
           variant="layer"
-          scrim={false}
           onBack={() => setStyleTarget(null)}
           headerActions={
             !targetDefault ? (
@@ -435,14 +577,16 @@ export default function LayerPanel({
             onMobileOpenChange(false);
           }}
         >
-          <LayerStyleContent
-            target={activeStyleTarget}
-            layerStyles={layerStyles}
-            layers={layers}
-            dongSequential={dongSequential}
-            onChange={onLayerStylesChange}
-            mobile
-          />
+          <div key={activeStyleTarget} className={styles.mobilePane}>
+            <LayerStyleContent
+              target={activeStyleTarget}
+              layerStyles={layerStyles}
+              layers={layers}
+              dongSequential={dongSequential}
+              onChange={onLayerStylesChange}
+              mobile
+            />
+          </div>
         </BottomSheet>
       );
     }
@@ -451,14 +595,15 @@ export default function LayerPanel({
         id="layer-panel"
         title="지도 레이어"
         variant="layer"
-        scrim={false}
         headerActions={resetButton}
         onClose={() => {
           setStyleTarget(null);
           onMobileOpenChange(false);
         }}
       >
-        <div className={styles.mobileBody}>{sections}</div>
+        <div key="layers-root" className={`${styles.mobileBody} ${styles.mobilePane}`}>
+          {sections}
+        </div>
       </BottomSheet>
     );
   }
@@ -528,6 +673,7 @@ export function MobileQuickActions({
   showRank,
   rankOpen,
   rankTopName,
+  rankLabel,
   onOpenRank,
 }: {
   activeCount: number;
@@ -536,6 +682,7 @@ export function MobileQuickActions({
   showRank: boolean;
   rankOpen: boolean;
   rankTopName?: string;
+  rankLabel?: string;
   onOpenRank: () => void;
 }) {
   return (
@@ -561,9 +708,9 @@ export function MobileQuickActions({
           aria-controls={rankOpen ? "rank-panel" : undefined}
           onClick={onOpenRank}
         >
-          <ListOrdered aria-hidden="true" />
+          <BarChart3 aria-hidden="true" />
           <span className={styles.mobRankLabel}>
-            {rankTopName ? `순위 · ${rankTopName}` : "순위"}
+            {rankLabel ?? (rankTopName ? `순위 · ${rankTopName}` : "리포트")}
           </span>
         </button>
       )}

@@ -9,8 +9,16 @@ import {
   type LayerStyles,
 } from "../ui/layerStyles";
 
-export function useLayerSettings() {
-  const [state, dispatch] = useReducer(layerReducer, initialLayers);
+export function useLayerSettings(initial?: {
+  fillLayer?: FillKey | null;
+  includeTemporary?: boolean;
+}) {
+  const [state, dispatch] = useReducer(layerReducer, initial, (init) => {
+    let next = initialLayers;
+    if (init?.fillLayer) next = layerReducer(next, { type: "fill", key: init.fillLayer });
+    if (init?.includeTemporary) next = layerReducer(next, { type: "toggle", key: "temporary" });
+    return next;
+  });
   const { layers } = state;
   const { dockTabs, activeDockTab } = legendTabs(state);
   const [layerStyles, setLayerStyles] = useState<LayerStyles>(loadLayerStyles);
