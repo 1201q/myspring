@@ -1541,7 +1541,7 @@
   align-items: center;
   gap: 8px;
   min-height: 34px;
-  padding: 4px 6px 4px 12px;
+  padding: 4px 12px;
   white-space: nowrap;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1551,6 +1551,9 @@
   font-weight: 600;
   color: var(--ink-muted);
   animation: dn-mapnote-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.dn-mapnote.has-action {
+  padding-right: 6px;
 }
 @keyframes dn-mapnote-in {
   from {
@@ -1615,10 +1618,13 @@
     white-space: normal;
     word-break: keep-all;
     gap: 6px;
-    padding: 4px 4px 4px 12px;
+    padding: 4px 12px;
     border-radius: var(--radius-pill);
     font-size: 12px;
     line-height: 16px;
+  }
+  .dn-mapnote.has-action {
+    padding-right: 4px;
   }
   .dn-mapnote-full {
     display: none;

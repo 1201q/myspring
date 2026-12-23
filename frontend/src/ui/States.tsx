@@ -92,9 +92,10 @@ export function MapNote({
   secondaryLabel?: string;
   onSecondaryAction?: () => void;
 }) {
+  const hasAction = Boolean((secondaryLabel && onSecondaryAction) || (actionLabel && onAction));
   return (
     <div className="dn-mapnote-wrap">
-      <div className="dn-mapnote" role="status">
+      <div className={`dn-mapnote${hasAction ? " has-action" : ""}`} role="status">
         <span>{children}</span>
         {secondaryLabel && onSecondaryAction && (
           <button type="button" className="dn-btn is-xs is-ghost" onClick={onSecondaryAction}>

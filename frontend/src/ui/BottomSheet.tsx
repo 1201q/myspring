@@ -13,6 +13,7 @@ type Props = {
   id?: string;
   flush?: boolean;
   scrim?: boolean;
+  fixedHeight?: boolean;
   variant?: "default" | "layer";
   headerActions?: ReactNode;
   onBack?: () => void;
@@ -58,6 +59,7 @@ export default function BottomSheet({
   id,
   flush,
   scrim = true,
+  fixedHeight = false,
   variant = "default",
   headerActions,
   onBack,
@@ -88,7 +90,7 @@ export default function BottomSheet({
     }
   }, [title, subtitle, effectiveDepth]);
 
-  useScrollFade(bodyRef, [isLayer, tall, flush, title, subtitle, effectiveDepth]);
+  useScrollFade(bodyRef, [isLayer, tall, fixedHeight, flush, title, subtitle, effectiveDepth]);
 
   useEffect(() => {
     closeRef.current = onClose;
@@ -381,7 +383,7 @@ export default function BottomSheet({
       <section
         ref={sheetRef}
         id={id}
-        className={`${styles.sheet}${isLayer ? ` ${styles.isLayer}` : ""}${isLayer && tall ? ` ${styles.isTall}` : ""}`}
+        className={`${styles.sheet}${fixedHeight ? ` ${styles.isFixed}` : ""}${isLayer ? ` ${styles.isLayer}` : ""}${isLayer && tall ? ` ${styles.isTall}` : ""}`}
         role="dialog"
         aria-modal={scrim ? "true" : "false"}
         aria-label={title}

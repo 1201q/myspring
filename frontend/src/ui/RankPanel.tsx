@@ -111,6 +111,7 @@ export default function RankPanel({
           historyDepth={detailHeader?.historyDepth}
           headerActions={detailHeader?.actions}
           flush
+          fixedHeight
           onClose={() => onMobileOpenChange?.(false)}
         >
           <div className={styles.mobileDetail}>{detail}</div>
@@ -118,7 +119,13 @@ export default function RankPanel({
       );
     }
     return (
-      <BottomSheet id="rank-panel" title="순위" flush onClose={() => onMobileOpenChange?.(false)}>
+      <BottomSheet
+        id="rank-panel"
+        title="순위"
+        flush
+        fixedHeight
+        onClose={() => onMobileOpenChange?.(false)}
+      >
         <div
           className={styles.mobileSheet}
           ref={(node) => {
