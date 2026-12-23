@@ -5,6 +5,7 @@ import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
 import type { Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
 import { formatCount, formatDelta } from "../../lib/format";
+import { slidingIndicator } from "../../lib/slidingIndicator";
 import { isFeatureCollection, polygonsOf, ringBounds } from "../../lib/geo";
 import { MAP_PALETTE, rgb, type Theme } from "../../lib/theme";
 import { areaFillAnchor, COMMERCIAL_RENT_FILL } from "../areaLayers";
@@ -351,7 +352,7 @@ export default function CommercialRentOverlay({
             )}
             <div className="dn-lp-ctl">
               <span>지표</span>
-              <div className="dn-seg" role="group" aria-label="상가 지표">
+              <div ref={slidingIndicator} className="dn-seg" role="group" aria-label="상가 지표">
                 {METRIC_OPTIONS.map((option) => (
                   <button
                     key={option.value}

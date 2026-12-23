@@ -3,6 +3,7 @@ import type { MapboxOverlay, MapboxOverlayProps } from "@deck.gl/mapbox";
 import type { Feature, Polygon, MultiPolygon } from "geojson";
 import type { RegionProperties } from "../../data/regionBoundaries";
 import type { SigunguProperties } from "../../data/sigungu";
+import type { DongProperties } from "../dong/dongStatistics";
 import type { Dataset } from "../../data/nationalPlaybackData";
 import type { LocationGroup } from "../business/locationGroups";
 import type { PlaceCard } from "./placeLayers";
@@ -43,6 +44,7 @@ type Options = {
   regionId: string;
   regionSelectMode: boolean;
   areaCode: string | null;
+  dongCode?: string | null;
   data: Dataset | null;
   locations: Map<string, LocationGroup>;
   grid: MapboxOverlay | null;
@@ -53,6 +55,7 @@ type Options = {
   setPlaying: (playing: boolean) => void;
   setCard: Dispatch<SetStateAction<PlaceCard | null>>;
   setHoveredAreaCode: (code: string | null) => void;
+  setHoveredDongCode?: (code: string | null) => void;
   setHoveredRegionId: (id: string | null) => void;
 };
 
@@ -61,6 +64,7 @@ export function playbackPicking({
   regionId,
   regionSelectMode,
   areaCode,
+  dongCode = null,
   data,
   locations,
   grid,
@@ -71,6 +75,7 @@ export function playbackPicking({
   setPlaying,
   setCard,
   setHoveredAreaCode,
+  setHoveredDongCode,
   setHoveredRegionId,
 }: Options): Pick<MapboxOverlayProps, "onHover" | "getTooltip"> {
   return {
@@ -78,10 +83,16 @@ export function playbackPicking({
       if (regionSelectMode) {
         onHoverLocation(null, info.x, info.y);
         setCard(null);
-        if (info.picked && info.layer?.id === "sigungu-map-select" && info.object) {
+        if (info.picked && info.layer?.id === "dong-map-select" && info.object) {
+          setHoveredDongCode?.((info.object.properties as DongProperties).code);
+          setHoveredAreaCode(null);
+          setHoveredRegionId(null);
+        } else if (info.picked && info.layer?.id === "sigungu-map-select" && info.object) {
+          setHoveredDongCode?.(null);
           setHoveredAreaCode((info.object.properties as SigunguProperties).code);
           setHoveredRegionId(null);
         } else {
+          setHoveredDongCode?.(null);
           setHoveredAreaCode(null);
           const id = info.object?.properties?.id;
           setHoveredRegionId(typeof id === "string" && id !== regionId ? id : null);
@@ -158,6 +169,14 @@ export function playbackPicking({
       if (map) map.getCanvas().style.cursor = info.picked || overOverlayPoint ? "pointer" : "";
     },
     getTooltip: (info) => {
+      if (regionSelectMode && info.layer?.id === "dong-map-select" && info.object) {
+        const props = info.object.properties as DongProperties;
+        const isSelected = dongCode === props.code;
+        return {
+          text: `${props.name} · ${isSelected ? "다시 클릭하면 시군구로" : "클릭하여 행정동 선택"}`,
+          style: { ...tooltipStyle, padding: "8px 10px" },
+        };
+      }
       if (regionSelectMode && info.layer?.id === "sigungu-map-select" && info.object) {
         const props = info.object.properties as SigunguProperties;
         const isSelected = areaCode === props.code;

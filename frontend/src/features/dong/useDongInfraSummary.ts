@@ -1,0 +1,181 @@
+import { useEffect, useState } from "react";
+import type { FeatureCollection, Point } from "geojson";
+import { createPolygonLocator, polygonsOf, ringBounds } from "../../lib/geo";
+import { fetchJson } from "../../lib/fetchJson";
+import type { DongFeature } from "../../ui/FilterCapsule";
+
+type NamedPoint = {
+  name: string;
+  sub?: string;
+  color?: string;
+  lng: number;
+  lat: number;
+};
+
+type InfraCache = {
+  schools?: NamedPoint[];
+  hospitals?: NamedPoint[];
+  markets?: NamedPoint[];
+  culture?: NamedPoint[];
+  metroStations?: NamedPoint[];
+  regionalStations?: NamedPoint[];
+};
+
+const cache: InfraCache = {};
+const inflight: Partial<Record<keyof InfraCache, Promise<NamedPoint[]>>> = {};
+
+function loadPoints(key: keyof InfraCache, url: string, subField?: string): Promise<NamedPoint[]> {
+  const cached = cache[key];
+  if (cached) return Promise.resolve(cached);
+  const existing = inflight[key];
+  if (existing) return existing;
+
+  const req = fetchJson<FeatureCollection<Point, Record<string, unknown>>>(url, {
+    signal: new AbortController().signal,
+    timeout: 15000,
+    error: "인프라 자료 조회 실패",
+  })
+    .then((fc) => {
+      const list: NamedPoint[] = [];
+      for (const f of fc.features ?? []) {
+        const coords = f.geometry?.coordinates;
+        if (!coords || coords.length < 2) continue;
+        const name = String(f.properties?.name ?? "").trim();
+        if (!name) continue;
+        const sub = subField && f.properties?.[subField] ? String(f.properties[subField]) : undefined;
+        const color =
+          typeof f.properties?.color === "string" && f.properties.color.startsWith("#")
+            ? f.properties.color
+            : undefined;
+        list.push({ name, sub, color, lng: coords[0], lat: coords[1] });
+      }
+      cache[key] = list;
+      return list;
+    })
+    .catch(() => [] as NamedPoint[])
+    .finally(() => {
+      delete inflight[key];
+    });
+
+  inflight[key] = req;
+  return req;
+}
+
+const METRO_REGIONS = new Set(["seoul", "incheon", "gyeonggi", "gangwon", "chungnam"]);
+
+export type DongInfraSummary = {
+  stations: { name: string; lines: string[]; color: string; inDong: boolean }[];
+  schools: number;
+  schoolNames: string[];
+  hospitals: number;
+  hospitalNames: string[];
+  markets: number;
+  marketNames: string[];
+  culture: number;
+  cultureNames: string[];
+};
+
+/**
+ * Lazily computes infrastructure facilities inside (and subway stations within ~350m of)
+ * a selected administrative dong polygon using already-published static GeoJSON files.
+ */
+export function useDongInfraSummary(
+  feature: DongFeature | null,
+  regionId: string,
+): { summary: DongInfraSummary | null; loading: boolean } {
+  const code = feature?.properties.code ?? null;
+  const [state, setState] = useState<{ code: string; summary: DongInfraSummary } | null>(null);
+
+  useEffect(() => {
+    if (!feature || !code) return;
+    let cancelled = false;
+
+    const useMetro = METRO_REGIONS.has(regionId);
+    const stationPromise = useMetro
+      ? loadPoints("metroStations", "/data/subway/seoul-metropolitan-stations.geojson", "lineName")
+      : loadPoints("regionalStations", "/data/subway/regional-stations.geojson", "lineName");
+
+    Promise.all([
+      stationPromise,
+      loadPoints("schools", "/data/schools.geojson", "level"),
+      loadPoints("hospitals", "/data/hospitals.geojson", "grade"),
+      loadPoints("markets", "/data/traditional-markets.geojson", "type"),
+      loadPoints("culture", "/data/culture-facilities.geojson", "category"),
+    ]).then(([stations, schools, hospitals, markets, culture]) => {
+      if (cancelled) return;
+      const locate = createPolygonLocator([feature.geometry]);
+      const [west, south, east, north] = ringBounds(
+        polygonsOf(feature.geometry).map(([shell]) => shell),
+      );
+      // ~350m buffer around dong bbox for boundary-adjacent subway stations
+      const latPad = 0.0032;
+      const lngPad = 0.004;
+
+      const stationMap = new Map<string, { lines: Set<string>; color: string; inDong: boolean }>();
+      for (const s of stations) {
+        if (
+          s.lng < west - lngPad ||
+          s.lng > east + lngPad ||
+          s.lat < south - latPad ||
+          s.lat > north + latPad
+        )
+          continue;
+        const inDong = locate(s.lng, s.lat) === 0;
+        const entry = stationMap.get(s.name) ?? {
+          lines: new Set<string>(),
+          color: s.color ?? "#64748b",
+          inDong: false,
+        };
+        if (s.sub) entry.lines.add(s.sub);
+        if (s.color && entry.color === "#64748b") entry.color = s.color;
+        if (inDong) entry.inDong = true;
+        stationMap.set(s.name, entry);
+      }
+
+      const inside = (list: NamedPoint[]) => {
+        const names: string[] = [];
+        for (const item of list) {
+          if (item.lng < west || item.lng > east || item.lat < south || item.lat > north) continue;
+          if (locate(item.lng, item.lat) === 0) names.push(item.name);
+        }
+        return names;
+      };
+
+      const schoolNames = inside(schools);
+      const hospitalNames = inside(hospitals);
+      const marketNames = inside(markets);
+      const cultureNames = inside(culture);
+
+      const stationList = [...stationMap.entries()]
+        .map(([name, info]) => ({
+          name,
+          lines: [...info.lines],
+          color: info.color,
+          inDong: info.inDong,
+        }))
+        .sort((a, b) => Number(b.inDong) - Number(a.inDong) || b.lines.length - a.lines.length);
+
+      setState({
+        code,
+        summary: {
+          stations: stationList,
+          schools: schoolNames.length,
+          schoolNames: schoolNames.slice(0, 4),
+          hospitals: hospitalNames.length,
+          hospitalNames: hospitalNames.slice(0, 4),
+          markets: marketNames.length,
+          marketNames: marketNames.slice(0, 4),
+          culture: cultureNames.length,
+          cultureNames: cultureNames.slice(0, 4),
+        },
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [feature, code, regionId]);
+
+  const current = code && state?.code === code ? state.summary : null;
+  return { summary: current, loading: !!code && !current };
+}

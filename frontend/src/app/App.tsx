@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import styles from "./App.module.css";
 import BusinessPopup from "./BusinessPopup";
@@ -17,16 +17,19 @@ import { FILL_KEYS } from "../ui/layers";
 import { DISPLAY_CATEGORIES } from "../data/displayCategories";
 import { useDelayedLoading } from "../lib/useDelayedLoading";
 import { LoadLine } from "../ui/States";
+import Toast from "../ui/Toast";
 import { useBusinessSelection } from "./useBusinessSelection";
 import { useMapInstance } from "./useMapInstance";
 import { useTheme, useMapTheme } from "./useMapTheme";
 import { useGeolocation } from "./useGeolocation";
 import { usePanelLayout } from "./usePanelLayout";
 import { useLayerSettings } from "./useLayerSettings";
+import { parseUrlState } from "../lib/urlState";
 
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
 
 export default function App() {
+  const initialUrl = useMemo(() => parseUrlState(window.location.search), []);
   const { theme, toggleTheme } = useTheme();
   const { container, mapInstance, mapError, setMapError, zoom } = useMapInstance(theme);
   const { locating, locateMe, gpsTarget, gpsError, dismissGpsError } = useGeolocation(
@@ -50,7 +53,10 @@ export default function App() {
     setDockBody,
     dockPortal,
     muteFill,
-  } = useLayerSettings();
+  } = useLayerSettings({
+    fillLayer: initialUrl.fillLayer,
+    includeTemporary: initialUrl.includeTemporary,
+  });
   const panels = usePanelLayout(layers);
   const { hoverLocation, pinLocation, clearSelection, pointActive, popup } = useBusinessSelection(
     mapInstance,
@@ -61,10 +67,11 @@ export default function App() {
   useMapTheme(mapInstance, theme, showElevation, setMapError);
 
   const [playbackRegionVersion, setPlaybackRegionVersion] = useState(0);
-  const [playbackRegionId, setPlaybackRegionId] = useState("seoul");
-  const [areaCode, setAreaCode] = useState<string | null>(null);
-  const [playbackMonth, setPlaybackMonth] = useState<number | null>(null);
-  const [category, setCategory] = useState("");
+  const [playbackRegionId, setPlaybackRegionId] = useState(initialUrl.regionId);
+  const [areaCode, setAreaCode] = useState<string | null>(initialUrl.areaCode);
+  const [playbackMonth, setPlaybackMonth] = useState<number | null>(initialUrl.monthIndex);
+  const [category, setCategory] = useState(initialUrl.category);
+  const activeFillLayer = FILL_KEYS.find((key) => layers[key]) ?? null;
   const [mapLoading, setMapLoading] = useState(false);
   const [regionSelectMode, setRegionSelectMode] = useState(false);
   const showLoadLine = useDelayedLoading(mapLoading);
@@ -120,11 +127,10 @@ export default function App() {
             locating={locating}
           />
           {gpsError && (
-            <div className={styles["map-error"]} role="alert">
-              <span>{gpsError}</span>
-              <button type="button" onClick={dismissGpsError}>
-                닫기
-              </button>
+            <div className={styles["map-error"]}>
+              <Toast retryLabel="닫기" onRetry={dismissGpsError}>
+                {gpsError}
+              </Toast>
             </div>
           )}
           {layerStyles.showLegend && activeDockTab !== null && (
@@ -212,12 +218,15 @@ export default function App() {
               }
             >
               <NationalPlayback
+                initialUrl={initialUrl}
+                activeFillLayer={activeFillLayer}
                 activeLayer={activeDockTab === "subway" ? null : activeDockTab}
                 showFill={FILL_KEYS.some((key) => layers[key])}
                 layerStyles={layerStyles}
                 onDongSequentialChange={setDongSequential}
                 onLoadingChange={setMapLoading}
                 regionSelectMode={regionSelectMode}
+                onRegionSelectModeChange={setRegionSelectMode}
                 onExitRegionSelectMode={() => setRegionSelectMode(false)}
                 gpsTarget={gpsTarget}
                 showMarkets={layers.commercialRent}
@@ -267,10 +276,11 @@ export default function App() {
             </Suspense>
           </PlaybackBoundary>
           {mapError && (
-            <p className={`${styles["map-error"]} dn-raised`} role="alert">
-              {mapError}
-              <button onClick={() => window.location.reload()}>새로고침</button>
-            </p>
+            <div className={styles["map-error"]}>
+              <Toast retryLabel="새로고침" onRetry={() => window.location.reload()}>
+                {mapError}
+              </Toast>
+            </div>
           )}
           <BusinessPopup mapInstance={mapInstance} {...popup} />
         </div>

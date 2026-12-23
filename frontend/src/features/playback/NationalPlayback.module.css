@@ -15,14 +15,15 @@
 .toasts {
   position: absolute;
   z-index: var(--z-toast);
-  top: var(--edge);
+  top: calc(var(--edge) + var(--control-lg) + var(--space-2));
   left: 50%;
   transform: translateX(-50%);
   display: grid;
   gap: var(--space-2);
   justify-items: center;
   width: max-content;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - 28px);
+  pointer-events: none;
 }
 
 @media (max-width: 760px) {
@@ -35,6 +36,11 @@
     gap: var(--space-1h);
   }
   .toasts {
-    top: calc(var(--edge-mobile) + var(--control-touch) + 46px);
+    top: calc(var(--edge-mobile) + var(--control-touch) + 52px);
+    left: var(--edge-mobile);
+    right: var(--edge-mobile);
+    transform: none;
+    width: auto;
+    max-width: none;
   }
 }
