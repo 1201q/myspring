@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { formatCount, formatDate, formatDelta } from "../../lib/format";
 import { MiniBars } from "../../ui/parts";
-import { formatMonth } from "../playback/playbackSeries";
+import { formatMonth, type AnnualFlowSeries } from "../playback/playbackSeries";
 import type { DongDetail } from "./dongStatistics";
 import type { DongInfraSummary } from "./useDongInfraSummary";
 import type { DongSemasSummary } from "./semasStores";
@@ -76,6 +76,7 @@ export default function DongReportDrawer({
   loading,
   error,
   detail,
+  annualFlow,
   currentMonth,
   period,
   selectedCategory,
@@ -100,6 +101,7 @@ export default function DongReportDrawer({
   loading: boolean;
   error?: string;
   detail: DongDetail | null;
+  annualFlow?: AnnualFlowSeries | null;
   currentMonth: number;
   period: string;
   selectedCategory: string;
@@ -346,6 +348,7 @@ export default function DongReportDrawer({
                 <SummaryTab
                   report={report}
                   detail={detail}
+                  annualFlow={annualFlow}
                   currentMonth={currentMonth}
                   period={period}
                   selectedCategory={selectedCategory}
@@ -394,6 +397,7 @@ export default function DongReportDrawer({
 function SummaryTab({
   report,
   detail,
+  annualFlow,
   currentMonth,
   period,
   selectedCategory,
@@ -401,6 +405,7 @@ function SummaryTab({
 }: {
   report: DongReportModel;
   detail: DongDetail | null;
+  annualFlow?: AnnualFlowSeries | null;
   currentMonth: number;
   period: string;
   selectedCategory: string;
@@ -498,6 +503,9 @@ function SummaryTab({
           </div>
         </section>
       )}
+
+      {/* Long-Term Annual Open/Close Line Chart (1990~) */}
+      {annualFlow && annualFlow.years.length >= 2 && <AnnualFlowChart series={annualFlow} />}
 
       {/* Percentile Position among Region Dongs / Areas (omitted at province level) */}
       {report.percentiles && (
@@ -1196,6 +1204,207 @@ function RankBars({
       </div>
       <small>{caption}</small>
     </div>
+  );
+}
+
+function AnnualFlowChart({ series }: { series: AnnualFlowSeries }) {
+  const { years, partial, maxValue } = series;
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  const W = 280;
+  const H = 92;
+  const padL = 2;
+  const padR = 2;
+  const padT = 12;
+  const padB = 4;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const n = years.length;
+  const xOf = (i: number) => padL + (n > 1 ? (i / (n - 1)) * innerW : innerW / 2);
+  const yOf = (v: number) => padT + innerH - (v / maxValue) * innerH;
+
+  const openPts = years.map((pt, i) => `${xOf(i).toFixed(1)},${yOf(pt.open).toFixed(1)}`).join(" ");
+  const closePts = years.map((pt, i) => `${xOf(i).toFixed(1)},${yOf(pt.close).toFixed(1)}`).join(" ");
+
+  // Segment crossover polygons: teal when open >= close, orange when close > open
+  const fills: { points: string; isOpen: boolean }[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const a = years[i];
+    const b = years[i + 1];
+    const x1 = xOf(i);
+    const x2 = xOf(i + 1);
+    const yo1 = yOf(a.open);
+    const yc1 = yOf(a.close);
+    const yo2 = yOf(b.open);
+    const yc2 = yOf(b.close);
+    const d1 = a.open - a.close;
+    const d2 = b.open - b.close;
+    if ((d1 >= 0 && d2 >= 0) || (d1 <= 0 && d2 <= 0)) {
+      fills.push({
+        points: `${x1.toFixed(1)},${yo1.toFixed(1)} ${x2.toFixed(1)},${yo2.toFixed(1)} ${x2.toFixed(1)},${yc2.toFixed(1)} ${x1.toFixed(1)},${yc1.toFixed(1)}`,
+        isOpen: d1 + d2 >= 0,
+      });
+    } else {
+      const t = d1 / (d1 - d2);
+      const xm = x1 + t * (x2 - x1);
+      const ym = yo1 + t * (yo2 - yo1);
+      fills.push({
+        points: `${x1.toFixed(1)},${yo1.toFixed(1)} ${xm.toFixed(1)},${ym.toFixed(1)} ${x1.toFixed(1)},${yc1.toFixed(1)}`,
+        isOpen: d1 >= 0,
+      });
+      fills.push({
+        points: `${xm.toFixed(1)},${ym.toFixed(1)} ${x2.toFixed(1)},${yo2.toFixed(1)} ${x2.toFixed(1)},${yc2.toFixed(1)}`,
+        isOpen: d2 >= 0,
+      });
+    }
+  }
+
+  const activeIdx = hoverIdx !== null && hoverIdx < n ? hoverIdx : n - 1;
+  const active = years[activeIdx];
+  const firstYear = years[0].year;
+  const lastYear = years[n - 1].year;
+
+  const axisYears: number[] = [firstYear];
+  for (let y = Math.ceil((firstYear + 1) / 10) * 10; y < lastYear - 2; y += 10) {
+    axisYears.push(y);
+  }
+  axisYears.push(lastYear);
+
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    setHoverIdx(Math.round(ratio * (n - 1)));
+  };
+
+  return (
+    <section className={styles.sec}>
+      <div className={styles.secHead}>
+        <span>장기 개·폐업 추이</span>
+        <small className="dn-num">
+          {firstYear}~{lastYear}년 · 연간
+        </small>
+      </div>
+      <div className={styles.annualWrap}>
+        <div className={`${styles.annualHead} dn-num`}>
+          <span className={styles.annualYr}>{active.year}년</span>
+          <span className={styles.splitSubOpen}>
+            <i className={styles.markOpen} /> 개업 {formatCount(active.open)}
+          </span>
+          <span>순증 {formatDelta(active.open - active.close)}</span>
+          <span className={styles.splitSubClose}>
+            <i className={styles.markClose} /> 폐업 {formatCount(active.close)}
+          </span>
+        </div>
+        <svg
+          ref={svgRef}
+          className={styles.annualSvg}
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={`${firstYear}년부터 ${lastYear}년까지 연간 개업·폐업 추이 선 그래프`}
+          onPointerMove={onPointerMove}
+          onPointerLeave={() => setHoverIdx(null)}
+        >
+          <line
+            x1={padL}
+            y1={padT}
+            x2={W - padR}
+            y2={padT}
+            stroke="var(--divider)"
+            strokeDasharray="2 2"
+          />
+          <line
+            x1={padL}
+            y1={padT + innerH / 2}
+            x2={W - padR}
+            y2={padT + innerH / 2}
+            stroke="var(--divider)"
+            strokeDasharray="2 2"
+          />
+          <line
+            x1={padL}
+            y1={padT + innerH}
+            x2={W - padR}
+            y2={padT + innerH}
+            stroke="var(--divider)"
+          />
+          <text
+            x={padL + 1}
+            y={padT - 3}
+            fill="var(--ink-subtle)"
+            fontSize="9"
+            fontWeight="600"
+          >
+            {formatCount(maxValue)}
+          </text>
+          {fills.map((f, i) => (
+            <polygon
+              key={i}
+              points={f.points}
+              fill={f.isOpen ? "var(--open-ink)" : "var(--close-ink)"}
+              fillOpacity={0.14}
+            />
+          ))}
+          <polyline
+            points={openPts}
+            fill="none"
+            stroke="var(--open-ink)"
+            strokeWidth={1.75}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          <polyline
+            points={closePts}
+            fill="none"
+            stroke="var(--close-ink)"
+            strokeWidth={1.75}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {hoverIdx !== null && (
+            <>
+              <line
+                x1={xOf(activeIdx)}
+                y1={padT}
+                x2={xOf(activeIdx)}
+                y2={padT + innerH}
+                stroke="var(--ink-subtle)"
+                strokeOpacity={0.55}
+                strokeWidth={1}
+              />
+              <circle
+                cx={xOf(activeIdx)}
+                cy={yOf(active.open)}
+                r={3.2}
+                fill="var(--open-ink)"
+                stroke="var(--surface-raised)"
+                strokeWidth={1.4}
+              />
+              <circle
+                cx={xOf(activeIdx)}
+                cy={yOf(active.close)}
+                r={3.2}
+                fill="var(--close-ink)"
+                stroke="var(--surface-raised)"
+                strokeWidth={1.4}
+              />
+            </>
+          )}
+        </svg>
+        <div className={`${styles.annualAxis} dn-num`} aria-hidden="true">
+          {axisYears.map((y) => (
+            <span key={y}>{y}</span>
+          ))}
+        </div>
+        {partial && (
+          <p className={`${styles.annualPartial} dn-num`}>
+            {partial.year}년 1~{partial.months}월 누적 · 개업 {formatCount(partial.open)} · 폐업{" "}
+            {formatCount(partial.close)} ({formatDelta(partial.open - partial.close)})
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 

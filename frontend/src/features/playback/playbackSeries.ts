@@ -49,3 +49,65 @@ export function activitySeries(
   for (let i = 0; i < bins; i++) max = Math.max(max, opens[i], closes[i]);
   return { binSize, start: manifest.minMonth, opens, closes, max };
 }
+
+export type AnnualFlowPoint = {
+  year: number;
+  open: number;
+  close: number;
+  months: number;
+};
+
+export type AnnualFlowSeries = {
+  /** 12개월이 모두 집계된 완전 연도별 개·폐업 합계(1990~). */
+  years: AnnualFlowPoint[];
+  /** 마지막 연도가 12개월 미만일 때의 누적치. */
+  partial: AnnualFlowPoint | null;
+  maxValue: number;
+};
+
+/**
+ * 월별 개·폐업 배열(`monthlyCounts`)을 연도별 합계로 집계합니다.
+ * 12개월이 모두 채워진 완전 연도는 `years`에, 마지막 미완성 연도는 `partial`에 분리합니다.
+ */
+export function buildAnnualFlowSeries(
+  monthlyCounts: number[] | null,
+  minMonth: number,
+  maxCompleteMonth: number,
+  categoryCount: number,
+  codes: number[],
+): AnnualFlowSeries | null {
+  if (!monthlyCounts || categoryCount <= 0 || !codes.length || maxCompleteMonth < minMonth) {
+    return null;
+  }
+  const byYear = new Map<number, AnnualFlowPoint>();
+  for (let m = minMonth; m <= maxCompleteMonth; m++) {
+    const offset = m - minMonth;
+    let open = 0;
+    let close = 0;
+    for (const c of codes) {
+      open += monthlyCounts[countIndex(offset, 0, categoryCount, c)] ?? 0;
+      close += monthlyCounts[countIndex(offset, 1, categoryCount, c)] ?? 0;
+    }
+    const year = monthYear(m);
+    const entry = byYear.get(year);
+    if (entry) {
+      entry.open += open;
+      entry.close += close;
+      entry.months += 1;
+    } else {
+      byYear.set(year, { year, open, close, months: 1 });
+    }
+  }
+  const all = [...byYear.values()].sort((a, b) => a.year - b.year);
+  if (!all.length) return null;
+  const last = all[all.length - 1];
+  const partial = last.months < 12 ? last : null;
+  const years = all.filter((pt) => pt.months === 12);
+  if (years.length < 2) return null;
+  let maxValue = 1;
+  for (const pt of years) {
+    if (pt.open > maxValue) maxValue = pt.open;
+    if (pt.close > maxValue) maxValue = pt.close;
+  }
+  return { years, partial, maxValue };
+}

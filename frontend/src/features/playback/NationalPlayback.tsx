@@ -72,7 +72,7 @@ import {
 import type { DisplayCategory } from "../../data/displayCategories";
 import { areaBounds, dongInArea, areaOptions } from "../../data/sigungu";
 import PlaybackBar, { PlaybackBarLoading } from "./PlaybackBar";
-import { activitySeries, formatMonth, monthYear } from "./playbackSeries";
+import { activitySeries, buildAnnualFlowSeries, formatMonth, monthYear } from "./playbackSeries";
 import Toast from "../../ui/Toast";
 import { MapNote } from "../../ui/States";
 import { sumRange } from "../../lib/monthlyCounts";
@@ -1340,6 +1340,19 @@ export default function NationalPlayback({
     }
     return { months };
   }, [reportDongCode, dong.detail, data, monthlyCounts, min, currentMonth, codes]);
+  const annualFlow = useMemo(
+    () =>
+      data && monthlyCounts
+        ? buildAnnualFlowSeries(
+            monthlyCounts,
+            min,
+            max,
+            data.manifest.categories.length,
+            codes,
+          )
+        : null,
+    [data, monthlyCounts, min, max, codes],
+  );
   const economy = useDongEconomyContext(
     panelActive ? activeScopeFeature : null,
     dongReport?.population ?? null,
@@ -1818,6 +1831,7 @@ export default function NationalPlayback({
               loading={!dongReport && !permitMetrics.error}
               error={permitMetrics.error || undefined}
               detail={scopeDetail}
+              annualFlow={annualFlow}
               currentMonth={currentMonth}
               period={period}
               selectedCategory={category}

@@ -283,6 +283,52 @@
   gap: 6px;
 }
 
+.annualWrap {
+  display: grid;
+  gap: 6px;
+}
+
+.annualHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 650;
+  color: var(--ink-muted);
+}
+
+.annualYr {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.annualSvg {
+  display: block;
+  width: 100%;
+  height: 92px;
+  overflow: visible;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.annualAxis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+
+.annualPartial {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--ink-subtle);
+}
+
 .splitSub {
   display: flex;
   align-items: center;
