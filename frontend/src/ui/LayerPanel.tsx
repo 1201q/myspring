@@ -528,6 +528,7 @@ export function MobileQuickActions({
   showRank,
   rankOpen,
   rankTopName,
+  rankLabel,
   onOpenRank,
 }: {
   activeCount: number;
@@ -536,6 +537,7 @@ export function MobileQuickActions({
   showRank: boolean;
   rankOpen: boolean;
   rankTopName?: string;
+  rankLabel?: string;
   onOpenRank: () => void;
 }) {
   return (
@@ -563,7 +565,7 @@ export function MobileQuickActions({
         >
           <ListOrdered aria-hidden="true" />
           <span className={styles.mobRankLabel}>
-            {rankTopName ? `순위 · ${rankTopName}` : "순위"}
+            {rankLabel ?? (rankTopName ? `순위 · ${rankTopName}` : "순위")}
           </span>
         </button>
       )}

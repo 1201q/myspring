@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { formatCount, formatDate, formatDelta } from "../../lib/format";
 import { MiniBars } from "../../ui/parts";
+import { useIsMobile } from "../../ui/useIsMobile";
 import { formatMonth, type AnnualFlowSeries } from "../playback/playbackSeries";
 import type { DongDetail } from "./dongStatistics";
 import type { DongInfraSummary } from "./useDongInfraSummary";
@@ -71,6 +72,41 @@ function formatMeasureValue(val: number, key: MeasureKey): string {
   }
 }
 
+export function ReportHeaderActions({ onFocus }: { onFocus: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* ignore clipboard denial */
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="dn-iconbtn"
+        aria-label="링크 복사"
+        data-tip={copied ? "링크 복사됨" : "링크 복사"}
+        onClick={handleCopyLink}
+      >
+        {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+      </button>
+      <button
+        type="button"
+        className="dn-iconbtn"
+        aria-label="지도에서 보기"
+        data-tip="지도에서 보기"
+        onClick={onFocus}
+      >
+        <LocateFixed aria-hidden="true" />
+      </button>
+    </>
+  );
+}
+
 export default function DongReportDrawer({
   report,
   loading,
@@ -125,6 +161,7 @@ export default function DongReportDrawer({
   infraLoading: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const mobile = useIsMobile();
   const [tab, setTab] = useState<ReportTab>("report");
   const [measure, setMeasure] = useState<MeasureKey>("점포");
   const [rankSub, setRankSub] = useState<RankSubTab>("area");
@@ -216,56 +253,58 @@ export default function DongReportDrawer({
     (activeRankSub === "station" || activeRankSub === "market");
 
   return (
-    <div ref={rootRef} className={styles.root}>
-      {/* Header: matches RankPanel sheetHead geometry */}
-      <header className={styles.head}>
-        <div className={styles.headLead}>
-          {report?.parentLabel && (
+    <div ref={rootRef} className={`${styles.root}${mobile ? ` ${styles.isMobile}` : ""}`}>
+      {/* Header: desktop only (mobile uses BottomSheet unified header) */}
+      {!mobile && (
+        <header className={styles.head}>
+          <div className={styles.headLead}>
+            {report?.parentLabel && (
+              <button
+                type="button"
+                className={`dn-iconbtn ${styles.backBtn}`}
+                aria-label={`${report.parentLabel}로 돌아가기`}
+                data-tip={`${report.parentLabel}로 돌아가기`}
+                onClick={onBack}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </button>
+            )}
+            <div className={styles.headText}>
+              <small className="dn-num">{report ? report.eyebrow : "지역 리포트"}</small>
+              <h2>{report ? report.name : "불러오는 중…"}</h2>
+            </div>
+          </div>
+          <div className={styles.headActions}>
             <button
               type="button"
-              className={`dn-iconbtn ${styles.backBtn}`}
-              aria-label={`${report.parentLabel}로 돌아가기`}
-              data-tip={`${report.parentLabel}로 돌아가기`}
-              onClick={onBack}
+              className="dn-iconbtn"
+              aria-label="링크 복사"
+              data-tip={copied ? "링크 복사됨" : "링크 복사"}
+              onClick={handleCopyLink}
             >
-              <ChevronLeft aria-hidden="true" />
+              {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
             </button>
-          )}
-          <div className={styles.headText}>
-            <small className="dn-num">{report ? report.eyebrow : "상권 리포트"}</small>
-            <h2>{report ? report.name : "불러오는 중…"}</h2>
+            <button
+              type="button"
+              className="dn-iconbtn"
+              aria-label="지도에서 보기"
+              data-tip="지도에서 보기"
+              onClick={onFocusDong}
+            >
+              <LocateFixed aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="dn-iconbtn"
+              aria-label="패널 닫기"
+              data-tip="패널 닫기"
+              onClick={onCloseSheet}
+            >
+              <X aria-hidden="true" />
+            </button>
           </div>
-        </div>
-        <div className={styles.headActions}>
-          <button
-            type="button"
-            className="dn-iconbtn"
-            aria-label="링크 복사"
-            data-tip={copied ? "링크 복사됨" : "링크 복사"}
-            onClick={handleCopyLink}
-          >
-            {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className="dn-iconbtn"
-            aria-label="지도에서 보기"
-            data-tip="지도에서 보기"
-            onClick={onFocusDong}
-          >
-            <LocateFixed aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="dn-iconbtn"
-            aria-label="패널 닫기"
-            data-tip="패널 닫기"
-            onClick={onCloseSheet}
-          >
-            <X aria-hidden="true" />
-          </button>
-        </div>
-      </header>
+        </header>
+      )}
 
       {/* 2 Tabs: 리포트 | 순위 */}
       {hasRankTab && (

@@ -7,6 +7,7 @@ import { useScrollFade } from "./useScrollFade";
 
 type Props = {
   title: string;
+  subtitle?: string;
   onClose: () => void;
   children: ReactNode;
   id?: string;
@@ -15,6 +16,7 @@ type Props = {
   variant?: "default" | "layer";
   headerActions?: ReactNode;
   onBack?: () => void;
+  backLabel?: string;
 };
 
 /**
@@ -24,6 +26,7 @@ type Props = {
  */
 export default function BottomSheet({
   title,
+  subtitle,
   onClose,
   children,
   id,
@@ -32,6 +35,7 @@ export default function BottomSheet({
   variant = "default",
   headerActions,
   onBack,
+  backLabel,
 }: Props) {
   const root = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -93,14 +97,17 @@ export default function BottomSheet({
           {onBack && (
             <button
               type="button"
-              className="dn-iconbtn"
-              aria-label="레이어 목록으로 돌아가기"
+              className={`dn-iconbtn ${styles.backBtn}`}
+              aria-label={backLabel ?? "레이어 목록으로 돌아가기"}
               onClick={onBack}
             >
               <ArrowLeft aria-hidden="true" />
             </button>
           )}
-          <h2>{title}</h2>
+          <div className={styles.titleGroup}>
+            {subtitle && <small className="dn-num">{subtitle}</small>}
+            <h2>{title}</h2>
+          </div>
           <div className={styles.acts}>
             {headerActions}
             <button type="button" className="dn-iconbtn" aria-label="닫기" onClick={onClose}>

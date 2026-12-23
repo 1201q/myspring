@@ -6,7 +6,7 @@ import { buildScopeSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
 import { useDongEconomyContext } from "../dong/useDongEconomyContext";
 import { useDongInfraSummary } from "../dong/useDongInfraSummary";
-import DongReportDrawer from "../dong/DongReportDrawer";
+import DongReportDrawer, { ReportHeaderActions } from "../dong/DongReportDrawer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   usePlaybackOverlays,
@@ -1815,6 +1815,7 @@ export default function NationalPlayback({
           showRank={Boolean(data && showRanks)}
           rankOpen={Boolean(mobileRankOpen)}
           rankTopName={rankTop?.name}
+          rankLabel={dongReport ? `${dongReport.name} 리포트` : "리포트"}
           onOpenRank={() => {
             onMobileLayerOpenChange?.(false);
             onMobileRankOpenChange?.(true);
@@ -1833,6 +1834,22 @@ export default function NationalPlayback({
           mobileOpen={mobileRankOpen}
           onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
+          detailHeader={{
+            title: dongReport ? dongReport.name : "불러오는 중…",
+            subtitle: dongReport ? dongReport.eyebrow : "지역 리포트",
+            onBack: dongReport?.parentLabel ? stepUpScope : undefined,
+            backLabel: dongReport?.parentLabel
+              ? `${dongReport.parentLabel}로 돌아가기`
+              : undefined,
+            actions: (
+              <ReportHeaderActions
+                onFocus={() => {
+                  focusActiveScope();
+                  onMobileRankOpenChange?.(false);
+                }}
+              />
+            ),
+          }}
           detail={
             <DongReportDrawer
               report={dongReport}

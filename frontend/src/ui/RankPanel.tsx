@@ -32,6 +32,14 @@ type Props = {
   bodyRef?: (el: HTMLDivElement | null) => void;
   /** Optional unified region report view rendered inside the left panel. */
   detail?: ReactNode;
+  /** Mobile BottomSheet header metadata when `detail` is rendered (avoids duplicate header). */
+  detailHeader?: {
+    title: string;
+    subtitle?: string;
+    onBack?: () => void;
+    backLabel?: string;
+    actions?: ReactNode;
+  };
 };
 
 /**
@@ -51,6 +59,7 @@ export default function RankPanel({
   children,
   bodyRef,
   detail,
+  detailHeader,
 }: Props) {
   const mobile = useIsMobile();
 
@@ -90,7 +99,11 @@ export default function RankPanel({
       return (
         <BottomSheet
           id="rank-panel"
-          title="상권 분석"
+          title={detailHeader?.title ?? "지역 리포트"}
+          subtitle={detailHeader?.subtitle}
+          onBack={detailHeader?.onBack}
+          backLabel={detailHeader?.backLabel}
+          headerActions={detailHeader?.actions}
           flush
           onClose={() => onMobileOpenChange?.(false)}
         >

@@ -1101,3 +1101,177 @@
   font-size: 12.5px;
   color: var(--ink-muted);
 }
+
+/* Mobile BottomSheet adaptations: roomy padding, larger type & touch targets */
+.isMobile .tabs {
+  padding: 0 14px;
+  gap: 20px;
+}
+
+.isMobile .tabs button {
+  height: 44px;
+  font-size: 14.5px;
+}
+
+.isMobile .bodyWrap {
+  padding: 16px 14px 20px;
+  --scroll-pad: 14px;
+}
+
+.isMobile .body {
+  gap: 20px;
+}
+
+.isMobile .sec {
+  gap: 13px;
+}
+
+.isMobile .sec + .sec {
+  padding-top: 20px;
+}
+
+.isMobile .secHead {
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.isMobile .secHead small {
+  font-size: 11.5px;
+}
+
+.isMobile .hero b {
+  font-size: 32px;
+  line-height: 36px;
+}
+
+.isMobile .hero small {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.isMobile .heroFilter {
+  font-size: 12.5px;
+}
+
+.isMobile .rank small {
+  font-size: 12px;
+}
+
+.isMobile .key {
+  font-size: 11.5px;
+  gap: 12px;
+}
+
+.isMobile .splitSub,
+.isMobile .annualHead {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.isMobile .annualSvg {
+  height: 112px;
+}
+
+.isMobile .annualAxis {
+  font-size: 11.5px;
+}
+
+.isMobile .annualPartial {
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.isMobile .posRow {
+  height: 36px;
+  font-size: 14px;
+}
+
+.isMobile .posRow b.na {
+  font-size: 12.5px;
+}
+
+.isMobile .posAxis {
+  height: 15px;
+  font-size: 11.5px;
+}
+
+.isMobile .meas button {
+  min-height: 40px;
+  padding-block: 7px;
+  font-size: 13.5px;
+}
+
+.isMobile .measNm small {
+  font-size: 11.5px;
+}
+
+.isMobile .measValNa {
+  font-size: 12px;
+}
+
+.isMobile .mixLeg {
+  font-size: 13.5px;
+}
+
+.isMobile .duoNums {
+  font-size: 13px;
+}
+
+.isMobile .duoNums b {
+  font-size: 18px;
+  line-height: 23px;
+}
+
+.isMobile .rentBars {
+  font-size: 13.5px;
+}
+
+.isMobile .rentBars small {
+  font-size: 11.5px;
+}
+
+.isMobile .stations {
+  font-size: 13.5px;
+}
+
+.isMobile .stations small {
+  font-size: 12px;
+}
+
+.isMobile .facs {
+  font-size: 12.5px;
+}
+
+.isMobile .facs b {
+  font-size: 18px;
+}
+
+.isMobile .moreSummary {
+  font-size: 13px;
+  padding-block: 6px;
+}
+
+.isMobile .moreNote {
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.isMobile .cmpTable :is(th, td) {
+  height: 36px;
+  font-size: 13px;
+}
+
+.isMobile .catsTable :is(th, td) {
+  height: 36px;
+  font-size: 12.5px;
+}
+
+.isMobile :global(.dn-seg) button {
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.isMobile :global(.dn-btn) {
+  min-height: 40px;
+  font-size: 13.5px;
+}
