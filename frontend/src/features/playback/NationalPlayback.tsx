@@ -1450,7 +1450,7 @@ export default function NationalPlayback({
     const nextUrl = `${window.location.pathname}${search}${window.location.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (nextUrl !== currentUrl) {
-      window.history.replaceState(null, "", nextUrl);
+      window.history.replaceState(window.history.state, "", nextUrl);
     }
   }, [
     regionId,

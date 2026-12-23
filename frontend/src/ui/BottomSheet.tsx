@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, X } from "lucide-react";
 import styles from "./BottomSheet.module.css";
@@ -19,10 +19,28 @@ type Props = {
   backLabel?: string;
 };
 
+type DragState = {
+  pointerId: number;
+  startY: number;
+  lastY: number;
+  lastT: number;
+  dy: number;
+  velocity: number;
+  moved: boolean;
+};
+
+const CLOSE_MS = 220;
+const SNAP_MS = 260;
+const SHEET_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const CLOSE_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+let sheetHistorySeq = 0;
+let activeSheetToken: number | null = null;
+let pendingHistoryBack: number | null = null;
+
 /**
  * Phone sheet from the bottom edge (design system: ScreenMobile / BottomSheet).
- * Everything that opens on a phone opens here, one at a time. The layer sheet omits the scrim
- * so the map remains visible above it and toggles between 54% and 78% height via its grab button.
+ * Supports GPU-composited ref-driven drag-to-dismiss on the handle/header and smooth enter/exit transitions.
  */
 export default function BottomSheet({
   title,
@@ -37,35 +55,254 @@ export default function BottomSheet({
   onBack,
   backLabel,
 }: Props) {
-  const root = useRef<HTMLElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
+  const snapTimerRef = useRef<number | null>(null);
   const [tall, setTall] = useState(false);
-  const close = useRef(onClose);
+  const closeRef = useRef(onClose);
+  const backRef = useRef(onBack);
   const isLayer = variant === "layer";
 
   useScrollFade(bodyRef, [isLayer, tall, flush]);
 
   useEffect(() => {
-    close.current = onClose;
+    closeRef.current = onClose;
   }, [onClose]);
-  useLayoutEffect(() => {
-    root.current?.querySelector<HTMLElement>("button, [tabindex]")?.focus();
+
+  useEffect(() => {
+    backRef.current = onBack;
+  }, [onBack]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      if (snapTimerRef.current !== null) window.clearTimeout(snapTimerRef.current);
+    };
   }, []);
+
+  const animateClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const sheet = sheetRef.current;
+    const backdrop = scrimRef.current;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!sheet || reduced) {
+      closeRef.current();
+      return;
+    }
+    if (snapTimerRef.current !== null) {
+      window.clearTimeout(snapTimerRef.current);
+      snapTimerRef.current = null;
+    }
+    sheet.style.transition = `transform ${CLOSE_MS}ms ${CLOSE_EASE}`;
+    sheet.style.transform = "translate3d(0, 100%, 0)";
+    if (backdrop) {
+      backdrop.style.transition = `opacity ${CLOSE_MS - 20}ms ease-out`;
+      backdrop.style.opacity = "0";
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      closeRef.current();
+    }, CLOSE_MS);
+  }, []);
+
+  useLayoutEffect(() => {
+    sheetRef.current?.querySelector<HTMLElement>("button, [tabindex]")?.focus();
+  }, []);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close.current();
+      if (event.key === "Escape") animateClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [animateClose]);
 
-  // Swipe down on the grab handle or head to close.
-  const start = useRef<number | null>(null);
+  // Browser/Android back button closes the bottom sheet instead of navigating away.
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.history?.pushState) return;
+    let closedByPop = false;
+    if (pendingHistoryBack !== null) {
+      window.clearTimeout(pendingHistoryBack);
+      pendingHistoryBack = null;
+    }
+    if (
+      activeSheetToken === null ||
+      (window.history.state as { __dnSheet?: number } | null)?.__dnSheet !== activeSheetToken
+    ) {
+      const nextToken = ++sheetHistorySeq;
+      activeSheetToken = nextToken;
+      const baseState =
+        window.history.state && typeof window.history.state === "object"
+          ? (window.history.state as Record<string, unknown>)
+          : {};
+      window.history.pushState({ ...baseState, __dnSheet: nextToken }, "");
+    }
+    const token = activeSheetToken;
+    const onPopState = () => {
+      const state = window.history.state as { __dnSheet?: number } | null;
+      if (state?.__dnSheet !== token) {
+        if (backRef.current) {
+          const baseState =
+            window.history.state && typeof window.history.state === "object"
+              ? (window.history.state as Record<string, unknown>)
+              : {};
+          window.history.pushState({ ...baseState, __dnSheet: token }, "");
+          backRef.current();
+          return;
+        }
+        closedByPop = true;
+        activeSheetToken = null;
+        animateClose();
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      if (
+        !closedByPop &&
+        activeSheetToken === token &&
+        (window.history.state as { __dnSheet?: number } | null)?.__dnSheet === token
+      ) {
+        pendingHistoryBack = window.setTimeout(() => {
+          pendingHistoryBack = null;
+          if (
+            activeSheetToken === token &&
+            (window.history.state as { __dnSheet?: number } | null)?.__dnSheet === token
+          ) {
+            activeSheetToken = null;
+            window.history.back();
+          }
+        }, 0);
+      }
+    };
+  }, [animateClose]);
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (closingRef.current || event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    const btn = target.closest("button");
+    if (btn && !btn.hasAttribute("data-grab")) return;
+
+    if (snapTimerRef.current !== null) {
+      window.clearTimeout(snapTimerRef.current);
+      snapTimerRef.current = null;
+    }
+    const now = performance.now();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      lastY: event.clientY,
+      lastT: now,
+      dy: 0,
+      velocity: 0,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const sheet = sheetRef.current;
+    const backdrop = scrimRef.current;
+    if (sheet) {
+      sheet.style.animation = "none";
+      sheet.style.transition = "none";
+    }
+    if (backdrop) {
+      backdrop.style.animation = "none";
+      backdrop.style.transition = "none";
+    }
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== event.pointerId || closingRef.current) return;
+    const rawDy = event.clientY - d.startY;
+    if (Math.abs(rawDy) > 4) d.moved = true;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastT);
+    d.velocity = (event.clientY - d.lastY) / dt;
+    d.lastY = event.clientY;
+    d.lastT = now;
+
+    // Downward: 1:1 finger tracking; upward: gentle rubber-band resistance
+    const dy = rawDy >= 0 ? rawDy : Math.max(-24, rawDy * 0.18);
+    d.dy = dy;
+
+    const sheet = sheetRef.current;
+    const backdrop = scrimRef.current;
+    if (sheet) {
+      sheet.style.transform = `translate3d(0, ${dy}px, 0)`;
+    }
+    if (backdrop && dy >= 0) {
+      const h = Math.max(180, sheet?.offsetHeight ?? 360);
+      backdrop.style.opacity = String(Math.max(0, 1 - dy / h));
+    }
+  };
+
+  const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    const sheet = sheetRef.current;
+    const backdrop = scrimRef.current;
+    const h = sheet?.offsetHeight ?? 360;
+    const shouldClose =
+      !cancelled &&
+      d.dy > 0 &&
+      (d.dy > Math.min(140, h * 0.3) || (d.dy > 32 && d.velocity > 0.45));
+
+    if (shouldClose) {
+      animateClose();
+      return;
+    }
+
+    // Tap on grab button toggles layer sheet height
+    if (!cancelled && !d.moved && isLayer && (event.target as HTMLElement).closest("[data-grab]")) {
+      setTall((v) => !v);
+    }
+
+    // Snap back smoothly
+    if (sheet) {
+      sheet.style.transition = `transform ${SNAP_MS}ms ${SHEET_EASE}`;
+      sheet.style.transform = "translate3d(0, 0, 0)";
+    }
+    if (backdrop) {
+      backdrop.style.transition = `opacity ${SNAP_MS}ms ease-out`;
+      backdrop.style.opacity = "1";
+    }
+    snapTimerRef.current = window.setTimeout(() => {
+      snapTimerRef.current = null;
+      if (sheetRef.current && !closingRef.current) {
+        sheetRef.current.style.transition = "";
+        sheetRef.current.style.transform = "";
+      }
+      if (scrimRef.current && !closingRef.current) {
+        scrimRef.current.style.transition = "";
+        scrimRef.current.style.opacity = "";
+      }
+    }, SNAP_MS);
+  };
+
   return createPortal(
     <>
-      {scrim && <div className={styles.scrim} onClick={onClose} aria-hidden="true" />}
+      {scrim && (
+        <div
+          ref={scrimRef}
+          className={styles.scrim}
+          onClick={animateClose}
+          aria-hidden="true"
+        />
+      )}
       <section
-        ref={root}
+        ref={sheetRef}
         id={id}
         className={`${styles.sheet}${isLayer ? ` ${styles.isLayer}` : ""}${isLayer && tall ? ` ${styles.isTall}` : ""}`}
         role="dialog"
@@ -74,20 +311,17 @@ export default function BottomSheet({
       >
         <div
           className={styles.head}
-          onPointerDown={(event) => {
-            start.current = event.clientY;
-          }}
-          onPointerUp={(event) => {
-            if (start.current !== null && event.clientY - start.current > 40) onClose();
-            start.current = null;
-          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={(e) => finishDrag(e, false)}
+          onPointerCancel={(e) => finishDrag(e, true)}
         >
           {isLayer ? (
             <button
               type="button"
+              data-grab
               className={styles.grabBtn}
               aria-label={tall ? "시트 줄이기" : "시트 펼치기"}
-              onClick={() => setTall((v) => !v)}
             >
               <i className={styles.grab} aria-hidden="true" />
             </button>
@@ -110,7 +344,12 @@ export default function BottomSheet({
           </div>
           <div className={styles.acts}>
             {headerActions}
-            <button type="button" className="dn-iconbtn" aria-label="닫기" onClick={onClose}>
+            <button
+              type="button"
+              className="dn-iconbtn"
+              aria-label="닫기"
+              onClick={animateClose}
+            >
               <X aria-hidden="true" />
             </button>
           </div>

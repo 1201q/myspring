@@ -123,8 +123,14 @@
   font-weight: 600;
   color: var(--ink-muted);
 }
-.palOpt:hover {
-  background: var(--fill-hover);
+@media (hover: hover) and (pointer: fine) {
+  .palOpt:hover {
+    background: var(--fill-hover);
+    color: var(--ink);
+  }
+}
+.palOpt:active {
+  background: var(--fill-pressed);
   color: var(--ink);
 }
 .palOpt[aria-checked="true"] {
@@ -269,8 +275,13 @@
   border-radius: var(--radius-sm);
   background: var(--surface-sub);
 }
-.shapes > button:hover {
-  background: var(--fill-hover);
+@media (hover: hover) and (pointer: fine) {
+  .shapes > button:hover {
+    background: var(--fill-hover);
+  }
+}
+.shapes > button:active {
+  background: var(--fill-pressed);
 }
 .shapes > button[aria-checked="true"] {
   background: var(--accent-soft);
@@ -313,8 +324,13 @@
   font-weight: 600;
   color: var(--ink);
 }
-.toggleRow:hover {
-  background: var(--fill-hover);
+@media (hover: hover) and (pointer: fine) {
+  .toggleRow:hover {
+    background: var(--fill-hover);
+  }
+}
+.toggleRow:active {
+  background: var(--fill-pressed);
 }
 .toggleLabel {
   display: inline-flex;

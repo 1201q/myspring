@@ -86,8 +86,10 @@
   cursor: pointer;
 }
 
-.tabs button:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .tabs button:hover {
+    color: var(--ink);
+  }
 }
 
 .tabs button[aria-selected="true"] {
@@ -585,8 +587,13 @@
   cursor: pointer;
 }
 
-.meas button:hover {
-  background: var(--fill-hover);
+@media (hover: hover) and (pointer: fine) {
+  .meas button:hover {
+    background: var(--fill-hover);
+  }
+}
+.meas button:active {
+  background: var(--fill-pressed);
 }
 
 .meas button[aria-pressed="true"] {
@@ -967,8 +974,14 @@
   cursor: pointer;
 }
 
-.moreActs button:hover {
-  background: var(--fill-hover);
+@media (hover: hover) and (pointer: fine) {
+  .moreActs button:hover {
+    background: var(--fill-hover);
+    color: var(--ink);
+  }
+}
+.moreActs button:active {
+  background: var(--fill-pressed);
   color: var(--ink);
 }
 

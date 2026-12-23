@@ -20,6 +20,15 @@ body {
   margin: 0;
   background: var(--map-land);
 }
+button,
+a,
+summary,
+[role="button"],
+[role="tab"],
+[role="radio"],
+[role="option"] {
+  -webkit-tap-highlight-color: transparent;
+}
 button {
   font: inherit;
   cursor: pointer;

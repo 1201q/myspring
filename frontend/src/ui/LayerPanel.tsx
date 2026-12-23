@@ -417,7 +417,6 @@ export default function LayerPanel({
           id="layer-panel"
           title={`${styleTargetTitle(activeStyleTarget)} 스타일`}
           variant="layer"
-          scrim={false}
           onBack={() => setStyleTarget(null)}
           headerActions={
             !targetDefault ? (
@@ -451,7 +450,6 @@ export default function LayerPanel({
         id="layer-panel"
         title="지도 레이어"
         variant="layer"
-        scrim={false}
         headerActions={resetButton}
         onClose={() => {
           setStyleTarget(null);
