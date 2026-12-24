@@ -1,0 +1,115 @@
+/* Mini-map preview pinned at the top of mobile LayerStyle bottom sheet (page 2). */
+.wrap {
+  position: relative;
+  width: 100%;
+  height: 96px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--map-land);
+  user-select: none;
+}
+
+.svg {
+  display: block;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  margin: -1px;
+}
+
+.fillPoly {
+  transition:
+    fill 0.16s ease,
+    opacity 0.1s linear;
+}
+
+.mapLabel {
+  font-size: 8.5px;
+  font-weight: 600;
+  fill: var(--map-label);
+  paint-order: stroke;
+  stroke: var(--map-halo);
+  stroke-width: 2.6px;
+  stroke-linejoin: round;
+}
+
+.poiLabel {
+  font-size: 9px;
+  font-weight: 650;
+  fill: var(--map-label);
+  paint-order: stroke;
+  stroke: var(--map-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.badgeRow {
+  position: absolute;
+  inset: 7px 8px auto 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.splitRow {
+  position: absolute;
+  inset: auto 8px 6px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.splitTag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background: var(--map-halo);
+  border: 1px solid var(--line);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 650;
+  color: var(--ink-muted);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--map-halo);
+  border: 1px solid var(--line);
+  font-size: 10.5px;
+  line-height: 1;
+  font-weight: 650;
+  color: var(--ink);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.badgeMuted {
+  color: var(--ink-muted);
+}
+
+.emptyPill {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  transform: translate(-50%, -50%);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--map-halo);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  pointer-events: none;
+}

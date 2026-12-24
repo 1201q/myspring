@@ -24,6 +24,7 @@ import {
 } from "./layerStyles";
 import type { FillStyleKey, LayerStyles, StyleTargetKey } from "./layerStyles";
 import LayerStylePopover, { LayerStyleContent } from "./LayerStylePopover";
+import LayerStylePreview from "./LayerStylePreview";
 import PoiShapeIcon from "./PoiShapeIcon";
 import styles from "./LayerPanel.module.css";
 import { useIsMobile } from "./useIsMobile";
@@ -543,8 +544,8 @@ export default function LayerPanel({
         </button>
         {showNote && (
           <p className={`dn-note ${styles.inlineNote}`}>
-            45일 이하 단기 폐업·축제 부스는 집계와 지도에 포함됩니다. 인허가 기준이라 실제 영업
-            수와 다를 수 있습니다.
+            45일 이하 단기 폐업·축제 부스는 집계와 지도에 포함됩니다. 인허가 기준이라 실제 영업 수와
+            다를 수 있습니다.
           </p>
         )}
       </section>
@@ -571,6 +572,13 @@ export default function LayerPanel({
                 기본값
               </button>
             ) : null
+          }
+          topSlot={
+            <LayerStylePreview
+              target={activeStyleTarget}
+              layerStyles={layerStyles}
+              dongSequential={dongSequential}
+            />
           }
           onClose={() => {
             setStyleTarget(null);

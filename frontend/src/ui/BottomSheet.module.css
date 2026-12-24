@@ -121,6 +121,10 @@
   align-items: center;
   gap: 2px;
 }
+.topSlot {
+  flex: none;
+  padding: 2px 0 10px;
+}
 .body {
   min-height: 0;
   flex: 1 1 auto;

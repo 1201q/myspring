@@ -16,6 +16,7 @@ type Props = {
   fixedHeight?: boolean;
   variant?: "default" | "layer";
   headerActions?: ReactNode;
+  topSlot?: ReactNode;
   onBack?: () => void;
   /** Optional handler for browser/Android Back when a sheet has its own inline back UI. */
   onHistoryBack?: () => void;
@@ -93,6 +94,7 @@ export default function BottomSheet({
   fixedHeight = false,
   variant = "default",
   headerActions,
+  topSlot,
   onBack,
   onHistoryBack,
   historyDepth,
@@ -105,7 +107,7 @@ export default function BottomSheet({
   const closingRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const snapTimerRef = useRef<number | null>(null);
-  const [tall, setTall] = useState(false);
+  const [tall, setTall] = useState(true);
   const closeRef = useRef(onClose);
   const effectiveBack = onHistoryBack ?? onBack;
   const backRef = useRef(effectiveBack);
@@ -354,9 +356,7 @@ export default function BottomSheet({
     const backdrop = scrimRef.current;
     const h = sheet?.offsetHeight ?? 360;
     const shouldClose =
-      !cancelled &&
-      d.dy > 0 &&
-      (d.dy > Math.min(140, h * 0.3) || (d.dy > 32 && d.velocity > 0.45));
+      !cancelled && d.dy > 0 && (d.dy > Math.min(140, h * 0.3) || (d.dy > 32 && d.velocity > 0.45));
 
     if (shouldClose) {
       animateClose();
@@ -393,12 +393,7 @@ export default function BottomSheet({
   return createPortal(
     <>
       {scrim && (
-        <div
-          ref={scrimRef}
-          className={styles.scrim}
-          onClick={animateClose}
-          aria-hidden="true"
-        />
+        <div ref={scrimRef} className={styles.scrim} onClick={animateClose} aria-hidden="true" />
       )}
       <section
         ref={sheetRef}
@@ -443,16 +438,12 @@ export default function BottomSheet({
           </div>
           <div className={styles.acts}>
             {headerActions}
-            <button
-              type="button"
-              className="dn-iconbtn"
-              aria-label="닫기"
-              onClick={animateClose}
-            >
+            <button type="button" className="dn-iconbtn" aria-label="닫기" onClick={animateClose}>
               <X aria-hidden="true" />
             </button>
           </div>
         </div>
+        {topSlot && <div className={styles.topSlot}>{topSlot}</div>}
         <div
           ref={bodyRef}
           className={flush ? styles.bodyFlush : `${styles.body} dn-scroll dn-scroll-fade`}
