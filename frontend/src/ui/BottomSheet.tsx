@@ -44,8 +44,39 @@ let activeSheetToken: number | null = null;
 let pushedDepth = 0;
 let lastSheetDepth = 0;
 let pendingHistoryBack: number | null = null;
-let ignoreNextPopCount = 0;
+let ignoreProgrammaticPops = 0;
+let popGuardInstalled = false;
 let stepBackFromPop = false;
+
+function ensurePopGuard() {
+  if (popGuardInstalled || typeof window === "undefined") return;
+  popGuardInstalled = true;
+  window.addEventListener(
+    "popstate",
+    (event) => {
+      if (ignoreProgrammaticPops > 0) {
+        ignoreProgrammaticPops -= 1;
+        event.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+}
+
+function pushSheetMarker(token: number, depth: number) {
+  const baseState =
+    window.history.state && typeof window.history.state === "object"
+      ? (window.history.state as Record<string, unknown>)
+      : {};
+  window.history.pushState({ ...baseState, __dnSheet: token, __dnDepth: depth }, "");
+}
+
+function programmaticHistoryGo(delta: number) {
+  if (typeof window === "undefined" || delta === 0) return;
+  ensurePopGuard();
+  ignoreProgrammaticPops += 1;
+  window.history.go(delta);
+}
 
 /**
  * Phone sheet from the bottom edge (design system: ScreenMobile / BottomSheet).
@@ -151,6 +182,7 @@ export default function BottomSheet({
   // Never calls pushState inside popstate (avoids Chrome's History Manipulation Intervention).
   useEffect(() => {
     if (typeof window === "undefined" || !window.history?.pushState) return;
+    ensurePopGuard();
     let closedByPop = false;
     const isHandoff = pendingHistoryBack !== null;
     if (pendingHistoryBack !== null) {
@@ -158,31 +190,28 @@ export default function BottomSheet({
       pendingHistoryBack = null;
     }
 
-    const pushMarker = (token: number, depth: number) => {
-      const baseState =
-        window.history.state && typeof window.history.state === "object"
-          ? (window.history.state as Record<string, unknown>)
-          : {};
-      window.history.pushState({ ...baseState, __dnSheet: token, __dnDepth: depth }, "");
-    };
-
     if (
       activeSheetToken === null ||
       (window.history.state as { __dnSheet?: number } | null)?.__dnSheet !== activeSheetToken
     ) {
       const nextToken = ++sheetHistorySeq;
       activeSheetToken = nextToken;
-      pushedDepth = 0;
+      for (let depth = 0; depth <= effectiveDepth; depth += 1) {
+        pushSheetMarker(nextToken, depth);
+      }
+      pushedDepth = effectiveDepth;
       lastSheetDepth = effectiveDepth;
-      pushMarker(nextToken, 0);
     } else if (isHandoff) {
-      if (effectiveDepth > lastSheetDepth) {
-        pushedDepth += 1;
-        pushMarker(activeSheetToken, pushedDepth);
-      } else if (effectiveDepth < lastSheetDepth && !stepBackFromPop && pushedDepth > 0) {
-        pushedDepth -= 1;
-        ignoreNextPopCount += 1;
-        window.history.back();
+      const diff = effectiveDepth - lastSheetDepth;
+      if (diff > 0) {
+        for (let i = 0; i < diff; i += 1) {
+          pushedDepth += 1;
+          pushSheetMarker(activeSheetToken, pushedDepth);
+        }
+      } else if (diff < 0 && !stepBackFromPop && pushedDepth > 0) {
+        const backSteps = Math.min(pushedDepth, -diff);
+        pushedDepth -= backSteps;
+        programmaticHistoryGo(-backSteps);
       }
       stepBackFromPop = false;
       lastSheetDepth = effectiveDepth;
@@ -190,10 +219,6 @@ export default function BottomSheet({
 
     const token = activeSheetToken;
     const onPopState = () => {
-      if (ignoreNextPopCount > 0) {
-        ignoreNextPopCount -= 1;
-        return;
-      }
       const state = window.history.state as { __dnSheet?: number; __dnDepth?: number } | null;
       if (state?.__dnSheet === token) {
         pushedDepth = state.__dnDepth ?? 0;
@@ -227,8 +252,7 @@ export default function BottomSheet({
           ) {
             activeSheetToken = null;
             pushedDepth = 0;
-            ignoreNextPopCount += 1;
-            window.history.go(-steps);
+            programmaticHistoryGo(-steps);
           }
         }, 0);
       }
@@ -240,24 +264,20 @@ export default function BottomSheet({
   useEffect(() => {
     if (typeof window === "undefined" || !window.history?.pushState) return;
     if (activeSheetToken === null) return;
-    if (effectiveDepth === lastSheetDepth) {
+    const diff = effectiveDepth - lastSheetDepth;
+    if (diff === 0) {
       stepBackFromPop = false;
       return;
     }
-    if (effectiveDepth > lastSheetDepth) {
-      pushedDepth += 1;
-      const baseState =
-        window.history.state && typeof window.history.state === "object"
-          ? (window.history.state as Record<string, unknown>)
-          : {};
-      window.history.pushState(
-        { ...baseState, __dnSheet: activeSheetToken, __dnDepth: pushedDepth },
-        "",
-      );
+    if (diff > 0) {
+      for (let i = 0; i < diff; i += 1) {
+        pushedDepth += 1;
+        pushSheetMarker(activeSheetToken, pushedDepth);
+      }
     } else if (!stepBackFromPop && pushedDepth > 0) {
-      pushedDepth -= 1;
-      ignoreNextPopCount += 1;
-      window.history.back();
+      const backSteps = Math.min(pushedDepth, -diff);
+      pushedDepth -= backSteps;
+      programmaticHistoryGo(-backSteps);
     }
     stepBackFromPop = false;
     lastSheetDepth = effectiveDepth;
