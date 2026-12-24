@@ -176,7 +176,7 @@ export default function FilterCapsule({
 
   useEffect(() => {
     if (mobile && open === "dong") {
-      dongInputRef.current?.focus();
+      dongInputRef.current?.focus({ preventScroll: true });
     }
   }, [mobile, open]);
 
@@ -506,71 +506,58 @@ export default function FilterCapsule({
     />
   );
 
+  const brandAndFilters = (
+    <>
+      <span className={styles["sb-brand"]} title="On동네">
+        <BrandLogo className={styles["sb-logo"]} />
+      </span>
+      <button
+        type="button"
+        className={`${styles["sb-seg"]} ${styles["sb-seg-region"]}`}
+        aria-haspopup="dialog"
+        aria-expanded={open === "region"}
+        aria-controls={open === "region" ? sheetId : undefined}
+        aria-label={`재생 지역: ${placeName}`}
+        disabled={!regions.length}
+        onClick={() => toggle("region")}
+      >
+        <span>{displayPlaceName}</span>
+        <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={`${styles["sb-seg"]} ${styles["sb-seg-cat"]}${category ? ` ${styles["is-filtered"]}` : ""}`}
+        aria-haspopup="dialog"
+        aria-expanded={open === "category"}
+        aria-controls={open === "category" ? sheetId : undefined}
+        aria-label={`업종: ${categoryName}`}
+        disabled={!categories.length && !categoryError}
+        onClick={() => (categoryError ? onRetryCategories() : toggle("category"))}
+      >
+        <span className={categoryError ? styles["sb-error"] : undefined}>
+          {categories.length || categoryError ? categoryName : "업종 불러오는 중"}
+        </span>
+        <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
+      </button>
+    </>
+  );
+
   return (
     <div className={styles["sb-wrap"]} data-open={open ? "true" : undefined} ref={root}>
-      <div className={styles["dn-searchbar"]} role="group" aria-label="지역, 업종, 동 검색">
-        {mobileDongSearch ? (
+      <div
+        className={styles["dn-searchbar"]}
+        data-search-mode={mobileDongSearch ? "true" : undefined}
+        role="group"
+        aria-label="지역, 업종, 동 검색"
+      >
+        {mobile ? (
           <>
-            <button
-              type="button"
-              className={styles["sb-search-back"]}
-              aria-label="동 검색 닫기"
-              onClick={() => {
-                setDongQuery("");
-                setOpen(null);
-              }}
+            <div
+              className={`${styles["sb-mobile-layer"]} ${styles["sb-mobile-normal"]}`}
+              aria-hidden={mobileDongSearch || undefined}
+              inert={mobileDongSearch || undefined}
             >
-              <ArrowLeft aria-hidden="true" />
-            </button>
-            <div className={styles["sb-in-wrap"]}>{dongInput}</div>
-            {dongQuery && (
-              <button
-                type="button"
-                className={styles["sb-search-clear"]}
-                aria-label="검색어 지우기"
-                onClick={() => {
-                  setDongQuery("");
-                  dongInputRef.current?.focus();
-                }}
-              >
-                <X aria-hidden="true" />
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <span className={styles["sb-brand"]} title="On동네">
-              <BrandLogo className={styles["sb-logo"]} />
-            </span>
-            <button
-              type="button"
-              className={`${styles["sb-seg"]} ${styles["sb-seg-region"]}`}
-              aria-haspopup="dialog"
-              aria-expanded={open === "region"}
-              aria-controls={open === "region" ? sheetId : undefined}
-              aria-label={`재생 지역: ${placeName}`}
-              disabled={!regions.length}
-              onClick={() => toggle("region")}
-            >
-              <span>{displayPlaceName}</span>
-              <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={`${styles["sb-seg"]} ${styles["sb-seg-cat"]}${category ? ` ${styles["is-filtered"]}` : ""}`}
-              aria-haspopup="dialog"
-              aria-expanded={open === "category"}
-              aria-controls={open === "category" ? sheetId : undefined}
-              aria-label={`업종: ${categoryName}`}
-              disabled={!categories.length && !categoryError}
-              onClick={() => (categoryError ? onRetryCategories() : toggle("category"))}
-            >
-              <span className={categoryError ? styles["sb-error"] : undefined}>
-                {categories.length || categoryError ? categoryName : "업종 불러오는 중"}
-              </span>
-              <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
-            </button>
-            {mobile ? (
+              {brandAndFilters}
               <button
                 type="button"
                 className={styles["sb-search-btn"]}
@@ -579,9 +566,44 @@ export default function FilterCapsule({
               >
                 <Search aria-hidden="true" />
               </button>
-            ) : (
+            </div>
+            <div
+              className={`${styles["sb-mobile-layer"]} ${styles["sb-mobile-search"]}`}
+              aria-hidden={!mobileDongSearch || undefined}
+              inert={!mobileDongSearch || undefined}
+            >
+              <button
+                type="button"
+                className={styles["sb-search-back"]}
+                aria-label="동 검색 닫기"
+                onClick={() => {
+                  setDongQuery("");
+                  setOpen(null);
+                  dongInputRef.current?.blur();
+                }}
+              >
+                <ArrowLeft aria-hidden="true" />
+              </button>
               <div className={styles["sb-in-wrap"]}>{dongInput}</div>
-            )}
+              {dongQuery && (
+                <button
+                  type="button"
+                  className={styles["sb-search-clear"]}
+                  aria-label="검색어 지우기"
+                  onClick={() => {
+                    setDongQuery("");
+                    dongInputRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            {brandAndFilters}
+            <div className={styles["sb-in-wrap"]}>{dongInput}</div>
           </>
         )}
       </div>
