@@ -1,7 +1,7 @@
 import type { MapPalette } from "../../lib/theme";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
-import { ClassLegend, Note, Segmented, Source, ZoomHint } from "../../ui/StatParts";
+import { ClassLegend, Note, Segmented, Source } from "../../ui/StatParts";
 import { Select } from "../../ui/parts";
 import { SGIS_GRID_SCALES, SGIS_METRICS, sgisBins, sgisColors, useSgisGrid } from "./sgisGrid";
 import type { SgisGridScale, SgisMetric } from "./sgisGrid";
@@ -21,8 +21,6 @@ const METRIC_OPTIONS = (Object.keys(SGIS_METRICS) as SgisMetric[]).map((value) =
 
 type Props = ReturnType<typeof useSgisGrid> & {
   palette: MapPalette;
-  onZoom: () => void;
-  currentZoom: number | null;
   mode?: "legend" | "controls";
 };
 
@@ -58,7 +56,6 @@ export default function SgisGridPanel({
   years,
   meters,
   hasDistrict,
-  minZoom,
   zoomRequired,
   selectMeters,
   year,
@@ -67,8 +64,6 @@ export default function SgisGridPanel({
   error,
   retry,
   palette,
-  onZoom,
-  currentZoom,
   mode = "legend",
 }: Props) {
   const meta = SGIS_METRICS[metric];
@@ -126,17 +121,6 @@ export default function SgisGridPanel({
         </p>
       ) : (
         <>
-          {zoomRequired && (
-            <ZoomHint onZoom={onZoom}>
-              {SGIS_GRID_SCALES[meters].label} 격자는 줌 {minZoom}부터
-              {currentZoom !== null && (
-                <>
-                  {" "}
-                  (지금 <b className="dn-num">{currentZoom.toFixed(1)}</b>)
-                </>
-              )}
-            </ZoomHint>
-          )}
           {!zoomRequired && !grid && <p role="status">SGIS 자료를 불러오는 중…</p>}
           <ClassLegend
             label={meta.label}

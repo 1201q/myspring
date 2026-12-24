@@ -58,11 +58,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 18px 2px 10px;
+  min-height: 58px;
+  padding: 16px 2px 10px;
   touch-action: none;
 }
+.head :global(.dn-iconbtn) {
+  width: 32px;
+  height: 32px;
+}
+.head :global(.dn-iconbtn) svg {
+  width: 18px;
+  height: 18px;
+}
 .backBtn {
-  margin-left: -4px;
+  align-self: flex-start;
+  margin-left: -6px;
 }
 .grab {
   position: absolute;
@@ -93,11 +103,15 @@
 .titleGroup {
   flex: 1;
   min-width: 0;
+  min-height: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 .titleGroup small {
   display: block;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 550;
   color: var(--ink-subtle);
   overflow: hidden;
@@ -106,8 +120,8 @@
 }
 .head h2 {
   margin: 0;
-  font-size: 18px;
-  line-height: 24px;
+  font-size: 19px;
+  line-height: 25px;
   font-weight: 750;
   letter-spacing: -0.025em;
   overflow: hidden;
@@ -115,11 +129,13 @@
   white-space: nowrap;
 }
 .acts {
+  align-self: flex-start;
+  height: 32px;
   margin-left: auto;
-  margin-right: -4px;
+  margin-right: -6px;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 .topSlot {
   flex: none;

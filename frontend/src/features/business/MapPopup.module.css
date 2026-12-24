@@ -282,16 +282,40 @@
     max-height: calc(100dvh - 236px) !important;
     transform: none !important;
   }
-  .detail dl {
-    font-size: 13.5px;
-    line-height: 19px;
+  .eyebrow {
+    font-size: 13px;
+    line-height: 18px;
   }
-  .result-name {
+  .detail dl {
     font-size: 14.5px;
     line-height: 20px;
   }
+  .detail .detail-note {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .detail a,
+  .location-back,
+  .location-pages,
+  .location-label {
+    font-size: 13.5px;
+  }
+  .location-pages button,
+  .location-records > button {
+    height: 34px;
+    font-size: 13.5px;
+  }
+  .location-records .location-address {
+    font-size: 16.5px;
+    line-height: 23px;
+  }
+  .result-name {
+    font-size: 15.5px;
+    line-height: 21px;
+  }
   .result-body > span:not(.result-name) {
-    font-size: 12.5px;
+    font-size: 13.5px;
+    line-height: 18px;
   }
   .selection-popup.is-positioned .detail {
     position: static;

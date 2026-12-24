@@ -33,3 +33,12 @@
 .mark-close {
   border: 1.5px solid var(--close);
 }
+
+@media (max-width: 760px) {
+  .badge {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 12.5px;
+    line-height: 16px;
+  }
+}

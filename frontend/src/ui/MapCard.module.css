@@ -124,21 +124,32 @@
     bottom: 122px !important;
     width: auto;
     padding: 16px;
-    font-size: 13.5px;
-    line-height: 19px;
+    font-size: 14.5px;
+    line-height: 20px;
     border-radius: var(--radius-xl);
     max-height: calc(100dvh - 236px);
   }
   .card.pinned .top {
-    font-size: 12px;
+    font-size: 13px;
   }
   .card.pinned .title {
-    font-size: 17px;
-    line-height: 23px;
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .card.pinned .title small {
+    font-size: 13.5px;
+    line-height: 18px;
+  }
+  .card.pinned .metricStack > small {
+    font-size: 13.5px;
+  }
+  .card.pinned .note {
+    font-size: 13px;
+    line-height: 18px;
   }
   .card.pinned :global(.dn-kv) {
-    font-size: 13.5px;
-    line-height: 19px;
+    font-size: 14.5px;
+    line-height: 20px;
   }
 }
 .swatch {

@@ -1758,13 +1758,7 @@ export default function NationalPlayback({
                 scale={populationScale}
               />
             ) : (
-              <SgisGridPanel
-                {...sgis}
-                mode="controls"
-                palette={palette}
-                onZoom={() => map?.easeTo({ zoom: sgis.minZoom, duration: 400 })}
-                currentZoom={sgis.zoom}
-              />
+              <SgisGridPanel {...sgis} mode="controls" palette={palette} />
             )}
           </>,
           menuSlots.population,
@@ -1826,13 +1820,7 @@ export default function NationalPlayback({
                   scale={populationScale}
                 />
               ) : (
-                <SgisGridPanel
-                  {...sgis}
-                  mode="legend"
-                  palette={palette}
-                  onZoom={() => map?.easeTo({ zoom: sgis.minZoom, duration: 400 })}
-                  currentZoom={sgis.zoom}
-                />
+                <SgisGridPanel {...sgis} mode="legend" palette={palette} />
               )}
             </div>
           </div>,

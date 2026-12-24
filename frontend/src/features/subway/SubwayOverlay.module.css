@@ -121,32 +121,6 @@
   flex: none;
   border-radius: 2px;
 }
-.zoomhint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--fill-hover);
-  line-height: 17px;
-  color: var(--ink-muted);
-}
-.zoomhint b {
-  color: var(--ink);
-}
-.zoomhint button {
-  flex: none;
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--selected);
-  color: var(--on-selected);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 650;
-}
 .stations {
   list-style: none;
   margin-block: calc(-1 * var(--scroll-edge));
@@ -397,31 +371,74 @@
   .station-shell :global(.maplibregl-popup-content) {
     width: 100%;
   }
+  .subway-lines button {
+    height: 38px;
+    font-size: 14px;
+  }
+  .subway-source,
+  .rank {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .ridership {
+    gap: 4px;
+    font-size: 10.5px;
+  }
+  .sizes {
+    gap: 8px;
+  }
+  .sizes svg {
+    width: 72px;
+    height: 44px;
+  }
+  .sizes-note {
+    gap: 3px;
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .ridership .line-chip {
+    gap: 4px;
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .ridership .line-chip i {
+    width: 12px;
+    height: 3px;
+  }
+  .line-chip,
+  .source {
+    font-size: 12.5px;
+    line-height: 17px;
+  }
+  .stations button {
+    min-height: 38px;
+    font-size: 14px;
+  }
   .station {
     width: auto;
     max-height: calc(100dvh - 236px);
     overflow-y: auto;
     padding: 16px;
-    font-size: 13.5px;
-    line-height: 19px;
+    font-size: 14.5px;
+    line-height: 20px;
     border-radius: var(--radius-xl);
   }
   .station h3 {
-    font-size: 17px;
-    line-height: 23px;
+    font-size: 18px;
+    line-height: 24px;
   }
   .station dl {
-    font-size: 13.5px;
-    line-height: 19px;
+    font-size: 14.5px;
+    line-height: 20px;
   }
   .station a {
-    font-size: 13px;
+    font-size: 14px;
   }
   .eyebrow {
-    font-size: 12px;
+    font-size: 13px;
   }
   .months-at {
-    font-size: 10.5px;
-    line-height: 13px;
+    font-size: 12px;
+    line-height: 15px;
   }
 }

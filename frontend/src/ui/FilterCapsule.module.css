@@ -413,16 +413,19 @@
 .sb-mobile-cat :global(.dn-menu-item) {
   width: calc(100% + 12px);
   margin: 1px -6px;
-  min-height: 44px;
+  min-height: 46px;
   padding: 0 6px;
   border-radius: var(--radius-md);
-  font-size: 14px;
+  font-size: 15.5px;
+}
+.sb-mobile-cat :global(.dn-menu-item) small {
+  font-size: 13.5px;
 }
 .sb-mobile-cat :global(.dn-menu-sec) {
   margin-top: 6px;
   padding: 12px 0 6px;
   border-top: 1px solid var(--divider);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 
@@ -522,7 +525,7 @@
   }
   .sb-seg {
     padding: 0 10px;
-    font-size: 13.5px;
+    font-size: 15px;
     flex: 0 1 auto;
     min-width: 0;
   }
@@ -583,7 +586,7 @@
     width: 100%;
     min-width: 0;
     padding: 0 6px 0 2px;
-    font-size: 15px;
+    font-size: 16px;
   }
   .sb-in:focus-visible {
     outline: 0;
@@ -597,12 +600,24 @@
     right: 0;
     width: auto;
   }
-  .dn-region-sido button {
+  .sb-place-kind {
+    font-size: 11.5px;
+    padding: 4px 6px;
+  }
+  .dn-region-head {
+    height: 34px;
     font-size: 13.5px;
-    min-height: 36px;
+  }
+  .dn-region-back {
+    height: 26px;
+    font-size: 13.5px;
+  }
+  .dn-region-sido button {
+    font-size: 15px;
+    min-height: 40px;
   }
   .dn-region-cells button {
-    height: 38px;
-    font-size: 13.5px;
+    height: 42px;
+    font-size: 14.5px;
   }
 }

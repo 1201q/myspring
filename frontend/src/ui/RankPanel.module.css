@@ -267,8 +267,8 @@
 .mobileSheet :global(.dn-item) {
   width: 100%;
   margin-inline: 0;
-  min-height: var(--control-touch);
-  font-size: 14px;
+  min-height: 46px;
+  font-size: 15px;
 }
 .mobileSheet .list {
   flex: 1 1 auto;
@@ -276,21 +276,26 @@
   overflow-y: auto;
 }
 .mobileSheet .tabs button {
-  height: 38px;
-  font-size: 13.5px;
+  height: 42px;
+  font-size: 15.5px;
 }
 .mobileSheet .scope {
-  font-size: 12.5px;
-  line-height: 17px;
+  font-size: 13.5px;
+  line-height: 18px;
 }
 .mobileSheet .stats small {
-  font-size: 12.5px;
+  font-size: 13px;
+  line-height: 17px;
 }
 .mobileSheet .stats b {
-  font-size: 18px;
-  line-height: 23px;
+  font-size: 19px;
+  line-height: 24px;
 }
 .mobileSheet .foot {
-  font-size: 12px;
-  line-height: 17px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.mobileSheet .hint {
+  font-size: 13.5px;
+  line-height: 19px;
 }

@@ -449,7 +449,7 @@
   .tl-mhead {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
   .tl-mhead .tl-play {
     width: 38px;
@@ -464,14 +464,16 @@
     margin: 0;
   }
   .tl-mhead .tl-date b {
-    font-size: 16px;
+    font-size: 16.5px;
+    font-weight: 700;
   }
   .tl-mhead .cnt {
     margin-left: auto;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 600;
     display: flex;
-    gap: 8px;
+    gap: 7px;
+    white-space: nowrap;
   }
   .tl-mhead .cnt i {
     font-style: normal;
@@ -481,12 +483,17 @@
   }
   .tl-mhead .tl-unit-one {
     display: inline-flex;
-    height: 32px;
-    padding: 0 10px;
-    font-size: 12.5px;
+    height: 34px;
+    padding: 0 9px;
+    font-size: 13.5px;
+  }
+  .tl-mhead .tl-spd {
+    height: 34px;
+    padding: 0 6px;
+    font-size: 13.5px;
   }
   .tl-scrub {
-    height: 46px;
+    height: 48px;
     min-width: 0;
   }
   .tl-track,
@@ -494,6 +501,22 @@
     height: 30px;
   }
   .tl-ticks {
-    font-size: 10.5px;
+    height: 14px;
+    margin-top: 3px;
+    font-size: 12px;
+  }
+  .dn-ym {
+    width: min(304px, calc(100vw - 24px));
+    padding: 14px;
+  }
+  .ym-head small {
+    font-size: 13px;
+  }
+  .dn-ym-grid button {
+    height: 36px;
+    font-size: 14px;
+  }
+  .pb-load-text {
+    font-size: 13.5px;
   }
 }

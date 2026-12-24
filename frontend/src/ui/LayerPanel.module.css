@@ -142,6 +142,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  height: 22px;
   min-height: 22px;
   margin-bottom: 4px;
   font-size: 11.5px;
@@ -393,8 +394,8 @@
   border-color: var(--accent-line);
 }
 .mobileBody .bizToggles > button {
-  height: 36px;
-  font-size: 13px;
+  height: 40px;
+  font-size: 14.5px;
 }
 .lbl {
   min-width: 0;
@@ -554,22 +555,23 @@
   padding: 12px 0;
 }
 .mobileBody .secHead {
-  min-height: 28px;
+  height: 32px;
+  min-height: 32px;
   margin-bottom: 6px;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .mobileBody .secHead small {
-  font-size: 12px;
+  font-size: 13px;
 }
 .mobileBody .row,
 .mobileBody .rowGroup,
 .mobileBody .rowStatic {
-  min-height: 44px;
-  font-size: 14.5px;
+  min-height: 46px;
+  font-size: 15.5px;
 }
 .mobileBody .rowSw {
-  min-height: 40px;
-  font-size: 14.5px;
+  min-height: 42px;
+  font-size: 15.5px;
 }
 .mobileBody .dimMark,
 .mobileBody .styleBtnMark {
@@ -577,40 +579,40 @@
   height: 32px;
 }
 .mobileBody .styleBtnFill {
-  height: 28px;
-  padding: 0 8px 0 6px;
-  font-size: 12px;
+  height: 30px;
+  padding: 0 9px 0 7px;
+  font-size: 13px;
 }
 .mobileBody .sub {
   gap: 8px;
 }
 .mobileBody .sub :global(.lb) {
-  font-size: 12px;
+  font-size: 13px;
 }
 .mobileBody .sub :global(.dn-note),
 .mobileBody .sub :global(.dn-menu-note) {
-  font-size: 12.5px;
-  line-height: 17px;
+  font-size: 13.5px;
+  line-height: 19px;
 }
 .mobileBody .sub :global(.dn-lp-subrow) {
-  min-height: 40px;
-  font-size: 14px;
+  min-height: 42px;
+  font-size: 14.5px;
 }
 .mobileBody .fillgrid > button {
-  height: 38px;
-  font-size: 13.5px;
+  height: 42px;
+  font-size: 15px;
 }
 .mobileBody :global(.dn-pchips) > button {
-  height: 32px;
-  padding: 0 11px;
-  font-size: 13px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
 }
 .mobileBody .notebtn {
-  font-size: 13px;
+  font-size: 13.5px;
 }
 .mobileBody .inlineNote {
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 13.5px;
+  line-height: 19px;
 }
 
 /* Mobile quick actions row under SearchBar */
@@ -618,6 +620,12 @@
   display: none;
 }
 @media (max-width: 760px) {
+  .reset {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 13.5px;
+    line-height: 1;
+  }
   .mobActions {
     position: relative;
     z-index: var(--z-chrome);
@@ -626,10 +634,15 @@
     gap: var(--space-1h);
   }
   .mobActions :global(.dn-chip) {
-    height: 38px;
-    padding: 0 13px;
-    font-size: 13.5px;
+    height: 40px;
+    padding: 0 14px;
+    font-size: 14.5px;
     max-width: 58vw;
+  }
+  .mobActions :global(.dn-chip) :global(.cnt) {
+    min-width: 19px;
+    height: 19px;
+    font-size: 12px;
   }
   .mobRankLabel {
     overflow: hidden;
