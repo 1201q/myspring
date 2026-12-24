@@ -10,6 +10,7 @@
     "build:population": "node ../scripts/build-population.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:check": "tsc -b && vite build --mode check",
     "lint": "oxlint",
     "preview": "vite preview",
     "format": "prettier --write .",
