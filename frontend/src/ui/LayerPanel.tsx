@@ -535,6 +535,18 @@ export default function LayerPanel({
         </button>
         <button
           type="button"
+          className={styles.row}
+          role="switch"
+          aria-checked={layerStyles.mapRotate}
+          onClick={() =>
+            onLayerStylesChange({ ...layerStyles, mapRotate: !layerStyles.mapRotate })
+          }
+        >
+          <span className={styles.lbl}>지도 회전·기울기</span>
+          <span className="dn-switch" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           className={styles.notebtn}
           aria-expanded={showNote}
           onClick={() => setShowNote((v) => !v)}

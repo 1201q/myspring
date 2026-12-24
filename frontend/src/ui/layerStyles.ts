@@ -61,6 +61,7 @@ export type LayerStyles = {
   subway: SubwayStyle;
   biz: BizStyle;
   showLegend: boolean;
+  mapRotate: boolean;
 };
 
 export const DEFAULT_LAYER_STYLES: LayerStyles = {
@@ -76,6 +77,7 @@ export const DEFAULT_LAYER_STYLES: LayerStyles = {
   subway: { showLabel: true },
   biz: { palette: "default", size: "md", showOpen: true, showClose: true },
   showLegend: true,
+  mapRotate: false,
 };
 
 export function isPoiTarget(key: StyleTargetKey): key is PoiStyleKey {
@@ -220,6 +222,7 @@ export function parseLayerStyles(raw: unknown): LayerStyles {
     },
     showLegend:
       typeof r.showLegend === "boolean" ? r.showLegend : DEFAULT_LAYER_STYLES.showLegend,
+    mapRotate: typeof r.mapRotate === "boolean" ? r.mapRotate : DEFAULT_LAYER_STYLES.mapRotate,
   };
 }
 
@@ -237,6 +240,7 @@ export function cloneDefaultStyles(): LayerStyles {
     subway: { ...DEFAULT_LAYER_STYLES.subway },
     biz: { ...DEFAULT_LAYER_STYLES.biz },
     showLegend: DEFAULT_LAYER_STYLES.showLegend,
+    mapRotate: DEFAULT_LAYER_STYLES.mapRotate,
   };
 }
 

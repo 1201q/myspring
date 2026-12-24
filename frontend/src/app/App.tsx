@@ -31,11 +31,6 @@ const NationalPlayback = lazy(() => import("../features/playback/NationalPlaybac
 export default function App() {
   const initialUrl = useMemo(() => parseUrlState(window.location.search), []);
   const { theme, toggleTheme } = useTheme();
-  const { container, mapInstance, mapError, setMapError, zoom } = useMapInstance(theme);
-  const { locating, locateMe, gpsTarget, gpsError, dismissGpsError } = useGeolocation(
-    mapInstance,
-    theme,
-  );
   const {
     layers,
     layerStyles,
@@ -57,6 +52,14 @@ export default function App() {
     fillLayer: initialUrl.fillLayer,
     includeTemporary: initialUrl.includeTemporary,
   });
+  const { container, mapInstance, mapError, setMapError, zoom } = useMapInstance(
+    theme,
+    layerStyles.mapRotate,
+  );
+  const { locating, locateMe, gpsTarget, gpsError, dismissGpsError } = useGeolocation(
+    mapInstance,
+    theme,
+  );
   const panels = usePanelLayout(layers);
   const { hoverLocation, pinLocation, clearSelection, pointActive, popup } = useBusinessSelection(
     mapInstance,
