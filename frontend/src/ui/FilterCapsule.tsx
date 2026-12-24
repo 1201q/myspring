@@ -3,6 +3,14 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, Search, X } from "lucide-re
 import { EmptyState } from "./States";
 import type { AreaOption, SigunguProperties } from "../data/sigungu";
 import type { DisplayCategory } from "../data/displayCategories";
+import {
+  getCachedPlaceSearchIndex,
+  loadPlaceSearchIndex,
+  PLACE_KIND_LABEL,
+  searchPlaces,
+  type PlaceSearchIndex,
+  type PlaceSearchItem,
+} from "../data/placeSearch";
 import type { DongBoundaries } from "../features/dong/dongStatistics";
 import { fetchJson } from "../lib/fetchJson";
 import { isFeatureCollection } from "../lib/geo";
@@ -47,12 +55,12 @@ type Props = {
   onDongChange?: (code: string | null) => void;
   /** 지역 시트에서 포인터나 포커스가 있는 행정동(없으면 null). */
   onDongPreview?: (code: string | null) => void;
-  /** 동 검색 결과 선택 시 지도를 그 동으로 이동. */
-  onSelectDong?: (feature: DongFeature) => void;
+  /** 전국 지역·시군구·행정동 검색 결과 선택 시 지도를 해당 위치로 이동. */
+  onSelectPlace?: (place: PlaceSearchItem) => void;
 };
-type Open = "region" | "category" | "dong" | null;
+type Open = "region" | "category" | "search" | null;
 
-/** 위 줄 SearchBar: 브랜드 · 지역(시도/시군구/일반구) · 업종 · 행정동 검색. */
+/** 위 줄 SearchBar: 브랜드 · 지역(시도/시군구/일반구) · 업종 · 전국 지역/동 통합 검색. */
 export default function FilterCapsule({
   regions,
   regionId,
@@ -75,11 +83,17 @@ export default function FilterCapsule({
   dongName,
   onDongChange,
   onDongPreview,
-  onSelectDong,
+  onSelectPlace,
 }: Props) {
   const mobile = useIsMobile();
   const [open, setOpen] = useState<Open>(null);
-  const [dongQuery, setDongQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [placeIndex, setPlaceIndex] = useState<PlaceSearchIndex | null>(() =>
+    getCachedPlaceSearchIndex(),
+  );
+  const [placeIndexError, setPlaceIndexError] = useState<string | null>(null);
+  const [placeIndexRetry, setPlaceIndexRetry] = useState(0);
   const [drilledCode, setDrilledCode] = useState<string | null>(null);
   const [drilledDongArea, setDrilledDongArea] = useState<{ code: string; name: string } | null>(
     null,
@@ -87,8 +101,9 @@ export default function FilterCapsule({
   const [dongCache, setDongCache] = useState<Record<string, DongBoundaries>>({});
   const root = useRef<HTMLDivElement>(null);
   const sheetId = useId();
-  const dongListId = useId();
-  const dongInputRef = useRef<HTMLInputElement>(null);
+  const searchListId = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchListRef = useRef<HTMLDivElement>(null);
 
   const [prevAreaCode, setPrevAreaCode] = useState<string | null>(area?.code ?? null);
   const [prevRegionSelectMode, setPrevRegionSelectMode] = useState(regionSelectMode);
@@ -137,10 +152,10 @@ export default function FilterCapsule({
     onRegionSheetChange?.(open === "region", drilledCode);
   }, [open, drilledCode, onRegionSheetChange]);
 
-  // 지연 로드: 동 검색이나 시군구→행정동 드릴다운 시 행정동 경계가 없으면 불러옵니다.
+  // 지연 로드: 시군구→행정동 드릴다운 시 행정동 경계가 없으면 불러옵니다.
   const activeDongs = dongBoundaries ?? dongCache[regionId] ?? null;
   useEffect(() => {
-    if (open !== "dong" && !dongQuery.trim() && !drilledDongArea) return;
+    if (!drilledDongArea) return;
     if (activeDongs || !regionId) return;
     const controller = new AbortController();
     fetchJson<DongBoundaries>(`/data/dongs/${regionId}-20261001.geojson`, {
@@ -160,7 +175,31 @@ export default function FilterCapsule({
         /* 네트워크 오류 시 빈 목록 유지 */
       });
     return () => controller.abort();
-  }, [open, dongQuery, drilledDongArea, activeDongs, regionId]);
+  }, [drilledDongArea, activeDongs, regionId]);
+
+  // 지연 로드: 검색창을 열거나 검색어를 입력할 때 전국 시도·시군구·행정동 인덱스를 한 번만 불러옵니다.
+  useEffect(() => {
+    if (open !== "search" && !searchQuery.trim()) return;
+    if (placeIndex || placeIndexError) return;
+    let cancelled = false;
+    loadPlaceSearchIndex()
+      .then((loaded) => {
+        if (!cancelled) {
+          setPlaceIndex(loaded);
+          setPlaceIndexError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPlaceIndexError(
+            err instanceof Error ? err.message : "검색 인덱스를 불러오지 못했습니다.",
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, searchQuery, placeIndex, placeIndexError, placeIndexRetry]);
 
   const toggle = (next: Open) => {
     if (next === "region") {
@@ -175,8 +214,8 @@ export default function FilterCapsule({
   };
 
   useEffect(() => {
-    if (mobile && open === "dong") {
-      dongInputRef.current?.focus({ preventScroll: true });
+    if (mobile && open === "search") {
+      searchInputRef.current?.focus({ preventScroll: true });
     }
   }, [mobile, open]);
 
@@ -253,24 +292,29 @@ export default function FilterCapsule({
     };
   }, [categories, categoryCounts]);
 
-  const trimmedDong = dongQuery.trim();
-  const dongMatches = useMemo(() => {
-    if (!trimmedDong || !activeDongs) return [];
-    const q = trimmedDong.toLowerCase();
-    return activeDongs.features
-      .filter(
-        (f) =>
-          f.properties.name.toLowerCase().includes(q) ||
-          f.properties.fullName.toLowerCase().includes(q),
-      )
-      .slice(0, 24);
-  }, [trimmedDong, activeDongs]);
+  const trimmedQuery = searchQuery.trim();
+  const placeMatches = useMemo(() => {
+    if (!trimmedQuery || !placeIndex) return [];
+    return searchPlaces(placeIndex, trimmedQuery, { currentRegionId: regionId, limit: 24 });
+  }, [trimmedQuery, placeIndex, regionId]);
 
-  const pickDongResult = (feature: DongFeature) => {
-    setDongQuery(mobile ? "" : feature.properties.name);
+  const clampedActiveIndex =
+    placeMatches.length > 0 ? Math.min(activeIndex, placeMatches.length - 1) : -1;
+
+  useEffect(() => {
+    if (open !== "search" || clampedActiveIndex < 0) return;
+    const activeEl = searchListRef.current?.querySelector<HTMLElement>(
+      `[data-option-index="${clampedActiveIndex}"]`,
+    );
+    activeEl?.scrollIntoView({ block: "nearest" });
+  }, [open, clampedActiveIndex]);
+
+  const pickPlaceResult = (place: PlaceSearchItem) => {
+    setSearchQuery("");
+    setActiveIndex(0);
     setOpen(null);
-    onSelectDong?.(feature);
-    dongInputRef.current?.blur();
+    onSelectPlace?.(place);
+    searchInputRef.current?.blur();
   };
 
   const categoryRows = (
@@ -474,33 +518,48 @@ export default function FilterCapsule({
     </div>
   );
 
-  const mobileDongSearch = mobile && open === "dong";
+  const mobileSearchMode = mobile && open === "search";
+  const activeOptionId =
+    open === "search" && trimmedQuery && clampedActiveIndex >= 0
+      ? `${searchListId}-opt-${clampedActiveIndex}`
+      : undefined;
 
-  const dongInput = (
+  const searchInput = (
     <input
-      ref={dongInputRef}
+      ref={searchInputRef}
       type="search"
       role="combobox"
       aria-autocomplete="list"
       className={styles["sb-in"]}
-      placeholder={mobile ? "행정동 이름 검색" : "동 검색"}
-      aria-label="행정동 이름으로 지도 이동"
-      aria-expanded={open === "dong" && !!trimmedDong}
-      aria-controls={open === "dong" && trimmedDong ? dongListId : undefined}
-      value={dongQuery}
-      onFocus={() => setOpen("dong")}
+      placeholder={mobile ? "시도 · 시군구 · 행정동 검색" : "지역·동 검색"}
+      aria-label="전국 시도, 시군구, 행정동 검색"
+      aria-expanded={open === "search" && !!trimmedQuery}
+      aria-controls={open === "search" && trimmedQuery ? searchListId : undefined}
+      aria-activedescendant={activeOptionId}
+      value={searchQuery}
+      onFocus={() => setOpen("search")}
       onChange={(e) => {
-        setDongQuery(e.target.value);
-        setOpen("dong");
+        setSearchQuery(e.target.value);
+        setActiveIndex(0);
+        setOpen("search");
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          if (mobile) setDongQuery("");
+          if (mobile) setSearchQuery("");
           setOpen(null);
-          dongInputRef.current?.blur();
-        } else if (e.key === "Enter" && dongMatches[0]) {
+          searchInputRef.current?.blur();
+        } else if (e.key === "ArrowDown" && placeMatches.length > 0) {
           e.preventDefault();
-          pickDongResult(dongMatches[0]);
+          setOpen("search");
+          setActiveIndex((prev) => (prev + 1) % placeMatches.length);
+        } else if (e.key === "ArrowUp" && placeMatches.length > 0) {
+          e.preventDefault();
+          setOpen("search");
+          setActiveIndex((prev) => (prev - 1 + placeMatches.length) % placeMatches.length);
+        } else if (e.key === "Enter" && placeMatches.length > 0) {
+          e.preventDefault();
+          const target = placeMatches[clampedActiveIndex] ?? placeMatches[0];
+          if (target) pickPlaceResult(target);
         }
       }}
     />
@@ -546,53 +605,55 @@ export default function FilterCapsule({
     <div className={styles["sb-wrap"]} data-open={open ? "true" : undefined} ref={root}>
       <div
         className={styles["dn-searchbar"]}
-        data-search-mode={mobileDongSearch ? "true" : undefined}
+        data-search-mode={mobileSearchMode ? "true" : undefined}
         role="group"
-        aria-label="지역, 업종, 동 검색"
+        aria-label="지역, 업종, 전국 지역·동 검색"
       >
         {mobile ? (
           <>
             <div
               className={`${styles["sb-mobile-layer"]} ${styles["sb-mobile-normal"]}`}
-              aria-hidden={mobileDongSearch || undefined}
-              inert={mobileDongSearch || undefined}
+              aria-hidden={mobileSearchMode || undefined}
+              inert={mobileSearchMode || undefined}
             >
               {brandAndFilters}
               <button
                 type="button"
                 className={styles["sb-search-btn"]}
-                aria-label="동 검색"
-                onClick={() => setOpen("dong")}
+                aria-label="지역·동 검색"
+                onClick={() => setOpen("search")}
               >
                 <Search aria-hidden="true" />
               </button>
             </div>
             <div
               className={`${styles["sb-mobile-layer"]} ${styles["sb-mobile-search"]}`}
-              aria-hidden={!mobileDongSearch || undefined}
-              inert={!mobileDongSearch || undefined}
+              aria-hidden={!mobileSearchMode || undefined}
+              inert={!mobileSearchMode || undefined}
             >
               <button
                 type="button"
                 className={styles["sb-search-back"]}
-                aria-label="동 검색 닫기"
+                aria-label="검색 닫기"
                 onClick={() => {
-                  setDongQuery("");
+                  setSearchQuery("");
+                  setActiveIndex(0);
                   setOpen(null);
-                  dongInputRef.current?.blur();
+                  searchInputRef.current?.blur();
                 }}
               >
                 <ArrowLeft aria-hidden="true" />
               </button>
-              <div className={styles["sb-in-wrap"]}>{dongInput}</div>
-              {dongQuery && (
+              <div className={styles["sb-in-wrap"]}>{searchInput}</div>
+              {searchQuery && (
                 <button
                   type="button"
                   className={styles["sb-search-clear"]}
                   aria-label="검색어 지우기"
                   onClick={() => {
-                    setDongQuery("");
-                    dongInputRef.current?.focus({ preventScroll: true });
+                    setSearchQuery("");
+                    setActiveIndex(0);
+                    searchInputRef.current?.focus({ preventScroll: true });
                   }}
                 >
                   <X aria-hidden="true" />
@@ -603,55 +664,83 @@ export default function FilterCapsule({
         ) : (
           <>
             {brandAndFilters}
-            <div className={styles["sb-in-wrap"]}>{dongInput}</div>
+            <div className={styles["sb-in-wrap"]}>
+              {searchInput}
+              {searchQuery && (
+                <button
+                  type="button"
+                  className={styles["sb-in-clear"]}
+                  aria-label="검색어 지우기"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setActiveIndex(0);
+                    searchInputRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </>
         )}
       </div>
 
-      {open === "dong" && trimmedDong && (
+      {open === "search" && trimmedQuery && (
         <div
-          id={dongListId}
-          className={`${styles["sb-pop"]} ${styles["is-right"]} dn-menu ${styles["sb-dong-menu"]}`}
+          id={searchListId}
+          ref={searchListRef}
+          className={`${styles["sb-pop"]} ${styles["is-right"]} dn-menu dn-scroll ${styles["sb-dong-menu"]}`}
           role="listbox"
-          aria-label="행정동 검색 결과"
+          aria-label="전국 지역·동 검색 결과"
         >
-          {!activeDongs ? (
+          {placeIndexError ? (
+            <EmptyState
+              menu
+              icon={Search}
+              title="검색 목록을 불러오지 못했습니다"
+              description={placeIndexError}
+              actionLabel="다시 시도"
+              actionVariant="ghost"
+              onAction={() => {
+                setPlaceIndexError(null);
+                setPlaceIndexRetry((n) => n + 1);
+              }}
+            />
+          ) : !placeIndex ? (
             <p
               className="dn-menu-note"
               role="status"
               style={{ display: "flex", alignItems: "center", gap: 6 }}
             >
               <span className="dn-spin" aria-hidden="true" />
-              <span>행정동 목록을 불러오는 중…</span>
+              <span>전국 지역·동 목록을 불러오는 중…</span>
             </p>
-          ) : dongMatches.length ? (
-            dongMatches.map((feature) => (
+          ) : placeMatches.length ? (
+            placeMatches.map((place, index) => (
               <button
                 type="button"
-                key={feature.properties.code}
+                id={`${searchListId}-opt-${index}`}
+                data-option-index={index}
+                key={place.id}
                 role="option"
-                aria-selected={false}
-                className="dn-menu-item"
-                onClick={() => pickDongResult(feature)}
+                aria-selected={index === clampedActiveIndex}
+                className={`dn-menu-item ${styles["sb-place-item"]}${index === clampedActiveIndex ? ` ${styles["is-active"]}` : ""}`}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => pickPlaceResult(place)}
               >
-                <span>{feature.properties.name}</span>
-                <small>
-                  {feature.properties.fullName.replace(` ${feature.properties.name}`, "")}
-                </small>
+                <span className={`${styles["sb-place-kind"]} ${styles[`kind-${place.kind}`]}`}>
+                  {PLACE_KIND_LABEL[place.kind]}
+                </span>
+                <span className={styles["sb-place-name"]}>{place.name}</span>
+                <small className={styles["sb-place-sub"]}>{place.subLabel}</small>
               </button>
             ))
           ) : (
             <EmptyState
               menu
               icon={Search}
-              title={`‘${trimmedDong}’과 맞는 동이 없습니다`}
-              description="다른 시도나 시군구에 있는 동인지 확인해 보세요."
-              actionLabel="재생 지역 바꾸기"
-              actionVariant="ghost"
-              onAction={() => {
-                setDongQuery("");
-                toggle("region");
-              }}
+              title={`‘${trimmedQuery}’과 맞는 지역·동이 없습니다`}
+              description="시도, 시군구, 행정동 이름이나 초성으로 검색해 보세요."
             />
           )}
         </div>

@@ -86,9 +86,9 @@
   height: 100%;
 }
 .sb-in {
-  width: 132px;
+  width: 152px;
   height: 100%;
-  padding: 0 11px;
+  padding: 0 26px 0 11px;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -96,6 +96,40 @@
   font-size: 13px;
   outline: 0;
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.sb-in::-webkit-search-cancel-button {
+  display: none;
+}
+.sb-in-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sb-in-clear:hover {
+    background: var(--fill-hover);
+    color: var(--ink);
+  }
+}
+.sb-in-clear:active {
+  background: var(--fill-pressed);
+  color: var(--ink);
+}
+.sb-in-clear svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
 }
 .sb-in::placeholder {
   color: var(--ink-subtle);
@@ -296,9 +330,55 @@
   gap: 2px;
 }
 .sb-dong-menu {
-  width: 248px;
+  width: 308px;
+  max-width: calc(100vw - 28px);
   padding: 6px;
-  max-height: min(320px, calc(100dvh - 140px));
+  max-height: min(360px, calc(100dvh - 140px));
+  overflow-y: auto;
+}
+.sb-place-item {
+  gap: 7px;
+}
+.sb-place-item.is-active {
+  background: var(--fill-hover);
+}
+.sb-place-item:active {
+  background: var(--fill-pressed);
+}
+.sb-place-kind {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-well);
+  color: var(--ink-muted);
+  letter-spacing: -0.01em;
+}
+.sb-place-kind.kind-region {
+  background: var(--selected);
+  color: var(--on-selected);
+}
+.sb-place-kind.kind-area {
+  background: var(--fill-pressed);
+  color: var(--ink);
+}
+.sb-place-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-place-sub {
+  margin-left: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
 }
 
 /* Mobile bottom sheet layouts */

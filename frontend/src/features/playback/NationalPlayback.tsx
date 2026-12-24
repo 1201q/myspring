@@ -64,6 +64,7 @@ import {
 } from "../../ui/layerStyles";
 import styles from "./NationalPlayback.module.css";
 import FilterCapsule, { type DongFeature } from "../../ui/FilterCapsule";
+import type { PlaceSearchItem } from "../../data/placeSearch";
 import {
   displayCategoryById,
   displayCategoryForLeaf,
@@ -302,6 +303,7 @@ export default function NationalPlayback({
     if (effectiveRegionSelectMode) onClearSelection();
   }, [effectiveRegionSelectMode, onClearSelection]);
   const camera = useRef<CameraState | null>(null);
+  const searchCameraTarget = useRef<{ regionId: string; areaCode: string | null } | null>(null);
   const { overlay, gridOverlay } = usePlaybackOverlays(map);
   const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
   const name = selectedRegion?.name ?? "서울";
@@ -320,6 +322,7 @@ export default function NationalPlayback({
   const changeRegion = useCallback(
     (id: string) => {
       if (id === regionId || !regions.some((region) => region.id === id)) return;
+      searchCameraTarget.current = null;
       setPlaying(false);
       setHoveredRegionId(null);
       onClearSelection();
@@ -490,6 +493,7 @@ export default function NationalPlayback({
       : name;
   const changeArea = useCallback(
     (code: string | null) => {
+      searchCameraTarget.current = null;
       setPlaying(false);
       setPreviewArea(null);
       setPreviewDong(null);
@@ -500,14 +504,14 @@ export default function NationalPlayback({
     [regionId, onClearSelection],
   );
   const changeDong = useCallback(
-    (code: string | null) => {
+    (code: string | null, skipFit = false) => {
       setPlaying(false);
       setPreviewDong(null);
       setCard(null);
       onClearSelection();
       if (!code) {
         setReportDongCode(null);
-        if (areaFeature && map) {
+        if (!skipFit && areaFeature && map) {
           const [west, south, east, north] = areaBounds(areaFeature.geometry);
           map.fitBounds(
             [
@@ -527,6 +531,7 @@ export default function NationalPlayback({
         setArea({ code: parentArea, regionId });
       }
       setReportDongCode(code);
+      if (skipFit) return;
       const feature = reportBoundaries?.features.find((f) => f.properties.code === code);
       if (feature && map) {
         const [west, south, east, north] = ringBounds(
@@ -557,9 +562,20 @@ export default function NationalPlayback({
     const { state, fit } = planCamera(camera.current, { regionId, areaCode }, gps);
     camera.current = state;
     if (gps?.regionId) {
+      searchCameraTarget.current = null;
       // oxlint-disable-next-line react/set-state-in-effect
       if (state.regionId !== regionId) changeRegion(state.regionId);
       else if (area) changeArea(null);
+    }
+    const pendingSearch = searchCameraTarget.current;
+    if (pendingSearch && pendingSearch.regionId === regionId) {
+      if (pendingSearch.areaCode === areaCode) {
+        searchCameraTarget.current = null;
+      }
+      if (!pendingSearch.areaCode || areaCode === null || pendingSearch.areaCode === areaCode) {
+        return;
+      }
+      searchCameraTarget.current = null;
     }
     if (!fit) return;
     if (fit === "area" && reportDongCode) return;
@@ -1572,36 +1588,80 @@ export default function NationalPlayback({
         <p className={cardStyles.note}>국가데이터처 SGIS 격자 통계</p>
       </MapCard>
     ) : null;
-  const selectDongFromSearch = useCallback(
-    (feature: DongFeature) => {
-      if (!map) return;
-      const [west, south, east, north] = ringBounds(
-        polygonsOf(feature.geometry).map(([shell]) => shell),
-      );
+  const selectPlaceFromSearch = useCallback(
+    (place: PlaceSearchItem) => {
       setPlaying(false);
       setCard(null);
-      changeDong(feature.properties.code);
-      if (showDongs) {
+      setPreviewArea(null);
+      setPreviewDong(null);
+      onClearSelection();
+
+      const [west, south, east, north] = place.bbox;
+      const isSameRegion = place.regionId === regionId;
+
+      if (!isSameRegion) {
+        searchCameraTarget.current = { regionId: place.regionId, areaCode: place.areaCode };
+        setHoveredRegionId(null);
+        setArea(place.areaCode ? { code: place.areaCode, regionId: place.regionId } : null);
+        setReportDongCode(place.dongCode);
+        selectRegion(place.regionId);
+        onRegionChange(place.regionId);
+      } else if (place.kind === "region") {
+        changeArea(null);
+      } else if (place.kind === "area") {
+        changeArea(place.areaCode);
+      } else if (place.dongCode) {
+        searchCameraTarget.current = { regionId: place.regionId, areaCode: place.areaCode };
+        changeDong(place.dongCode, true);
+      }
+
+      if (!map) return;
+
+      if (place.kind === "dong" && place.dongCode && showDongs) {
+        const targetDongCode = place.dongCode;
+        const targetRegionId = place.regionId;
         map.once("moveend", () => {
           const center = map.project([(west + east) / 2, (south + north) / 2]);
           setCard({
             kind: "dong",
-            code: feature.properties.code,
-            regionId,
+            code: targetDongCode,
+            regionId: targetRegionId,
             point: { x: center.x, y: center.y },
             pinned: true,
           });
         });
       }
-      map.fitBounds(
-        [
-          [west, south],
-          [east, north],
-        ],
-        { padding: 160, maxZoom: 14, duration: 500 },
-      );
+
+      const needsDirectFit =
+        !isSameRegion ||
+        place.kind === "dong" ||
+        (place.kind === "region" && !areaCode) ||
+        (place.kind === "area" && place.areaCode === areaCode);
+
+      if (needsDirectFit) {
+        const padding = place.kind === "region" ? 45 : place.kind === "area" ? 60 : 150;
+        const maxZoom = place.kind === "region" ? 11 : 14;
+        if (!isSameRegion && place.kind === "region") map.resize();
+        map.fitBounds(
+          [
+            [west, south],
+            [east, north],
+          ],
+          { padding, maxZoom, duration: 500 },
+        );
+      }
     },
-    [map, regionId, showDongs, changeDong],
+    [
+      map,
+      regionId,
+      areaCode,
+      showDongs,
+      selectRegion,
+      onRegionChange,
+      onClearSelection,
+      changeArea,
+      changeDong,
+    ],
   );
   const step = (direction: number) => {
     setPlaying(false);
@@ -1804,7 +1864,7 @@ export default function NationalPlayback({
           dongName={reportDongFeature?.properties.name ?? null}
           onDongChange={changeDong}
           onDongPreview={setPreviewDong}
-          onSelectDong={selectDongFromSearch}
+          onSelectPlace={selectPlaceFromSearch}
         />
         <MobileQuickActions
           activeCount={activeLayerCount}
