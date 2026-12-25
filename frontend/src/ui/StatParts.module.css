@@ -1,8 +1,11 @@
 /* Frameless Legend contents & LayerChips sub-controls (design system v2). */
 .stack {
   display: grid;
-  gap: 5px;
+  gap: 9px;
   min-width: 0;
+}
+:global(#legend-body) .stack {
+  gap: 5px;
   font-size: 11px;
 }
 .stack > p,
@@ -254,6 +257,9 @@
     display: none;
   }
   .stack {
+    gap: 10px;
+  }
+  :global(#legend-body) .stack {
     gap: 3px;
     font-size: 10.5px;
     line-height: 14px;

@@ -193,7 +193,7 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
   min-height: 44px;
   padding: var(--space-1) var(--space-2);
   border: 0;
@@ -201,6 +201,10 @@
   background: transparent;
   color: inherit;
   text-align: left;
+}
+.result > i {
+  width: 8px;
+  height: 8px;
 }
 .result:hover,
 .result:focus-visible {
@@ -282,6 +286,13 @@
     max-height: calc(100dvh - 236px) !important;
     transform: none !important;
   }
+  .detail {
+    border-radius: var(--radius-xl);
+  }
+  .detail-header .location-back {
+    min-height: 32px;
+    margin-block: calc((var(--header-line) - 32px) / 2);
+  }
   .eyebrow {
     font-size: 13px;
     line-height: 18px;
@@ -294,7 +305,9 @@
     font-size: 13px;
     line-height: 18px;
   }
-  .detail a,
+  .detail a {
+    font-size: 14px;
+  }
   .location-back,
   .location-pages,
   .location-label {
@@ -302,12 +315,21 @@
   }
   .location-pages button,
   .location-records > button {
-    height: 34px;
-    font-size: 13.5px;
+    height: 36px;
+    font-size: 14px;
   }
   .location-records .location-address {
-    font-size: 16.5px;
+    font-size: 17px;
     line-height: 23px;
+  }
+  .result {
+    min-height: 50px;
+    gap: 12px;
+    padding: 6px 8px;
+  }
+  .result > i {
+    width: 9px;
+    height: 9px;
   }
   .result-name {
     font-size: 15.5px;

@@ -418,10 +418,10 @@
     width: auto;
     max-height: calc(100dvh - 236px);
     overflow-y: auto;
-    padding: 16px;
-    font-size: 14.5px;
-    line-height: 20px;
     border-radius: var(--radius-xl);
+  }
+  .station-top {
+    min-height: var(--header-line);
   }
   .station h3 {
     font-size: 18px;

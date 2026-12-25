@@ -112,6 +112,41 @@
 }
 
 @media (max-width: 760px) {
+  /* Unified mobile popup surface: consistent padding, type scale, and X button placement across all map popups. */
+  .surface {
+    --header-line: 20px;
+    --close-size: 32px;
+    padding: 16px;
+    font-size: 14.5px;
+    line-height: 20px;
+  }
+  .surface > :is(h2, h3),
+  .title {
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .surface .address {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .surface .close {
+    width: var(--close-size);
+    height: var(--close-size);
+    align-self: start;
+    margin-block: calc((var(--header-line) - var(--close-size)) / 2);
+    margin-inline: auto calc((var(--close-size) - var(--header-line)) / -2);
+  }
+  .surface .close svg {
+    width: 18px;
+    height: 18px;
+  }
+  .top {
+    font-size: 13px;
+  }
+  .top > svg {
+    width: 15px;
+    height: 15px;
+  }
   /* No hover on touch: only pinned cards, in the slot above the playback bar. */
   .card:not(.pinned) {
     display: none;
@@ -123,18 +158,12 @@
     top: auto !important;
     bottom: 122px !important;
     width: auto;
-    padding: 16px;
-    font-size: 14.5px;
-    line-height: 20px;
+    gap: 10px;
     border-radius: var(--radius-xl);
     max-height: calc(100dvh - 236px);
   }
-  .card.pinned .top {
-    font-size: 13px;
-  }
-  .card.pinned .title {
-    font-size: 18px;
-    line-height: 24px;
+  .card.pinned hr {
+    margin: 2px 0;
   }
   .card.pinned .title small {
     font-size: 13.5px;
@@ -150,6 +179,11 @@
   .card.pinned :global(.dn-kv) {
     font-size: 14.5px;
     line-height: 20px;
+  }
+  .card.pinned :global(.dn-btn) {
+    height: 40px;
+    font-size: 14.5px;
+    border-radius: var(--radius-md);
   }
 }
 .swatch {
