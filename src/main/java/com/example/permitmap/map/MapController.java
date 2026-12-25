@@ -53,6 +53,37 @@ public class MapController {
         .body(service.tile(z, x, y, category, date));
   }
 
+  @Operation(
+      summary = "전국 사업장 상호명 검색",
+      description = "상호명으로 사업장을 검색합니다. 검색 전용 MV + 하이브리드 인덱스(2자 접두/3자+ trigram) + Keyset Cursor.")
+  @ApiResponse(responseCode = "400", description = "검색어 2자 미만 또는 잘못된 파라미터", content = @Content)
+  @ApiResponse(responseCode = "503", description = "DB 조회 시간 초과", content = @Content)
+  @GetMapping("/businesses/search")
+  public MapQueryService.SearchResult searchBusinesses(
+      @Parameter(description = "상호명 검색어 (공백 제외 2글자 이상)", example = "스타벅스")
+          @RequestParam("q")
+          String q,
+      @Parameter(description = "폐업 매장 포함 여부 (기본 false)", example = "false")
+          @RequestParam(name = "includeClosed", defaultValue = "false")
+          boolean includeClosed,
+      @Parameter(description = "지역 한정 WGS84 bbox (west,south,east,north)", example = "126.76,37.42,127.18,37.70")
+          @RequestParam(name = "bbox", required = false)
+          String bbox,
+      @Parameter(description = "정렬 기준 경도", example = "127.0276")
+          @RequestParam(name = "lng", required = false)
+          Double lng,
+      @Parameter(description = "정렬 기준 위도", example = "37.4979")
+          @RequestParam(name = "lat", required = false)
+          Double lat,
+      @Parameter(description = "페이지 크기: 1~50", example = "20")
+          @RequestParam(name = "limit", defaultValue = "20")
+          int limit,
+      @Parameter(description = "다음 페이지 Keyset Cursor 토큰")
+          @RequestParam(name = "cursor", required = false)
+          String cursor) {
+    return service.search(q, includeClosed, bbox, lng, lat, limit, cursor);
+  }
+
   @Operation(summary = "전국 지도 사업장 상세 조회", description = "재생 데이터의 ID로 DB 상세 정보를 조회합니다. 샘플 API의 ID와 혼용하지 마세요.")
   @ApiResponse(responseCode = "404", description = "지도에서 조회 가능한 사업장 없음", content = @Content)
   @GetMapping("/businesses/{id}")

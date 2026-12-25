@@ -25,6 +25,7 @@ import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
 import { DataFilterExtension } from "@deck.gl/extensions";
 import type { GeoJSONSource, Map as LibreMap } from "maplibre-gl";
 import type { LoadProgress } from "../../data/nationalPlaybackData";
+import type { Business } from "../../data/business";
 import type { LocationGroup } from "../business/locationGroups";
 import { useDongStatistics } from "../dong/useDongStatistics";
 import { dongClass, dongColor } from "../dong/dongStatistics";
@@ -1663,6 +1664,71 @@ export default function NationalPlayback({
       changeDong,
     ],
   );
+  const searchScopeLabel = reportDongFeature
+    ? reportDongFeature.properties.name
+    : areaFeature
+      ? areaFeature.properties.label
+      : name;
+  const searchScopeBbox = useMemo<[number, number, number, number] | null>(() => {
+    if (reportDongFeature) {
+      return ringBounds(polygonsOf(reportDongFeature.geometry).map(([shell]) => shell));
+    }
+    if (areaFeature) {
+      return areaBounds(areaFeature.geometry);
+    }
+    return selectedRegion ? selectedRegion.bbox : null;
+  }, [reportDongFeature, areaFeature, selectedRegion]);
+  const getMapCenter = useCallback((): [number, number] | null => {
+    if (!map) return null;
+    const c = map.getCenter();
+    return [c.lng, c.lat];
+  }, [map]);
+  // Phase 2 (v2): searchCameraTarget으로 타 시도 전환 이중 이동 억제 + moveend 이후 pinLocation으로 movestart 팝업 닫힘 방지
+  const selectBusinessFromSearch = useCallback(
+    (business: Business) => {
+      setPlaying(false);
+      setCard(null);
+      setPreviewArea(null);
+      setPreviewDong(null);
+      onClearSelection();
+      if (business.longitude == null || business.latitude == null) return;
+      const lng = business.longitude;
+      const lat = business.latitude;
+      if (boundaries?.features.length) {
+        const locate = createPolygonLocator(boundaries.features.map((f) => f.geometry));
+        const targetId = boundaries.features[locate(lng, lat)]?.properties.id;
+        if (targetId && targetId !== regionId) {
+          searchCameraTarget.current = { regionId: targetId, areaCode: null };
+          setHoveredRegionId(null);
+          setArea(null);
+          setReportDongCode(null);
+          selectRegion(targetId);
+          onRegionChange(targetId);
+        }
+      }
+      if (!map) {
+        onSelectLocation([business.id], [lng, lat]);
+        return;
+      }
+      const center = map.getCenter();
+      const targetZoom = Math.max(map.getZoom(), 17);
+      const alreadyAtTarget =
+        Math.abs(center.lng - lng) < 1e-5 &&
+        Math.abs(center.lat - lat) < 1e-5 &&
+        Math.abs(map.getZoom() - targetZoom) < 0.05;
+      if (alreadyAtTarget) {
+        const pt = map.project([lng, lat]);
+        onSelectLocation([business.id], [lng, lat], { x: pt.x, y: pt.y });
+        return;
+      }
+      map.once("moveend", () => {
+        const pt = map.project([lng, lat]);
+        onSelectLocation([business.id], [lng, lat], { x: pt.x, y: pt.y });
+      });
+      map.flyTo({ center: [lng, lat], zoom: targetZoom, duration: 600 });
+    },
+    [boundaries, regionId, selectRegion, onRegionChange, onClearSelection, map, onSelectLocation],
+  );
   const step = (direction: number) => {
     setPlaying(false);
     setMonth(Math.max(min, Math.min(max, currentMonth + direction * (unit || 1))));
@@ -1853,6 +1919,10 @@ export default function NationalPlayback({
           onDongChange={changeDong}
           onDongPreview={setPreviewDong}
           onSelectPlace={selectPlaceFromSearch}
+          searchScopeLabel={searchScopeLabel}
+          searchScopeBbox={searchScopeBbox}
+          getMapCenter={getMapCenter}
+          onSelectBusiness={selectBusinessFromSearch}
         />
         <MobileQuickActions
           activeCount={activeLayerCount}

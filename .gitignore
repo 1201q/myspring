@@ -43,6 +43,7 @@ out/
 
 
 /data/
+/docs/portfolio/
 
 ### Python data collection helpers ###
 __pycache__/

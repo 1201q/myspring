@@ -153,3 +153,39 @@ export const located = (b: Business) =>
 
 export const fetchBusiness = (id: number, signal: AbortSignal) =>
   fetchJson<Business>(`/api/v1/map/businesses/${id}`, { signal, error: "상세 조회 실패" });
+
+export type BusinessSearchResult = {
+  items: Business[];
+  limit: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+  elapsedMs: number;
+};
+
+export function searchBusinesses(params: {
+  q: string;
+  includeClosed: boolean;
+  bbox?: [number, number, number, number] | null;
+  lng?: number | null;
+  lat?: number | null;
+  limit?: number;
+  cursor?: string | null;
+  signal?: AbortSignal;
+}) {
+  const qs = new URLSearchParams();
+  qs.set("q", params.q);
+  if (params.includeClosed) qs.set("includeClosed", "true");
+  if (params.bbox) qs.set("bbox", params.bbox.map((v) => v.toFixed(5)).join(","));
+  if (params.lng != null && params.lat != null) {
+    qs.set("lng", params.lng.toFixed(5));
+    qs.set("lat", params.lat.toFixed(5));
+  }
+  qs.set("limit", String(params.limit ?? 20));
+  if (params.cursor) qs.set("cursor", params.cursor);
+  const controller = params.signal ? null : new AbortController();
+  return fetchJson<BusinessSearchResult>(`/api/v1/map/businesses/search?${qs.toString()}`, {
+    signal: params.signal ?? controller!.signal,
+    timeout: 8000,
+    error: "가게 검색에 실패했습니다.",
+  });
+}
