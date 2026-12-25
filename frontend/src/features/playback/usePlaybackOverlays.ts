@@ -6,32 +6,9 @@ import { areaFillAnchor } from "../areaLayers";
 export const AREA_HIGHLIGHTS = "playback-area-highlights";
 export const DONG_BACKGROUND = "playback-dong-background";
 export const DONG_BORDER = "playback-dong-border";
-function installGridOverlay(map: LibreMap) {
-  // deck.gl 9.4 reads transform.height when MapLibre supplies clip planes.
-  // MapLibre 6 no longer exposes transform, so derive height from the map canvas.
-  const deckMap = map as LibreMap & { transform?: { readonly height: number } };
-  const addedTransform = deckMap.transform === undefined;
-  if (addedTransform) {
-    deckMap.transform = {
-      get height() {
-        return map.getCanvas().clientHeight;
-      },
-    };
-  }
-  const control = new MapboxOverlay({ interleaved: true, layers: [] });
-  map.addControl(control);
-  return {
-    control,
-    remove: () => {
-      map.removeControl(control);
-      if (addedTransform) delete deckMap.transform;
-    },
-  };
-}
 
 export function usePlaybackOverlays(map: LibreMap | null) {
   const overlay = useRef<MapboxOverlay | null>(null);
-  const gridOverlay = useRef<MapboxOverlay | null>(null);
   useEffect(() => {
     if (!map) return;
     let viewportWidth = 0;
@@ -79,11 +56,7 @@ export function usePlaybackOverlays(map: LibreMap | null) {
       { id: DONG_BORDER, source: DONG_BACKGROUND, type: "line", paint: { "line-width": 0.7 } },
       before,
     );
-    const grid = installGridOverlay(map);
-    gridOverlay.current = grid.control;
     return () => {
-      gridOverlay.current = null;
-      grid.remove();
       for (const id of [DONG_BORDER, DONG_BACKGROUND, AREA_HIGHLIGHTS]) {
         if (map.getLayer(id)) map.removeLayer(id);
       }
@@ -93,5 +66,5 @@ export function usePlaybackOverlays(map: LibreMap | null) {
     };
   }, [map]);
 
-  return { overlay, gridOverlay };
+  return { overlay };
 }

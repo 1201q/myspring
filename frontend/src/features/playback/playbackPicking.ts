@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { MapboxOverlay, MapboxOverlayProps } from "@deck.gl/mapbox";
+import type { MapboxOverlayProps } from "@deck.gl/mapbox";
 import type { Feature, Polygon, MultiPolygon } from "geojson";
 import type { RegionProperties } from "../../data/regionBoundaries";
 import type { SigunguProperties } from "../../data/sigungu";
@@ -10,7 +10,12 @@ import type { PlaceCard } from "./placeLayers";
 import { locationAt } from "./playbackPoints.ts";
 import { hasMarketAt } from "../areaLayers.ts";
 import { hasRidershipAt } from "../subway/ridershipLayers.ts";
-import { SGIS_GRID_SCALES, type SgisMetric, type SgisGridScale } from "../sgis/sgisGrid.ts";
+import {
+  pickSgisCell,
+  SGIS_GRID_SCALES,
+  type SgisMetric,
+  type SgisGridScale,
+} from "../sgis/sgisGrid.ts";
 import type { Map as LibreMap } from "maplibre-gl";
 import { hasCultureFacilityAt } from "../culture/cultureLayers.ts";
 import { hasHospitalAt } from "../hospitals/hospitalLayers.ts";
@@ -47,7 +52,7 @@ type Options = {
   dongCode?: string | null;
   data: Dataset | null;
   locations: Map<string, LocationGroup>;
-  grid: MapboxOverlay | null;
+  sgisActive: boolean;
   sgisMetric: SgisMetric;
   sgisMeters: SgisGridScale;
   sgisYear: number | null;
@@ -67,7 +72,7 @@ export function playbackPicking({
   dongCode = null,
   data,
   locations,
-  grid,
+  sgisActive,
   sgisMetric,
   sgisMeters,
   sgisYear,
@@ -142,20 +147,16 @@ export function playbackPicking({
             point,
             pinned: false,
           };
-        } else if (!info.picked && grid) {
-          const cell = grid.pickObject({
-            x: info.x,
-            y: info.y,
-            layerIds: ["sgis-grid"],
-          })?.object;
+        } else if (!info.picked && sgisActive && map) {
+          const cell = pickSgisCell(map, info.x, info.y, sgisMetric, sgisYear);
           if (cell)
             place = {
               kind: "grid",
               metric: sgisMetric,
-              value: cell.properties.value,
-              population: cell.properties.population,
-              workers: cell.properties.workers,
-              businesses: cell.properties.businesses,
+              value: cell.value,
+              population: cell.population,
+              workers: cell.workers,
+              businesses: cell.businesses,
               label: SGIS_GRID_SCALES[sgisMeters].label,
               year: sgisYear,
               point,

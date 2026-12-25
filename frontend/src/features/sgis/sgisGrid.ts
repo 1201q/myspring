@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { GeoJsonLayer } from "@deck.gl/layers";
+import { useEffect, useMemo, useState } from "react";
 import type { Color } from "@deck.gl/core";
-import type { FeatureCollection, Polygon, Position } from "geojson";
-import type { Map as LibreMap } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  Map as LibreMap,
+  MapSourceDataEvent,
+} from "maplibre-gl";
 import { formatCount } from "../../lib/format.ts";
+import { ensurePmtilesProtocol, pmtilesSourceUrl } from "../../lib/pmtilesProtocol.ts";
 import type { MapPalette } from "../../lib/theme";
 import { statClasses } from "../../lib/theme.ts";
 
@@ -14,10 +18,13 @@ export type SgisProperties = {
   workers?: number | null;
   businesses?: number | null;
 };
-type Census = FeatureCollection<Polygon, SgisProperties>;
 type CensusIndex = { years: number[]; boundaryDate?: string };
+
 const censusBase = `${import.meta.env?.BASE_URL ?? "/"}data/sgis-census/`;
-const economyBase = `${censusBase}economy/`;
+const PMTILES_PATH = "/data/sgis-census/sgis-census.pmtiles";
+
+export const SGIS_FILL_LAYER = "sgis-grid-fill";
+export const SGIS_LINE_LAYER = "sgis-grid-line";
 
 export const SGIS_METRICS: Record<
   SgisMetric,
@@ -30,11 +37,21 @@ export const SGIS_METRICS: Record<
 };
 
 export const SGIS_GRID_SCALES = {
-  100: { label: "100m", minZoom: 0, bins: [0, 1, 80, 250, 500, 800] },
+  100: { label: "100m", minZoom: 12, bins: [0, 1, 80, 250, 500, 800] },
   500: { label: "500m", minZoom: 9, bins: [0, 1, 250, 1500, 4500, 9000] },
   1000: { label: "1km", minZoom: 0, bins: [0, 1, 500, 5000, 15000, 30000] },
 };
 export type SgisGridScale = keyof typeof SGIS_GRID_SCALES;
+
+const SOURCE_BY_METERS: Record<
+  SgisGridScale,
+  { sourceId: string; sourceLayer: string; minzoom: number; maxzoom: number }
+> = {
+  1000: { sourceId: "sgis-grid-1000", sourceLayer: "grid_1000", minzoom: 5, maxzoom: 8 },
+  500: { sourceId: "sgis-grid-500", sourceLayer: "grid_500", minzoom: 9, maxzoom: 11 },
+  100: { sourceId: "sgis-grid-100", sourceLayer: "grid_100", minzoom: 12, maxzoom: 12 },
+};
+export const SGIS_SOURCES = new Set(Object.values(SOURCE_BY_METERS).map((s) => s.sourceId));
 
 const ECONOMY_BINS: Record<"workers" | "businesses", Record<SgisGridScale, number[]>> = {
   workers: {
@@ -52,16 +69,7 @@ const ECONOMY_BINS: Record<"workers" | "businesses", Record<SgisGridScale, numbe
 export const JOB_RATIO_THRESHOLDS = [0.25, 0.5, 0.8, 1.25, 2.5, 5] as const;
 
 const GRID_FILL_ALPHA = 128;
-type Bounds = [west: number, south: number, east: number, north: number];
-type District = { code: string; bounds: Bounds };
-type Tile = [id: string, ...bounds: Bounds];
-type PopTileRows = [corners: Position[], population: (number | null)[]][];
-type EcoTileRows = [
-  corners: Position[],
-  workers: (number | null)[],
-  businesses: (number | null)[],
-][];
-const TILE_CACHE_LIMIT = 64;
+let cachedIndex: CensusIndex | null = null;
 
 export function jobRatioValue(workers: number | null, population: number | null): number | null {
   const hasWorkers = workers !== null && workers > 0;
@@ -120,451 +128,316 @@ export function sgisColors(
       palette.dong[3],
       palette.stat[1],
       palette.stat[2],
-      palette.stat[4],
-    ].map((color) => [...color, GRID_FILL_ALPHA]);
+      palette.stat[3],
+    ].map(([r, g, b]) => [r, g, b, GRID_FILL_ALPHA]);
   }
   const bins = sgisBins(metric, meters);
-  return statClasses(bins.length, palette.stat).map((color) => [...color, GRID_FILL_ALPHA]);
+  return [
+    [...palette.dong[3], 40],
+    ...statClasses(bins.length - 1, palette.stat).map(
+      ([r, g, b]): Color => [r, g, b, GRID_FILL_ALPHA],
+    ),
+  ];
 }
 
-async function loadJson(url: string, signal: AbortSignal) {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(String(response.status));
-  if (url.endsWith(".gzip")) {
-    if (!response.body) throw new Error("Missing SGIS response body");
-    return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+function colorRgba(c: Color, fillOpacity: number): string {
+  const a = c[3] ?? 255;
+  const alpha = a <= 40 ? +(a / 255).toFixed(3) : +fillOpacity.toFixed(3);
+  return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})`;
+}
+
+function buildFillExpression(
+  metric: SgisMetric,
+  meters: SgisGridScale,
+  year: number,
+  palette: MapPalette,
+  fillOpacity: number,
+): ExpressionSpecification {
+  const yy = String(year).slice(2);
+  const colors = sgisColors(metric, meters, palette).map((c) => colorRgba(c, fillOpacity));
+  if (metric === "jobRatio") {
+    const wProp = `w${yy}`;
+    const pProp = `p${yy}`;
+    return [
+      "case",
+      ["all", [">", ["coalesce", ["get", wProp], 0], 0], ["<=", ["coalesce", ["get", pProp], 0], 0]],
+      colors[6],
+      ["all", ["<=", ["coalesce", ["get", wProp], 0], 0], [">", ["coalesce", ["get", pProp], 0], 0]],
+      colors[0],
+      [
+        "step",
+        ["/", ["number", ["get", wProp]], ["number", ["get", pProp]]],
+        colors[0],
+        ...JOB_RATIO_THRESHOLDS.flatMap((t, i) => [t, colors[i + 1]]),
+      ],
+    ];
   }
-  return response.json();
+  const prop = metric === "population" ? `p${yy}` : metric === "workers" ? `w${yy}` : `b${yy}`;
+  const bins = sgisBins(metric, meters);
+  return [
+    "step",
+    ["number", ["get", prop]],
+    colors[0],
+    ...bins.slice(1).flatMap((min, i) => [min, colors[i + 1]]),
+  ];
 }
 
-function cornerKey(corners: Position[]): string {
-  return `${corners[0][0]},${corners[0][1]}`;
+function buildFilter(
+  regionId: string,
+  areaCode: string | null,
+  metric: SgisMetric,
+  year: number,
+): FilterSpecification {
+  const yy = String(year).slice(2);
+  const adminFilter: FilterSpecification = areaCode
+    ? ["any", ["==", ["get", "a"], areaCode], ["==", ["get", "p"], areaCode]]
+    : ["==", ["get", "r"], regionId];
+  const metricFilter: FilterSpecification =
+    metric === "jobRatio"
+      ? [
+          "any",
+          [">", ["coalesce", ["get", `w${yy}`], 0], 0],
+          [">", ["coalesce", ["get", `p${yy}`], 0], 0],
+        ]
+      : [
+          "has",
+          metric === "population" ? `p${yy}` : metric === "workers" ? `w${yy}` : `b${yy}`,
+        ];
+  return ["all", adminFilter, metricFilter];
 }
 
-function inDistrict(corners: Position[], district: District | null): boolean {
-  if (!district) return true;
-  const [west, south, east, north] = district.bounds;
-  return !(
-    corners.every(([x]) => x < west) ||
-    corners.every(([x]) => x > east) ||
-    corners.every(([, y]) => y < south) ||
-    corners.every(([, y]) => y > north)
-  );
-}
-
-function visibleTileIds(
-  tiles: Tile[] | undefined,
-  bounds: Bounds,
-  fineDistrict: District | null,
-): string | null {
-  if (!tiles) return null;
-  let [west, south, east, north] = bounds;
-  if (fineDistrict) {
-    const [left, bottom, right, top] = fineDistrict.bounds;
-    west = Math.max(west, left);
-    south = Math.max(south, bottom);
-    east = Math.min(east, right);
-    north = Math.min(north, top);
-  }
-  return tiles
-    .filter(
-      ([, left, bottom, right, top]) =>
-        west <= east &&
-        south <= north &&
-        left <= east &&
-        right >= west &&
-        bottom <= north &&
-        top >= south,
-    )
-    .map(([id]) => id)
-    .join(",");
-}
-
-async function fetchTiles<T>(
-  directory: string,
-  tileIds: string,
-  cache: Map<string, T>,
-  signal: AbortSignal,
-): Promise<T[]> {
-  const ids = tileIds ? tileIds.split(",") : [];
-  const entries = await Promise.all(
-    ids.map(async (id) => {
-      const url = `${directory}${id}.json.gzip`;
-      const cached = cache.get(url);
-      const rows: T = cached ?? (await loadJson(url, signal));
-      return [url, rows] as const;
-    }),
-  );
-  if (!signal.aborted) {
-    for (const [url, rows] of entries) {
-      cache.delete(url);
-      cache.set(url, rows);
-    }
-    while (cache.size > TILE_CACHE_LIMIT) {
-      const oldest = cache.keys().next();
-      if (oldest.done) break;
-      cache.delete(oldest.value);
-    }
-  }
-  return entries.map(([, rows]) => rows);
+export function pickSgisCell(
+  map: LibreMap,
+  x: number,
+  y: number,
+  metric: SgisMetric,
+  year: number | null,
+): SgisProperties | null {
+  if (year === null || !map.getLayer(SGIS_FILL_LAYER)) return null;
+  const hit = map.queryRenderedFeatures([x, y], { layers: [SGIS_FILL_LAYER] })[0];
+  if (!hit?.properties) return null;
+  const yy = String(year).slice(2);
+  const rawP = hit.properties[`p${yy}`];
+  const rawW = hit.properties[`w${yy}`];
+  const rawB = hit.properties[`b${yy}`];
+  const population = typeof rawP === "number" ? rawP : null;
+  const workers = typeof rawW === "number" ? rawW : null;
+  const businesses = typeof rawB === "number" ? rawB : null;
+  const value =
+    metric === "population"
+      ? population
+      : metric === "workers"
+        ? workers
+        : metric === "businesses"
+          ? businesses
+          : jobRatioValue(workers, population);
+  if (value === null) return null;
+  return { value, population, workers, businesses };
 }
 
 export function useSgisGrid(
   enabled: boolean,
   map: LibreMap | null,
   playbackYear: number,
-  district: District | null,
+  regionId: string,
+  areaCode: string | null,
+  palette: MapPalette,
+  beforeId: string,
+  muted: boolean,
+  fillOpacity = 0.75,
 ) {
   const [metric, setMetric] = useState<SgisMetric>("population");
-  const [popIndex, setPopIndex] = useState<CensusIndex | null>(null);
-  const [ecoIndex, setEcoIndex] = useState<CensusIndex | null>(null);
+  const [indexData, setIndexData] = useState<CensusIndex | null>(() => cachedIndex);
   const [scaleChoice, setScaleChoice] = useState<{
     districtCode: string | null;
     meters: SgisGridScale;
   } | null>(null);
-  const districtCode = district?.code ?? null;
-  const meters =
-    scaleChoice?.districtCode === districtCode ? scaleChoice.meters : district ? 100 : 1000;
-  const fineDistrict = meters === 100 ? district : null;
-  const [viewport, setViewport] = useState<{ map: LibreMap; zoom: number; bounds: Bounds } | null>(
-    null,
-  );
-  const [popManifest, setPopManifest] = useState<{ meters: SgisGridScale; tiles: Tile[] } | null>(
-    null,
-  );
-  const [ecoManifest, setEcoManifest] = useState<{ meters: SgisGridScale; tiles: Tile[] } | null>(
-    null,
-  );
-  const [loaded, setLoaded] = useState<{ key: string; scope: string; grid: Census } | null>(null);
-  const popCorners = useRef<Position[][] | null>(null);
-  const ecoCorners = useRef<Position[][] | null>(null);
-  const popTileCache = useRef(new Map<string, PopTileRows>());
-  const ecoTileCache = useRef(new Map<string, EcoTileRows>());
+  const [zoom, setZoom] = useState<number | null>(() => (map ? map.getZoom() : null));
+  const [tileState, setTileState] = useState<{ key: string; ready: boolean } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const needsPop = metric === "population" || metric === "jobRatio";
-  const needsEco = metric === "workers" || metric === "businesses" || metric === "jobRatio";
+  const meters: SgisGridScale =
+    scaleChoice?.districtCode === areaCode ? scaleChoice.meters : areaCode ? 100 : 1000;
+  const minZoom = SGIS_GRID_SCALES[meters].minZoom;
+  const zoomRequired = minZoom > 0 && zoom !== null && zoom < minZoom;
 
-  const years =
-    needsPop && needsEco
-      ? popIndex && ecoIndex
-        ? popIndex.years.filter((y) => ecoIndex.years.includes(y))
-        : null
-      : needsEco
-        ? (ecoIndex?.years ?? null)
-        : (popIndex?.years ?? null);
+  const years = indexData?.years ?? null;
   const latestYear = years?.length ? Math.max(...years) : null;
   const requestedYear = latestYear === null ? null : Math.min(playbackYear, latestYear);
   const year = requestedYear !== null && years?.includes(requestedYear) ? requestedYear : null;
-  const minZoom = SGIS_GRID_SCALES[meters].minZoom;
-  const fineGrid = meters !== 1000;
-  const currentViewport = viewport && viewport.map === map ? viewport : null;
-  const zoomRequired = fineGrid && currentViewport !== null && currentViewport.zoom < minZoom;
 
-  const popGridDir = `${censusBase}grid-${meters}m/`;
-  const ecoGridDir = `${economyBase}grid-${meters}m/`;
-
-  const popTileIds =
-    fineGrid && needsPop && currentViewport && popManifest?.meters === meters && !zoomRequired
-      ? visibleTileIds(popManifest.tiles, currentViewport.bounds, fineDistrict)
-      : null;
-  const ecoTileIds =
-    fineGrid && needsEco && currentViewport && ecoManifest?.meters === meters && !zoomRequired
-      ? visibleTileIds(ecoManifest.tiles, currentViewport.bounds, fineDistrict)
-      : null;
-
-  const tilesReady =
-    !fineGrid || ((!needsPop || popTileIds !== null) && (!needsEco || ecoTileIds !== null));
-  const scope = `${metric}/${year}/${meters}/${fineGrid ? (districtCode ?? "") : ""}`;
-  const key = `${scope}/${popTileIds ?? ""}|${ecoTileIds ?? ""}`;
-  const loadedKey = loaded?.key;
-  const grid =
-    enabled && !zoomRequired && tilesReady && loaded?.scope === scope ? loaded.grid : null;
-
+  // Load 72B index.json once
   useEffect(() => {
-    if (!enabled || !fineGrid || !map) return;
-    const update = () => {
-      const bounds = map.getBounds();
-      setViewport({
-        map,
-        zoom: map.getZoom(),
-        bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
-      });
-    };
-    update();
-    map.on("moveend", update);
-    map.on("resize", update);
-    return () => {
-      map.off("moveend", update);
-      map.off("resize", update);
-    };
-  }, [enabled, fineGrid, map]);
-
-  useEffect(() => {
-    if (!enabled || !needsPop || popIndex !== null) return;
+    if (!enabled || indexData !== null) return;
     const controller = new AbortController();
-    void loadJson(`${censusBase}index.json`, controller.signal)
-      .then((index) => {
-        if (!Array.isArray(index.years) || !index.years.every(Number.isInteger))
+    fetch(`${censusBase}index.json`, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load SGIS index");
+        return res.json() as Promise<CensusIndex>;
+      })
+      .then((idx) => {
+        if (!Array.isArray(idx.years) || !idx.years.every(Number.isInteger)) {
           throw new Error("Invalid SGIS index");
-        if (!controller.signal.aborted) setPopIndex(index);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
-  }, [enabled, needsPop, popIndex, attempt]);
-
-  useEffect(() => {
-    if (!enabled || !needsEco || ecoIndex !== null) return;
-    const controller = new AbortController();
-    void loadJson(`${economyBase}index.json`, controller.signal)
-      .then((index) => {
-        if (!Array.isArray(index.years) || !index.years.every(Number.isInteger))
-          throw new Error("Invalid SGIS economy index");
-        if (!controller.signal.aborted) setEcoIndex(index);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
-  }, [enabled, needsEco, ecoIndex, attempt]);
-
-  useEffect(() => {
-    if (!enabled || !fineGrid || !needsPop || popManifest?.meters === meters) return;
-    const controller = new AbortController();
-    void loadJson(`${popGridDir}index.json`, controller.signal)
-      .then((tiles: Tile[]) => {
-        if (!Array.isArray(tiles)) throw new Error("Invalid SGIS tile index");
-        if (!controller.signal.aborted) setPopManifest({ meters, tiles });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
-  }, [enabled, fineGrid, needsPop, meters, popGridDir, popManifest, attempt]);
-
-  useEffect(() => {
-    if (!enabled || !fineGrid || !needsEco || ecoManifest?.meters === meters) return;
-    const controller = new AbortController();
-    void loadJson(`${ecoGridDir}index.json`, controller.signal)
-      .then((tiles: Tile[]) => {
-        if (!Array.isArray(tiles)) throw new Error("Invalid SGIS economy tile index");
-        if (!controller.signal.aborted) setEcoManifest({ meters, tiles });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
-  }, [enabled, fineGrid, needsEco, meters, ecoGridDir, ecoManifest, attempt]);
-
-  useEffect(() => {
-    if (!enabled || year === null || loadedKey === key || zoomRequired || !tilesReady) return;
-    const popYearIdx = popIndex?.years.indexOf(year) ?? -1;
-    const ecoYearIdx = ecoIndex?.years.indexOf(year) ?? -1;
-    if ((needsPop && popYearIdx < 0) || (needsEco && ecoYearIdx < 0)) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    async function loadFeatures(): Promise<Census["features"]> {
-      if (metric === "population") {
-        if (fineGrid) {
-          const tiles = await fetchTiles(
-            popGridDir,
-            popTileIds ?? "",
-            popTileCache.current,
-            signal,
-          );
-          return tiles.flatMap((rows) =>
-            rows.flatMap(([corners, series]) => {
-              const value = series[popYearIdx] ?? null;
-              if (value === null || !inDistrict(corners, fineDistrict)) return [];
-              return [cell(corners, { value, population: value })];
-            }),
-          );
         }
-        const [corners, population]: [Position[][], (number | null)[]] = await Promise.all([
-          popCorners.current ?? loadJson(`${censusBase}cells.json.gzip`, signal),
-          loadJson(`${censusBase}grid-${year}.json`, signal),
-        ]);
-        if (corners.length !== population.length) throw new Error("Invalid SGIS grid length");
-        if (!signal.aborted) popCorners.current = corners;
-        return corners.flatMap((points, index) =>
-          population[index] === null
-            ? []
-            : [cell(points, { value: population[index], population: population[index] })],
-        );
-      }
-
-      if (metric === "workers" || metric === "businesses") {
-        if (fineGrid) {
-          const tiles = await fetchTiles(
-            ecoGridDir,
-            ecoTileIds ?? "",
-            ecoTileCache.current,
-            signal,
-          );
-          return tiles.flatMap((rows) =>
-            rows.flatMap(([corners, wSeries, bSeries]) => {
-              const w = wSeries[ecoYearIdx] ?? null;
-              const b = bSeries[ecoYearIdx] ?? null;
-              const value = metric === "workers" ? w : b;
-              if (value === null || !inDistrict(corners, fineDistrict)) return [];
-              return [cell(corners, { value, workers: w, businesses: b })];
-            }),
-          );
+        if (!controller.signal.aborted) {
+          cachedIndex = idx;
+          setError(false);
+          setIndexData(idx);
         }
-        const [corners, workers, businesses]: [Position[][], (number | null)[], (number | null)[]] =
-          await Promise.all([
-            ecoCorners.current ?? loadJson(`${economyBase}cells.json.gzip`, signal),
-            loadJson(`${economyBase}workers-${year}.json`, signal),
-            loadJson(`${economyBase}businesses-${year}.json`, signal),
-          ]);
-        if (corners.length !== workers.length || corners.length !== businesses.length)
-          throw new Error("Invalid SGIS economy grid length");
-        if (!signal.aborted) ecoCorners.current = corners;
-        return corners.flatMap((points, index) => {
-          const w = workers[index];
-          const b = businesses[index];
-          const value = metric === "workers" ? w : b;
-          return value === null ? [] : [cell(points, { value, workers: w, businesses: b })];
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, [enabled, indexData, attempt]);
+
+  // Track map zoom for minZoom gate
+  useEffect(() => {
+    if (!enabled || !map) return;
+    const sync = () => setZoom(map.getZoom());
+    sync();
+    map.on("zoom", sync);
+    map.on("moveend", sync);
+    return () => {
+      map.off("zoom", sync);
+      map.off("moveend", sync);
+    };
+  }, [enabled, map]);
+
+  const active = Boolean(enabled && !zoomRequired && year !== null);
+  const sourceSpec = SOURCE_BY_METERS[meters];
+  const stateKey = `${regionId}/${areaCode ?? "all"}/${meters}/${metric}/${year ?? ""}/${attempt}`;
+
+  const filter = useMemo(
+    () => (year !== null ? buildFilter(regionId, areaCode, metric, year) : null),
+    [regionId, areaCode, metric, year],
+  );
+  const fillColor = useMemo(
+    () =>
+      year !== null ? buildFillExpression(metric, meters, year, palette, fillOpacity) : "transparent",
+    [metric, meters, year, palette, fillOpacity],
+  );
+  const lineColor = `rgba(${palette.dongStroke[0]}, ${palette.dongStroke[1]}, ${palette.dongStroke[2]}, 0.14)`;
+  const layerOpacity = muted ? 0.28 : 1;
+
+  // Mount PMTiles vector sources once while SGIS grid is enabled
+  useEffect(() => {
+    if (!enabled || !map) return;
+    ensurePmtilesProtocol();
+    const tileUrl = `${pmtilesSourceUrl(PMTILES_PATH)}/{z}/{x}/{y}`;
+    for (const spec of Object.values(SOURCE_BY_METERS)) {
+      if (!map.getSource(spec.sourceId)) {
+        map.addSource(spec.sourceId, {
+          type: "vector",
+          tiles: [tileUrl],
+          minzoom: spec.minzoom,
+          maxzoom: spec.maxzoom,
         });
       }
-
-      // jobRatio: join population and economy cells by exact 6-decimal SW corner key.
-      const joined = new Map<
-        string,
-        {
-          corners: Position[];
-          population: number | null;
-          workers: number | null;
-          businesses: number | null;
-        }
-      >();
-      if (fineGrid) {
-        const [pTiles, eTiles] = await Promise.all([
-          fetchTiles(popGridDir, popTileIds ?? "", popTileCache.current, signal),
-          fetchTiles(ecoGridDir, ecoTileIds ?? "", ecoTileCache.current, signal),
-        ]);
-        for (const rows of pTiles) {
-          for (const [corners, series] of rows) {
-            const p = series[popYearIdx] ?? null;
-            if (p === null || !inDistrict(corners, fineDistrict)) continue;
-            joined.set(cornerKey(corners), {
-              corners,
-              population: p,
-              workers: null,
-              businesses: null,
-            });
-          }
-        }
-        for (const rows of eTiles) {
-          for (const [corners, wSeries, bSeries] of rows) {
-            const w = wSeries[ecoYearIdx] ?? null;
-            const b = bSeries[ecoYearIdx] ?? null;
-            if ((w === null && b === null) || !inDistrict(corners, fineDistrict)) continue;
-            const k = cornerKey(corners);
-            const existing = joined.get(k);
-            if (existing) {
-              existing.workers = w;
-              existing.businesses = b;
-            } else {
-              joined.set(k, { corners, population: null, workers: w, businesses: b });
-            }
-          }
-        }
-      } else {
-        const [pCorners, pVals, eCorners, wVals, bVals]: [
-          Position[][],
-          (number | null)[],
-          Position[][],
-          (number | null)[],
-          (number | null)[],
-        ] = await Promise.all([
-          popCorners.current ?? loadJson(`${censusBase}cells.json.gzip`, signal),
-          loadJson(`${censusBase}grid-${year}.json`, signal),
-          ecoCorners.current ?? loadJson(`${economyBase}cells.json.gzip`, signal),
-          loadJson(`${economyBase}workers-${year}.json`, signal),
-          loadJson(`${economyBase}businesses-${year}.json`, signal),
-        ]);
-        if (!signal.aborted) {
-          popCorners.current = pCorners;
-          ecoCorners.current = eCorners;
-        }
-        for (let i = 0; i < pCorners.length; i++) {
-          const p = pVals[i];
-          if (p === null) continue;
-          joined.set(cornerKey(pCorners[i]), {
-            corners: pCorners[i],
-            population: p,
-            workers: null,
-            businesses: null,
-          });
-        }
-        for (let i = 0; i < eCorners.length; i++) {
-          const w = wVals[i];
-          const b = bVals[i];
-          if (w === null && b === null) continue;
-          const k = cornerKey(eCorners[i]);
-          const existing = joined.get(k);
-          if (existing) {
-            existing.workers = w;
-            existing.businesses = b;
-          } else {
-            joined.set(k, { corners: eCorners[i], population: null, workers: w, businesses: b });
-          }
-        }
-      }
-
-      const features: Census["features"] = [];
-      for (const entry of joined.values()) {
-        const ratio = jobRatioValue(entry.workers, entry.population);
-        if (ratio === null) continue;
-        features.push(
-          cell(entry.corners, {
-            value: ratio,
-            population: entry.population,
-            workers: entry.workers,
-            businesses: entry.businesses,
-          }),
-        );
-      }
-      return features;
     }
+    return () => {
+      if (map.getLayer(SGIS_LINE_LAYER)) map.removeLayer(SGIS_LINE_LAYER);
+      if (map.getLayer(SGIS_FILL_LAYER)) map.removeLayer(SGIS_FILL_LAYER);
+      for (const spec of Object.values(SOURCE_BY_METERS)) {
+        if (map.getSource(spec.sourceId)) map.removeSource(spec.sourceId);
+      }
+    };
+  }, [enabled, map, attempt]);
 
-    void loadFeatures()
-      .then((features) => {
-        if (!signal.aborted) {
-          setError(false);
-          setLoaded({ key, scope, grid: { type: "FeatureCollection", features } });
-        }
-      })
-      .catch(() => {
-        if (!signal.aborted) setError(true);
-      });
-    return () => controller.abort();
-  }, [
-    enabled,
-    metric,
-    year,
-    popIndex,
-    ecoIndex,
-    needsPop,
-    needsEco,
-    key,
-    scope,
-    loadedKey,
-    zoomRequired,
-    tilesReady,
-    attempt,
-    fineGrid,
-    fineDistrict,
-    popTileIds,
-    ecoTileIds,
-    popGridDir,
-    ecoGridDir,
-  ]);
+  // Mount/re-mount fill & border layers when scale (`meters`) or `active` changes
+  useEffect(() => {
+    if (!active || !map || !filter || !map.getSource(sourceSpec.sourceId)) {
+      if (map?.getLayer(SGIS_LINE_LAYER)) map.removeLayer(SGIS_LINE_LAYER);
+      if (map?.getLayer(SGIS_FILL_LAYER)) map.removeLayer(SGIS_FILL_LAYER);
+      return;
+    }
+    if (map.getLayer(SGIS_LINE_LAYER)) map.removeLayer(SGIS_LINE_LAYER);
+    if (map.getLayer(SGIS_FILL_LAYER)) map.removeLayer(SGIS_FILL_LAYER);
+
+    const anchor = map.getLayer(beforeId) ? beforeId : undefined;
+    map.addLayer(
+      {
+        id: SGIS_FILL_LAYER,
+        type: "fill",
+        source: sourceSpec.sourceId,
+        "source-layer": sourceSpec.sourceLayer,
+        filter,
+        paint: {
+          "fill-color": fillColor,
+          "fill-opacity": layerOpacity,
+        },
+      },
+      anchor,
+    );
+    map.addLayer(
+      {
+        id: SGIS_LINE_LAYER,
+        type: "line",
+        source: sourceSpec.sourceId,
+        "source-layer": sourceSpec.sourceLayer,
+        filter,
+        paint: {
+          "line-color": lineColor,
+          "line-width": 0.6,
+          "line-opacity": layerOpacity,
+        },
+      },
+      anchor,
+    );
+    return () => {
+      if (map.getLayer(SGIS_LINE_LAYER)) map.removeLayer(SGIS_LINE_LAYER);
+      if (map.getLayer(SGIS_FILL_LAYER)) map.removeLayer(SGIS_FILL_LAYER);
+    };
+    // Style/filter updates are applied in-place below without layer teardown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, map, sourceSpec.sourceId, sourceSpec.sourceLayer, beforeId, attempt]);
+
+  // Fast 0ms in-place updates for year, metric, region/area, palette, opacity
+  useEffect(() => {
+    if (!active || !map || !filter) return;
+    if (map.getLayer(SGIS_FILL_LAYER)) {
+      map.setFilter(SGIS_FILL_LAYER, filter);
+      map.setPaintProperty(SGIS_FILL_LAYER, "fill-color", fillColor);
+      map.setPaintProperty(SGIS_FILL_LAYER, "fill-opacity", layerOpacity);
+    }
+    if (map.getLayer(SGIS_LINE_LAYER)) {
+      map.setFilter(SGIS_LINE_LAYER, filter);
+      map.setPaintProperty(SGIS_LINE_LAYER, "line-color", lineColor);
+      map.setPaintProperty(SGIS_LINE_LAYER, "line-opacity", layerOpacity);
+    }
+  }, [active, map, filter, fillColor, lineColor, layerOpacity]);
+
+  // Track source readiness & errors
+  useEffect(() => {
+    if (!active || !map) return;
+    const checkLoaded = () => {
+      if (map.isSourceLoaded(sourceSpec.sourceId)) {
+        setError(false);
+        setTileState({ key: stateKey, ready: true });
+      }
+    };
+    const onSourceData = (event: MapSourceDataEvent) => {
+      if (event.sourceId === sourceSpec.sourceId && event.isSourceLoaded) {
+        setError(false);
+        setTileState({ key: stateKey, ready: true });
+      }
+    };
+    const onError = (event: object) => {
+      if ("sourceId" in event && event.sourceId === sourceSpec.sourceId) {
+        setError(true);
+      }
+    };
+    checkLoaded();
+    map.on("sourcedata", onSourceData);
+    map.on("error", onError);
+    return () => {
+      map.off("sourcedata", onSourceData);
+      map.off("error", onError);
+    };
+  }, [active, map, sourceSpec.sourceId, stateKey]);
+
+  const ready = active && tileState?.key === stateKey && tileState.ready;
 
   return {
     metric,
@@ -572,15 +445,16 @@ export function useSgisGrid(
       setError(false);
       setMetric(next);
     },
-    grid,
-    zoom: currentViewport?.zoom ?? null,
+    grid: ready ? true : null,
+    active,
+    zoom,
     meters,
-    hasDistrict: district !== null,
+    hasDistrict: areaCode !== null,
     minZoom,
     zoomRequired,
     selectMeters: (value: SgisGridScale) => {
       setError(false);
-      if (value !== 100 || district) setScaleChoice({ districtCode, meters: value });
+      if (value !== 100 || areaCode) setScaleChoice({ districtCode: areaCode, meters: value });
     },
     years,
     year,
@@ -588,53 +462,8 @@ export function useSgisGrid(
     error,
     retry: () => {
       setError(false);
+      setTileState(null);
       setAttempt((value) => value + 1);
     },
   };
-}
-
-function cell(corners: Position[], properties: SgisProperties): Census["features"][number] {
-  return {
-    type: "Feature",
-    properties,
-    geometry: { type: "Polygon", coordinates: [[...corners, corners[0]]] },
-  };
-}
-
-export function sgisGridLayer(
-  grid: Census,
-  metric: SgisMetric,
-  meters: SgisGridScale,
-  palette: MapPalette,
-  beforeId: string,
-  muted: boolean,
-  fillOpacity = 0.75,
-) {
-  const bins = sgisBins(metric, meters);
-  const fillAlpha = Math.round(fillOpacity * 255);
-  const colors = sgisColors(metric, meters, palette).map((c): [number, number, number, number] => {
-    const a = c[3] ?? 255;
-    return [c[0], c[1], c[2], a <= 40 ? a : fillAlpha];
-  });
-  return new GeoJsonLayer<SgisProperties, { beforeId: string }>({
-    id: "sgis-grid",
-    opacity: muted ? 0.28 : 1,
-    beforeId,
-    data: grid,
-    pickable: true,
-    stroked: true,
-    getLineColor: [...palette.dongStroke, 36],
-    getLineWidth: 0.6,
-    lineWidthUnits: "pixels",
-    getFillColor: ({ properties }) =>
-      metric === "jobRatio"
-        ? colors[jobRatioClass(properties.value)]
-        : colors[
-            Math.max(
-              0,
-              bins.findLastIndex((minimum) => properties.value >= minimum),
-            )
-          ],
-    updateTriggers: { getFillColor: [metric, meters, palette, fillOpacity] },
-  });
 }
