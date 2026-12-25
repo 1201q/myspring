@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: '21'
           cache: gradle
       - name: Test blue-green deployment with mocked Docker
