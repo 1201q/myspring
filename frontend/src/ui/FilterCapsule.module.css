@@ -679,6 +679,11 @@
   font-weight: 600;
   color: var(--ink);
 }
+.sb-mark {
+  background: transparent;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
 .sb-biz-closed {
   flex: none;
   font-size: 10px;

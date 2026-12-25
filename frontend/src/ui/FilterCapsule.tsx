@@ -18,6 +18,7 @@ import type { DongBoundaries } from "../features/dong/dongStatistics";
 import { fetchJson } from "../lib/fetchJson";
 import { isFeatureCollection } from "../lib/geo";
 import { formatCount } from "../lib/format";
+import { splitHighlightSegments } from "../lib/highlightMatch";
 import { slidingIndicator } from "../lib/slidingIndicator";
 import { useDismiss } from "../lib/useDismiss";
 import BottomSheet from "./BottomSheet";
@@ -909,8 +910,12 @@ export default function FilterCapsule({
                       <span className={`${styles["sb-place-kind"]} ${styles[`kind-${place.kind}`]}`}>
                         {PLACE_KIND_LABEL[place.kind]}
                       </span>
-                      <span className={styles["sb-place-name"]}>{place.name}</span>
-                      <small className={styles["sb-place-sub"]}>{place.subLabel}</small>
+                      <span className={styles["sb-place-name"]}>
+                        <HighlightText text={place.name} query={trimmedQuery} />
+                      </span>
+                      <small className={styles["sb-place-sub"]}>
+                        <HighlightText text={place.subLabel} query={trimmedQuery} />
+                      </small>
                     </button>
                   ))}
                   {hasMorePlacesInAll && (
@@ -1005,7 +1010,9 @@ export default function FilterCapsule({
                             onClick={() => pickBusinessResult(biz)}
                           >
                             <span className={styles["sb-biz-top"]}>
-                              <span className={styles["sb-biz-name"]}>{biz.name}</span>
+                              <span className={styles["sb-biz-name"]}>
+                                <HighlightText text={biz.name} query={trimmedQuery} />
+                              </span>
                               {isClosed && <span className={styles["sb-biz-closed"]}>폐업</span>}
                               <span className={styles["sb-biz-cat"]}>{cat.primary}</span>
                             </span>
@@ -1149,6 +1156,23 @@ export default function FilterCapsule({
         </BottomSheet>
       )}
     </div>
+  );
+}
+
+function HighlightText({ text, query }: { text: string; query: string }) {
+  const segments = splitHighlightSegments(text, query);
+  return (
+    <>
+      {segments.map((seg, i) =>
+        seg.match ? (
+          <mark key={i} className={styles["sb-mark"]}>
+            {seg.text}
+          </mark>
+        ) : (
+          seg.text
+        ),
+      )}
+    </>
   );
 }
 
