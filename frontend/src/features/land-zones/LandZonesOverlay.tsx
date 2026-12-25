@@ -1,20 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScanLine } from "lucide-react";
 import MapCard from "../../ui/MapCard";
 import { useFillCard } from "../useFillCard";
-import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
-import type { ExpressionSpecification, Map as LibreMap } from "maplibre-gl";
-import { fetchJson } from "../../lib/fetchJson";
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  Map as LibreMap,
+  MapSourceDataEvent,
+} from "maplibre-gl";
+import { ensurePmtilesProtocol, pmtilesSourceUrl } from "../../lib/pmtilesProtocol";
 import type { Theme } from "../../lib/theme";
-import { isFeatureCollection } from "../../lib/geo";
 import { areaFillAnchor } from "../areaLayers";
 import Toast from "../../ui/Toast";
 import { Note, Source, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 
-const SOURCE = "national-land-zones";
+export const LAND_ZONES_SOURCE = "national-land-zones";
 const FILL_LAYER = "national-land-zones-fill";
+const PMTILES_PATH = "/data/land-zones/korea-20261111/land-zones.pmtiles";
 const OPACITY = {
   dark: { normal: 0.3, muted: 0.17 },
   light: { normal: 0.42, muted: 0.24 },
@@ -40,8 +44,6 @@ const FILL: ExpressionSpecification = [
   "transparent",
 ];
 
-type Kind = (typeof KINDS)[number]["key"];
-type Zones = FeatureCollection<Polygon | MultiPolygon, { kind: Kind }>;
 type Props = {
   theme: Theme;
   muted: boolean;
@@ -66,59 +68,80 @@ export default function LandZonesOverlay({
 }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<LoadState | null>(null);
-  const file = `${encodeURIComponent(regionId)}/${encodeURIComponent(areaCode ?? "overview")}.geojson.gz`;
-  const request = `${file}/${attempt}`;
+  const request = `${regionId}/${areaCode ?? "overview"}/${attempt}`;
   const status = load?.request === request ? load.status : "loading";
 
+  const filter = useMemo<FilterSpecification>(() => {
+    if (areaCode) {
+      return ["any", ["==", ["get", "area"], areaCode], ["==", ["get", "parent"], areaCode]];
+    }
+    return ["==", ["get", "region"], regionId];
+  }, [regionId, areaCode]);
+
+  // Mount PMTiles vector source + single `zones` layer once (only re-mounted on retry via `attempt`)
   useEffect(() => {
     if (!map) return;
-    const controller = new AbortController();
-    async function showZones(map: LibreMap) {
-      try {
-        const zones = await fetchJson<Zones>(`/data/land-zones/korea-20261111/${file}?v=2`, {
-          signal: controller.signal,
-          timeout: 15000,
-          gzip: true,
-          error: "용도지역을 불러오지 못했습니다.",
-        });
-        if (controller.signal.aborted) return;
-        if (
-          !isFeatureCollection(zones, ["Polygon", "MultiPolygon"], (p) =>
-            KINDS.some(({ key }) => key === p?.kind),
-          )
-        )
-          throw new Error("용도지역 데이터 형식이 올바르지 않습니다.");
-        if (!zones.features.length) {
-          setLoad({ request, status: "empty" });
-          return;
-        }
-
-        map.addSource(SOURCE, {
-          type: "geojson",
-          data: zones,
-          attribution: `용도지역: <a href="${SOURCE_URL.replace("&", "&amp;")}" target="_blank" rel="noreferrer">국토교통부 · 토지이음</a>`,
-        });
-        map.addLayer(
-          {
-            id: FILL_LAYER,
-            source: SOURCE,
-            type: "fill",
-            paint: { "fill-color": FILL, "fill-opacity": 0 },
-          },
-          areaFillAnchor(map.getStyle().layers),
-        );
-        setLoad({ request, status: "shown" });
-      } catch {
-        if (!controller.signal.aborted) setLoad({ request, status: "failed" });
-      }
+    ensurePmtilesProtocol();
+    const url = pmtilesSourceUrl(PMTILES_PATH);
+    if (!map.getSource(LAND_ZONES_SOURCE)) {
+      map.addSource(LAND_ZONES_SOURCE, {
+        type: "vector",
+        url,
+        attribution: `용도지역: <a href="${SOURCE_URL.replace("&", "&amp;")}" target="_blank" rel="noreferrer">국토교통부 · 토지이음</a>`,
+      });
     }
-    void showZones(map);
+    if (!map.getLayer(FILL_LAYER)) {
+      map.addLayer(
+        {
+          id: FILL_LAYER,
+          source: LAND_ZONES_SOURCE,
+          "source-layer": "zones",
+          type: "fill",
+          filter,
+          paint: { "fill-color": FILL, "fill-opacity": 0 },
+        },
+        areaFillAnchor(map.getStyle().layers),
+      );
+    }
     return () => {
-      controller.abort();
       if (map.getLayer(FILL_LAYER)) map.removeLayer(FILL_LAYER);
-      if (map.getSource(SOURCE)) map.removeSource(SOURCE);
+      if (map.getSource(LAND_ZONES_SOURCE)) map.removeSource(LAND_ZONES_SOURCE);
     };
-  }, [map, file, request]);
+    // `filter` is updated dynamically by the dedicated effect below without re-adding source/layer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, attempt]);
+
+  // Update scope filter & load state cleanly on region/area change
+  useEffect(() => {
+    if (!map) return;
+    if (map.getLayer(FILL_LAYER)) {
+      map.setFilter(FILL_LAYER, filter);
+    }
+
+    const markShown = () => {
+      if (map.isSourceLoaded(LAND_ZONES_SOURCE)) {
+        setLoad({ request, status: "shown" });
+      }
+    };
+    const onSourceData = (event: MapSourceDataEvent) => {
+      if (event.sourceId === LAND_ZONES_SOURCE && event.isSourceLoaded) {
+        setLoad({ request, status: "shown" });
+      }
+    };
+    const onError = (event: object) => {
+      if ("sourceId" in event && event.sourceId === LAND_ZONES_SOURCE) {
+        setLoad({ request, status: "failed" });
+      }
+    };
+
+    markShown();
+    map.on("sourcedata", onSourceData);
+    map.on("error", onError);
+    return () => {
+      map.off("sourcedata", onSourceData);
+      map.off("error", onError);
+    };
+  }, [map, filter, request]);
 
   useEffect(() => {
     if (status === "shown" && map?.getLayer(FILL_LAYER)) {

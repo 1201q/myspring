@@ -2,9 +2,12 @@ import { useState, useRef, useEffect } from "react";
 import * as maplibregl from "maplibre-gl";
 import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { ELEVATION_SOURCE } from "../features/elevation/ElevationOverlay";
+import { LAND_ZONES_SOURCE } from "../features/land-zones/LandZonesOverlay";
+import { ensurePmtilesProtocol } from "../lib/pmtilesProtocol";
 import type { Theme } from "../lib/theme";
 
 maplibregl.setWorkerUrl(mapWorkerUrl);
+ensurePmtilesProtocol();
 
 function applyMapRotation(map: maplibregl.Map, allowRotate: boolean, animateReset: boolean) {
   if (allowRotate) {
@@ -72,7 +75,11 @@ export function useMapInstance(theme: Theme, allowRotate: boolean) {
         if (!disposed) setZoom(instance.getZoom());
       });
       instance.on("error", (event) => {
-        if ("sourceId" in event && event.sourceId === ELEVATION_SOURCE) return;
+        if (
+          "sourceId" in event &&
+          (event.sourceId === ELEVATION_SOURCE || event.sourceId === LAND_ZONES_SOURCE)
+        )
+          return;
         if (!disposed) setMapError("지도 일부를 불러오지 못했습니다. 페이지를 새로고침해주세요.");
       });
     } catch {

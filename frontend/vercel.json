@@ -51,6 +51,15 @@
           "value": "application/gzip"
         }
       ]
+    },
+    {
+      "source": "/data/(.*)\\.pmtiles",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/vnd.pmtiles"
+        }
+      ]
     }
   ]
 }
