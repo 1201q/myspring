@@ -146,6 +146,7 @@ export function writePmTilesArchive({
   center,
   minZoom,
   maxZoom,
+  preCompressed = false,
 }) {
   // 1. Sort by Hilbert TileID ascending
   const indexed = tiles.map((t) => ({
@@ -154,14 +155,14 @@ export function writePmTilesArchive({
   }));
   indexed.sort((a, b) => (a.tileId < b.tileId ? -1 : a.tileId > b.tileId ? 1 : 0));
 
-  // 2. Gzip + deduplicate identical tiles, run-length encode adjacent duplicates
+  // 2. Gzip (unless preCompressed) + deduplicate identical tiles, run-length encode adjacent duplicates
   const hashToSlot = new Map();
   const uniqueBuffers = [];
   let dataOffsetCursor = 0;
   const entries = [];
 
   for (const item of indexed) {
-    const gz = zlib.gzipSync(item.data, { level: 9 });
+    const gz = preCompressed ? item.data : zlib.gzipSync(item.data, { level: 9 });
     const hash = crypto.createHash("sha256").update(gz).digest("base64");
     let slot = hashToSlot.get(hash);
     if (!slot) {

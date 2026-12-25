@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { FeatureCollection, Polygon } from "geojson";
-import type { ExpressionSpecification, GeoJSONSource, Map as LibreMap } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  Map as LibreMap,
+  MapSourceDataEvent,
+} from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
-import { isFeatureCollection } from "../../lib/geo";
+import { ensurePmtilesProtocol, pmtilesSourceUrl } from "../../lib/pmtilesProtocol";
 import { MAP_PALETTE, rgb, statClasses, type Theme } from "../../lib/theme";
 import { DEFAULT_LAYER_STYLES, resolveStatRamp, type StatFillStyle } from "../../ui/layerStyles";
 import { areaFillAnchor } from "../areaLayers";
@@ -16,12 +20,23 @@ import { ClassLegend, Note, Source, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import Toast from "../../ui/Toast";
 
-const SOURCE = "land-price-grid";
 const LAYER = "land-price-grid-fill";
 const SOURCE_URL = "https://www.data.go.kr/data/15048121/fileData.do";
 const BASE = `${import.meta.env.BASE_URL}data/land-price/202601`;
+const PMTILES_PATH = "/data/land-price/202601/land-price.pmtiles";
 const DETAIL_ZOOM = 12;
-const CACHE_LIMIT = 64;
+
+type Meters = 100 | 500 | 1000;
+const SOURCE_BY_METERS: Record<
+  Meters,
+  { sourceId: string; sourceLayer: string; minzoom: number; maxzoom: number }
+> = {
+  1000: { sourceId: "land-price-grid-1000", sourceLayer: "grid_1000", minzoom: 5, maxzoom: 8 },
+  500: { sourceId: "land-price-grid-500", sourceLayer: "grid_500", minzoom: 9, maxzoom: 11 },
+  100: { sourceId: "land-price-grid-100", sourceLayer: "grid_100", minzoom: 12, maxzoom: 12 },
+};
+export const LAND_PRICE_SOURCES = new Set(Object.values(SOURCE_BY_METERS).map((s) => s.sourceId));
+
 // Fixed thresholds in 만원/㎡ keep the same colour across districts and zoom levels.
 const DEFAULT_BANDS = [0, 1, 5, 20, 70, 200, 400, 800];
 const SEOUL_BANDS = [0, 30, 100, 250, 400, 650, 1000, 1500];
@@ -38,14 +53,10 @@ function priceScale(theme: Theme, bands: number[], style: StatFillStyle) {
   return { colors, fill, bands, breaks };
 }
 
-type PriceGrid = FeatureCollection<Polygon, { price: number }>;
-type Bounds = [west: number, south: number, east: number, north: number];
-type Tile = [id: string, ...bounds: Bounds];
-type Meters = 100 | 500 | 1000;
-type TileIndex = Partial<Record<Meters, Tile[]>>;
 type Coverage = { areas: string[]; covered?: number; total: number };
 type Catalog = { reference: string; regions: Record<string, Coverage> };
-type Scope = { reference: string; tiles: TileIndex | null; coverage?: Coverage };
+type Scope = { reference: string; available: boolean; coverage?: Coverage };
+let cachedCatalog: Catalog | null = null;
 type Props = {
   muted: boolean;
   pointActive: boolean;
@@ -56,7 +67,6 @@ type Props = {
   areaCode: string | null;
   layerStyle?: StatFillStyle;
 };
-const EMPTY_GRID: PriceGrid = { type: "FeatureCollection", features: [] };
 const LOAD_ERROR = "공시지가를 불러오지 못했습니다.";
 
 export default function LandPriceOverlay({
@@ -77,164 +87,164 @@ export default function LandPriceOverlay({
   const baseOpacity = layerStyle.opacity;
   const opacity = muted ? baseOpacity * 0.55 : baseOpacity;
   const [attempt, setAttempt] = useState(0);
-  const [scope, setScope] = useState<Scope | null>(null);
+  const [catalog, setCatalog] = useState<Catalog | null>(() => cachedCatalog);
   const [indexFailed, setIndexFailed] = useState(false);
-  const [viewport, setViewport] = useState<{ bounds: Bounds; zoom: number } | null>(null);
-  const [loaded, setLoaded] = useState<{ key: string; meters: Meters; grid: PriceGrid } | null>(
+  const [isDetailZoom, setIsDetailZoom] = useState(() => (map ? map.getZoom() >= DETAIL_ZOOM : false));
+  const [tileStatus, setTileStatus] = useState<{ key: string; state: "shown" | "failed" } | null>(
     null,
   );
-  const [failed, setFailed] = useState<string | null>(null);
-  const cache = useRef(new Map<string, PriceGrid>());
-  const directory = `${BASE}/${encodeURIComponent(regionId)}/${encodeURIComponent(areaCode ?? "overview")}`;
-  const meters = areaCode ? (viewport && viewport.zoom >= DETAIL_ZOOM ? 100 : 500) : 1000;
-  const bounds = viewport?.bounds;
-  const visible =
-    bounds &&
-    scope?.tiles?.[meters]
-      ?.filter(
-        ([, left, bottom, right, top]) =>
-          left <= bounds[2] && right >= bounds[0] && bottom <= bounds[3] && top >= bounds[1],
-      )
-      .map(([id]) => id)
-      .join(",");
-  const key = `${meters}/${visible ?? ""}`;
-  const grid = loaded?.meters === meters ? loaded.grid : EMPTY_GRID;
-  const hasTiles = scope?.tiles != null;
-  const missing = scope !== null && scope.tiles === null;
-  const loading = !missing && !indexFailed && failed !== key && loaded?.key !== key;
-  const coverage = scope?.coverage;
-  const covered = coverage?.covered ?? coverage?.areas.length ?? 0;
 
+  // Load lightweight 2.9KB catalog once for reference date & coverage metadata
   useEffect(() => {
-    if (scope) return;
+    if (catalog) return;
     const controller = new AbortController();
-    const options = { signal: controller.signal, timeout: 15000, error: LOAD_ERROR };
-    async function loadIndex() {
-      try {
-        const catalog = await fetchJson<Catalog>(`${BASE}/index.json`, options);
-        const coverage = catalog.regions[regionId];
-        const available = coverage && (areaCode === null || coverage.areas.includes(areaCode));
-        const tiles = available
-          ? await fetchJson<TileIndex>(`${directory}/index.json`, options)
-          : null;
-        if (!controller.signal.aborted) setScope({ reference: catalog.reference, tiles, coverage });
-      } catch {
+    fetchJson<Catalog>(`${BASE}/index.json`, {
+      signal: controller.signal,
+      timeout: 15000,
+      error: LOAD_ERROR,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          cachedCatalog = data;
+          setIndexFailed(false);
+          setCatalog(data);
+        }
+      })
+      .catch(() => {
         if (!controller.signal.aborted) setIndexFailed(true);
-      }
-    }
-    void loadIndex();
+      });
     return () => controller.abort();
-  }, [scope, attempt, regionId, areaCode, directory]);
+  }, [catalog, attempt]);
 
+  const scope = useMemo<Scope | null>(() => {
+    if (!catalog) return null;
+    const coverage = catalog.regions[regionId];
+    const available = Boolean(coverage && (areaCode === null || coverage.areas.includes(areaCode)));
+    return { reference: catalog.reference, available, coverage };
+  }, [catalog, regionId, areaCode]);
+
+  // Track zoom threshold (12) for 500m vs 100m grid switching
   useEffect(() => {
     if (!map) return;
-    const update = () => {
-      const bounds = map.getBounds();
-      setViewport({
-        zoom: map.getZoom(),
-        bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
-      });
-    };
-    update();
-    map.on("moveend", update);
-    map.on("resize", update);
+    const sync = () => setIsDetailZoom(map.getZoom() >= DETAIL_ZOOM);
+    sync();
+    map.on("zoom", sync);
+    map.on("moveend", sync);
     return () => {
-      map.off("moveend", update);
-      map.off("resize", update);
+      map.off("zoom", sync);
+      map.off("moveend", sync);
     };
   }, [map]);
 
-  useEffect(() => {
-    if (visible === undefined || loaded?.key === key) return;
-    const controller = new AbortController();
-    const entries = cache.current;
+  const meters: Meters = areaCode ? (isDetailZoom ? 100 : 500) : 1000;
+  const sourceSpec = SOURCE_BY_METERS[meters];
+  const hasTiles = Boolean(scope?.available);
+  const missing = scope !== null && !scope.available;
+  const key = `${regionId}/${areaCode ?? "overview"}/${meters}/${attempt}`;
+  const status = tileStatus?.key === key ? tileStatus.state : "loading";
+  const loading = !missing && !indexFailed && status === "loading";
+  const coverage = scope?.coverage;
+  const covered = coverage?.covered ?? coverage?.areas.length ?? 0;
 
-    async function loadTiles() {
-      try {
-        const ids = visible ? visible.split(",") : [];
-        const tiles = await Promise.all(
-          ids.map(async (id) => {
-            const tile =
-              entries.get(id) ??
-              (await fetchJson<PriceGrid>(`${directory}/${id}.geojson.gz`, {
-                signal: controller.signal,
-                timeout: 15000,
-                gzip: true,
-                error: LOAD_ERROR,
-              }));
-            if (
-              !isFeatureCollection(
-                tile,
-                ["Polygon"],
-                (p) => !!p && Number.isFinite(p.price) && p.price > 0,
-              )
-            ) {
-              throw new Error("공시지가 격자 형식이 올바르지 않습니다.");
-            }
-            return tile;
-          }),
-        );
-        if (controller.signal.aborted) return;
-        ids.forEach((id, index) => {
-          entries.delete(id);
-          entries.set(id, tiles[index]);
-        });
-        for (const id of entries.keys()) {
-          if (entries.size <= CACHE_LIMIT) break;
-          entries.delete(id);
-        }
-        setFailed(null);
-        setLoaded({
-          key,
-          meters,
-          grid: { type: "FeatureCollection", features: tiles.flatMap((tile) => tile.features) },
-        });
-      } catch {
-        if (!controller.signal.aborted) setFailed(key);
-      }
+  const filter = useMemo<FilterSpecification>(() => {
+    if (areaCode) {
+      return ["any", ["==", ["get", "area"], areaCode], ["==", ["get", "parent"], areaCode]];
     }
-    void loadTiles();
-    return () => controller.abort();
-  }, [attempt, directory, key, loaded?.key, meters, visible]);
+    return ["==", ["get", "region"], regionId];
+  }, [regionId, areaCode]);
 
+  // Mount PMTiles vector sources (each with its exact native minzoom/maxzoom for clean overzooming)
   useEffect(() => {
     if (!map || !hasTiles) return;
-    map.addSource(SOURCE, {
-      type: "geojson",
-      data: EMPTY_GRID,
-      attribution: `공시지가 <a href="${SOURCE_URL}" target="_blank" rel="noreferrer">국토교통부</a>`,
-    });
+    ensurePmtilesProtocol();
+    const baseUrl = pmtilesSourceUrl(PMTILES_PATH);
+    const tileUrl = `${baseUrl}/{z}/{x}/{y}`;
+    const attribution = `공시지가 <a href="${SOURCE_URL}" target="_blank" rel="noreferrer">국토교통부</a>`;
+    for (const spec of Object.values(SOURCE_BY_METERS)) {
+      if (!map.getSource(spec.sourceId)) {
+        map.addSource(spec.sourceId, {
+          type: "vector",
+          tiles: [tileUrl],
+          minzoom: spec.minzoom,
+          maxzoom: spec.maxzoom,
+          attribution,
+        });
+      }
+    }
+    return () => {
+      if (map.getLayer(LAYER)) map.removeLayer(LAYER);
+      for (const spec of Object.values(SOURCE_BY_METERS)) {
+        if (map.getSource(spec.sourceId)) map.removeSource(spec.sourceId);
+      }
+    };
+  }, [map, hasTiles, attempt]);
+
+  // Attach/re-attach fill layer when active resolution (`meters`) changes
+  useEffect(() => {
+    if (!map || !hasTiles || !map.getSource(sourceSpec.sourceId)) return;
+    if (map.getLayer(LAYER)) map.removeLayer(LAYER);
     map.addLayer(
       {
         id: LAYER,
         type: "fill",
-        source: SOURCE,
-        paint: { "fill-opacity": 0 },
+        source: sourceSpec.sourceId,
+        "source-layer": sourceSpec.sourceLayer,
+        filter,
+        paint: { "fill-color": fill, "fill-opacity": opacity },
       },
       areaFillAnchor(map.getStyle().layers),
     );
     return () => {
       if (map.getLayer(LAYER)) map.removeLayer(LAYER);
-      if (map.getSource(SOURCE)) map.removeSource(SOURCE);
     };
-  }, [map, hasTiles]);
+    // `filter`, `fill`, `opacity` are updated in-place by dedicated effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, hasTiles, sourceSpec.sourceId, sourceSpec.sourceLayer, attempt]);
+
+  // Update filter & load status
+  useEffect(() => {
+    if (!map || !hasTiles) return;
+    if (map.getLayer(LAYER)) {
+      map.setFilter(LAYER, filter);
+    }
+
+    const markShown = () => {
+      if (map.isSourceLoaded(sourceSpec.sourceId)) {
+        setTileStatus({ key, state: "shown" });
+      }
+    };
+    const onSourceData = (event: MapSourceDataEvent) => {
+      if (event.sourceId === sourceSpec.sourceId && event.isSourceLoaded) {
+        setTileStatus({ key, state: "shown" });
+      }
+    };
+    const onError = (event: object) => {
+      if ("sourceId" in event && event.sourceId === sourceSpec.sourceId) {
+        setTileStatus({ key, state: "failed" });
+      }
+    };
+
+    markShown();
+    map.on("sourcedata", onSourceData);
+    map.on("error", onError);
+    return () => {
+      map.off("sourcedata", onSourceData);
+      map.off("error", onError);
+    };
+  }, [map, hasTiles, sourceSpec.sourceId, filter, key]);
 
   useEffect(() => {
-    if (map && hasTiles) {
+    if (map && hasTiles && map.getLayer(LAYER)) {
       map.setPaintProperty(LAYER, "fill-color", fill);
       map.setPaintProperty(LAYER, "fill-opacity", opacity);
     }
   }, [map, hasTiles, fill, opacity]);
 
-  useEffect(() => {
-    if (hasTiles) (map?.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(grid);
-  }, [map, grid, hasTiles]);
-
   const { card, close } = useFillCard(
     map,
     LAYER,
     "price",
-    hasTiles && !pointActive && grid.features.length > 0,
+    hasTiles && !pointActive && status === "shown",
   );
   const price = typeof card?.value === "number" ? card.value : null;
   const band = price === null ? -1 : bands.findLastIndex((min) => price >= min * 10000);
@@ -275,18 +285,18 @@ export default function LandPriceOverlay({
             />
             {loading && <p role="status">공시지가를 불러오는 중…</p>}
             {missing && <Note>선택한 지역의 공시지가 격자 자료가 아직 없습니다.</Note>}
-            {(indexFailed || failed === key) && (
+            {(indexFailed || status === "failed") && (
               <Toast
                 onRetry={() => {
                   setIndexFailed(false);
-                  setFailed(null);
+                  setTileStatus(null);
                   setAttempt((value) => value + 1);
                 }}
               >
                 공시지가를 불러오지 못했습니다.
               </Toast>
             )}
-            {!missing && scope?.tiles && (
+            {!missing && hasTiles && (
               <>
                 <ClassLegend
                   label="격자별 개별공시지가"
@@ -295,9 +305,6 @@ export default function LandPriceOverlay({
                   unit="만원/㎡"
                   activeIndex={band}
                 />
-                {loaded?.key === key && grid.features.length === 0 && (
-                  <Note>현재 지도 범위에 표시할 격자가 없습니다.</Note>
-                )}
                 {!areaCode && coverage && covered < coverage.total && (
                   <Note>
                     선택한 시·도의 {coverage.total}개 시·군·구 중 {covered}개 자료를 표시합니다.
