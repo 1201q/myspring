@@ -10,7 +10,7 @@ import type {
 } from "maplibre-gl";
 import { createPortal } from "react-dom";
 import cardStyles from "../../ui/MapCard.module.css";
-import { StatHead, When, ZoomHint } from "../../ui/StatParts";
+import { StatHead, When } from "../../ui/StatParts";
 import { ExternalLink, X } from "lucide-react";
 import { fetchJson } from "../../lib/fetchJson";
 import { MAP_PALETTE } from "../../lib/theme";
@@ -584,11 +584,6 @@ export default function SubwayRidership({
                   }
                 />
                 {legend}
-                {zoom < MIN_ZOOM && (
-                  <ZoomHint onZoom={() => map?.easeTo({ zoom: MIN_ZOOM, duration: 500 })}>
-                    원은 줌 {MIN_ZOOM}부터 · 지금 <b className="dn-num">{zoom.toFixed(1)}</b>
-                  </ZoomHint>
-                )}
                 {ranked.length ? null : (
                   <p className="dn-note">선택한 달에는 승하차 자료가 없습니다.</p>
                 )}

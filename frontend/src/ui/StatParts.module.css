@@ -1,8 +1,11 @@
 /* Frameless Legend contents & LayerChips sub-controls (design system v2). */
 .stack {
   display: grid;
-  gap: 5px;
+  gap: 9px;
   min-width: 0;
+}
+:global(#legend-body) .stack {
+  gap: 5px;
   font-size: 11px;
 }
 .stack > p,
@@ -200,48 +203,6 @@
   border: 1px solid var(--line);
   background: repeating-linear-gradient(135deg, var(--ink-subtle) 0 1px, transparent 1px 3.5px);
 }
-.zoom {
-  pointer-events: auto;
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 9px;
-  border-radius: 7px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-float);
-  font-size: 11px;
-  line-height: 15px;
-  font-weight: 600;
-  color: var(--ink-muted);
-  -webkit-text-stroke: 0;
-  text-shadow: none;
-}
-.zoom button {
-  flex: none;
-  height: 20px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: var(--surface-sub);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 650;
-}
-:global(.dn-menu-sub) .zoom {
-  width: 100%;
-  justify-content: space-between;
-  background: var(--surface-well);
-  border: 1px solid var(--divider);
-  box-shadow: none;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-}
-.zoom button:hover {
-  background: var(--fill-pressed);
-}
 .source {
   display: flex;
   align-items: center;
@@ -295,44 +256,75 @@
   .note {
     display: none;
   }
-  .stack,
-  .meta,
+  .stack {
+    gap: 10px;
+  }
+  :global(#legend-body) .stack {
+    gap: 3px;
+    font-size: 10.5px;
+    line-height: 14px;
+  }
+  .meta {
+    gap: 4px;
+    font-size: 10.5px;
+    line-height: 14px;
+  }
   .when,
-  .infoBtn,
-  .source,
-  .empty-hint {
-    font-size: 12px;
-    line-height: 16px;
+  .infoBtn {
+    font-size: 10.5px;
+    line-height: 14px;
+  }
+  .infoBtn svg {
+    width: 12px;
+    height: 12px;
   }
   .titleBtn,
   .titleText {
-    font-size: 12.5px;
-  }
-  .infoPop {
-    font-size: 13px;
-    line-height: 19px;
-  }
-  .field > small,
-  .chipgroup > small {
-    font-size: 12px;
-    line-height: 16px;
-  }
-  .breaks {
-    height: 15px;
     font-size: 11.5px;
-    line-height: 14px;
+    line-height: 15px;
   }
-  .legendFoot {
-    font-size: 11.5px;
-    line-height: 16px;
+  .titleBtn svg {
+    width: 11px;
+    height: 11px;
   }
-  .zoom {
+  .source {
     font-size: 12.5px;
     line-height: 17px;
   }
-  .zoom button {
-    height: 26px;
-    padding: 0 9px;
-    font-size: 12px;
+  .empty-hint {
+    padding: 4px 7px;
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .infoPop {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .field > small,
+  .chipgroup > small {
+    font-size: 13px;
+    line-height: 17px;
+  }
+  .classes {
+    width: 172px;
+    gap: 2px;
+  }
+  .swatches {
+    height: 6px;
+  }
+  .breaks {
+    height: 12px;
+    font-size: 9.5px;
+    line-height: 12px;
+    letter-spacing: -0.03em;
+  }
+  .legendFoot {
+    gap: 6px;
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .empty {
+    width: 8px;
+    height: 8px;
   }
 }

@@ -54,7 +54,7 @@ manifest에는 기존 서울 재생과 동일한 규격 필드 외에 `regionId`
 
 결과를 확인한 뒤 `-PcheckOnly`를 빼면 업종별 트랜잭션으로 신규·변경 기록과 위치를 반영합니다. 새 파일에서 빠진 관리번호의 기존 행은 보존합니다. 내용을 바꾸는 경우 반영 직전 값을 이력에 저장합니다. 동일 파일과 기준일로 완료된 업종은 재실행 시 건너뜁니다.
 
-수집 및 지도 위치 스냅샷 갱신을 마친 뒤 명시적으로 전국 재생 파일을 다시 발행한다.
+수집 및 지도 위치·상호명 검색 스냅샷 갱신을 마친 뒤 명시적으로 전국 재생 파일을 다시 발행한다. (`refresh-map-tiles.ps1`은 기본적으로 `refresh-map-search.ps1`까지 함께 실행한다.)
 
 ```powershell
 .\scripts\refresh-map-tiles.ps1 -Database permit_map_dev

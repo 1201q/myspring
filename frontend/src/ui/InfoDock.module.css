@@ -77,15 +77,25 @@
 }
 @media (max-width: 760px) {
   .legend {
-    top: 110px;
-    left: 12px;
+    top: 106px;
+    left: var(--edge-mobile);
     bottom: auto;
-    font-size: 12px;
+    max-width: 184px;
+    gap: 3px;
+    font-size: 10.5px;
+    -webkit-text-stroke: 2.5px var(--map-halo);
+  }
+  .tabs {
+    gap: 6px;
+    font-size: 11px;
   }
   .tabs button {
-    font-size: 12.5px;
+    font-size: 11px;
+  }
+  .body {
+    gap: 3px;
   }
   .legend[data-rank-open="true"] {
-    left: 12px;
+    left: var(--edge-mobile);
   }
 }

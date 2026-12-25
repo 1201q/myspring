@@ -33,5 +33,10 @@
     border-left: 0;
     border-right: 0;
     border-radius: 14px 14px 0 0;
+    font-size: 13.5px;
+  }
+  .playback button {
+    height: 34px;
+    font-size: 13.5px;
   }
 }

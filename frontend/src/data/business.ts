@@ -143,6 +143,50 @@ export function businessCategoryDisplay(
   return { primary: catName || "업종 정보 없음", origin: null, brandReclassified: false };
 }
 
+const SIDO_SHORT_NAMES: readonly [RegExp, string][] = [
+  [/^서울특별시\s+/, "서울 "],
+  [/^부산광역시\s+/, "부산 "],
+  [/^대구광역시\s+/, "대구 "],
+  [/^인천광역시\s+/, "인천 "],
+  [/^광주광역시\s+/, "광주 "],
+  [/^대전광역시\s+/, "대전 "],
+  [/^울산광역시\s+/, "울산 "],
+  [/^세종특별자치시\s+/, "세종 "],
+  [/^전남광주통합특별시\s+/, "전남광주 "],
+  [/^경기도\s+/, "경기 "],
+  [/^강원특별자치도\s+/, "강원 "],
+  [/^강원도\s+/, "강원 "],
+  [/^충청북도\s+/, "충북 "],
+  [/^충청남도\s+/, "충남 "],
+  [/^전북특별자치도\s+/, "전북 "],
+  [/^전라북도\s+/, "전북 "],
+  [/^전라남도\s+/, "전남 "],
+  [/^경상북도\s+/, "경북 "],
+  [/^경상남도\s+/, "경남 "],
+  [/^제주특별자치도\s+/, "제주 "],
+];
+
+/** 검색 목록용 축약 주소: 괄호·쉼표 뒤 상세 호수/층수/건물명을 제거하고 시도명을 축약합니다. */
+export function shortBusinessAddress(
+  roadAddress: string | null | undefined,
+  lotAddress: string | null | undefined,
+): string {
+  const raw = (roadAddress || lotAddress || "").trim();
+  if (!raw) return "";
+  let cleaned = raw
+    .replace(/\s*\([^)]*\)/g, "")
+    .split(",")[0]!
+    .replace(/\s+/g, " ")
+    .trim();
+  for (const [pattern, short] of SIDO_SHORT_NAMES) {
+    if (pattern.test(cleaned)) {
+      cleaned = cleaned.replace(pattern, short);
+      break;
+    }
+  }
+  return cleaned;
+}
+
 /** 변환이 끝난 유효한 지도 좌표가 있는지 여부 */
 export const located = (b: Business) =>
   b.coordinateStatus === "CONVERTED" &&
@@ -153,3 +197,39 @@ export const located = (b: Business) =>
 
 export const fetchBusiness = (id: number, signal: AbortSignal) =>
   fetchJson<Business>(`/api/v1/map/businesses/${id}`, { signal, error: "상세 조회 실패" });
+
+export type BusinessSearchResult = {
+  items: Business[];
+  limit: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+  elapsedMs: number;
+};
+
+export function searchBusinesses(params: {
+  q: string;
+  includeClosed: boolean;
+  bbox?: [number, number, number, number] | null;
+  lng?: number | null;
+  lat?: number | null;
+  limit?: number;
+  cursor?: string | null;
+  signal?: AbortSignal;
+}) {
+  const qs = new URLSearchParams();
+  qs.set("q", params.q);
+  if (params.includeClosed) qs.set("includeClosed", "true");
+  if (params.bbox) qs.set("bbox", params.bbox.map((v) => v.toFixed(5)).join(","));
+  if (params.lng != null && params.lat != null) {
+    qs.set("lng", params.lng.toFixed(5));
+    qs.set("lat", params.lat.toFixed(5));
+  }
+  qs.set("limit", String(params.limit ?? 20));
+  if (params.cursor) qs.set("cursor", params.cursor);
+  const controller = params.signal ? null : new AbortController();
+  return fetchJson<BusinessSearchResult>(`/api/v1/map/businesses/search?${qs.toString()}`, {
+    signal: params.signal ?? controller!.signal,
+    timeout: 8000,
+    error: "가게 검색에 실패했습니다.",
+  });
+}

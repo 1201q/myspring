@@ -67,7 +67,7 @@ API: `GET /api/v1/map/events?bbox=126.88,37.49,126.89,37.50&from=1990-01-01&to=2
 
 타일은 `national_permit_map_tile_point` materialized view를 읽는다. 유효한 공개 위치 뷰에서 ID·업종·인허가일·폐업일·EPSG:3857 위치만 저장하여 큰 원본 행에 대한 반복 지점 조회를 피한다. 초기 설치는 대상 PostgreSQL에 `ops/postgres/map-tiles.sql`을 앱 역할로 적용한다. H2에는 적용하지 않는다.
 
-수집 결과 공개, 위치 보정, CRS 근거 변경 후에는 다음 명령으로 갱신한다.
+수집 결과 공개, 위치 보정, CRS 근거 변경 후에는 다음 명령으로 타일 스냅샷(`national_permit_map_tile_point`)과 상호명 검색 스냅샷(`national_permit_search_doc`)을 함께 갱신한다. (초기 설치 시 `ops/postgres/enable-search.sql` 적용 필요; 타일만 단독 갱신하려면 `-SkipSearch`, 검색만 단독 갱신하려면 `.\scripts\refresh-map-search.ps1 -Database permit_map_dev` 사용)
 
 ```powershell
 .\scripts\refresh-map-tiles.ps1 -Database permit_map_dev

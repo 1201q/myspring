@@ -42,6 +42,7 @@ test("레이어 패널에 선택한 배경과 개업·폐업 표시 상태가 �
     [...html.matchAll(/aria-pressed="(true|false)"/g)].map((m) => m[1]),
     ["true", "false"],
   );
+  assert.match(html, /role="switch" aria-checked="false"><span[^>]*>지도 회전·기울기<\/span>/);
 });
 
 test("범례 선택 탭과 본문이 연결되고 순위 패널이 열리면 위치 속성이 적용된다", async () => {

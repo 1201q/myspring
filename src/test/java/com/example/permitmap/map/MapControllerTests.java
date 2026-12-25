@@ -122,4 +122,55 @@ class MapControllerTests {
         .andExpect(jsonPath("$.truncated").value(true))
         .andExpect(jsonPath("$.totalElements").doesNotExist());
   }
+
+  @Test
+  void validates_business_search_query_and_returns_search_results() throws Exception {
+    var jdbc = mock(JdbcTemplate.class);
+    var rawService = new MapQueryService(jdbc);
+    var validationMvc = MockMvcBuilders.standaloneSetup(new MapController(rawService)).build();
+    validationMvc
+        .perform(get("/api/v1/map/businesses/search").param("q", "스"))
+        .andExpect(status().isBadRequest());
+    validationMvc
+        .perform(get("/api/v1/map/businesses/search").param("q", "스타벅스").param("limit", "51"))
+        .andExpect(status().isBadRequest());
+    validationMvc
+        .perform(get("/api/v1/map/businesses/search").param("q", "스타벅스").param("cursor", "invalid"))
+        .andExpect(status().isBadRequest());
+    validationMvc
+        .perform(get("/api/v1/map/businesses/search").param("q", "스타벅스").param("bbox", "bad"))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(jdbc);
+
+    var service = mock(MapQueryService.class);
+    var item =
+        new MapQueryService.Item(
+            42,
+            "rest_cafes",
+            "스타벅스 강남점",
+            "커피숍",
+            "서울특별시 강남구 테헤란로 1",
+            null,
+            LocalDate.of(2020, 5, 1),
+            null,
+            127.0276,
+            37.4979,
+            "CONVERTED",
+            null);
+    when(service.search("스타벅스", false, "126.76,37.42,127.18,37.70", 127.0, 37.5, 20, null))
+        .thenReturn(new MapQueryService.SearchResult(List.of(item), 20, "0:1:0.001:42", true, 12));
+    MockMvcBuilders.standaloneSetup(new MapController(service))
+        .build()
+        .perform(
+            get("/api/v1/map/businesses/search")
+                .param("q", "스타벅스")
+                .param("bbox", "126.76,37.42,127.18,37.70")
+                .param("lng", "127.0")
+                .param("lat", "37.5"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items[0].name").value("스타벅스 강남점"))
+        .andExpect(jsonPath("$.nextCursor").value("0:1:0.001:42"))
+        .andExpect(jsonPath("$.hasMore").value(true))
+        .andExpect(jsonPath("$.elapsedMs").value(12));
+  }
 }

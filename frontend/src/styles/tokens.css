@@ -369,6 +369,21 @@
   --text-micro: 600 10px/12px var(--font-sans);
 }
 
+@media (max-width: 760px) {
+  :root {
+    --text-sheet-title: 750 19px/25px var(--font-sans);
+    --text-stat: 750 22px/26px var(--font-sans);
+    --text-title: 750 18px/24px var(--font-sans);
+    --text-readout: 750 17px/20px var(--font-sans);
+    --text-brand: 750 15px/20px var(--font-sans);
+    --text-body: 500 15px/21px var(--font-sans);
+    --text-label: 600 14px/19px var(--font-sans);
+    --text-control: 600 13.5px/18px var(--font-sans);
+    --text-caption: 600 13px/18px var(--font-sans);
+    --text-micro: 600 12px/15px var(--font-sans);
+  }
+}
+
 /* LayerStyle palette overrides: re-point semantic tokens on an ancestor so map, legend and cards follow. */
 .pal-safe {
   --dong-neg-3: var(--dong-safe-neg-3);

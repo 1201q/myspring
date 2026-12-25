@@ -338,8 +338,8 @@
   gap: 7px;
 }
 .mobileBody .toggleRow {
-  min-height: 40px;
-  font-size: 13.5px;
+  min-height: 44px;
+  font-size: 15px;
 }
 
 .warn {
@@ -376,24 +376,24 @@
   gap: 2px;
 }
 .mobileBody .lb {
-  min-height: 28px;
+  min-height: 30px;
   margin-bottom: 6px;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 .mobileBody .lbVal {
-  font-size: 12px;
+  font-size: 13.5px;
 }
 .mobileBody .rangeEnds {
-  font-size: 11.5px;
+  font-size: 13px;
 }
 .mobileBody .warn,
 .mobileBody .note {
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 13.5px;
+  line-height: 19px;
 }
 .mobileBody .palOpt {
-  height: 44px;
-  font-size: 14px;
+  height: 46px;
+  font-size: 15px;
 }
 .mobileBody .shapes > button {
   height: 40px;
@@ -418,4 +418,13 @@
 .mobileBody .range::-moz-range-thumb {
   width: 22px;
   height: 22px;
+}
+
+@media (max-width: 760px) {
+  .reset {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 13.5px;
+    line-height: 1;
+  }
 }

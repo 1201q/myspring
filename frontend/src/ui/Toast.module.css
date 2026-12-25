@@ -64,3 +64,16 @@
     transform: none;
   }
 }
+
+@media (max-width: 760px) {
+  .toast {
+    min-height: 44px;
+    font-size: 14px;
+    line-height: 19px;
+  }
+  .toast button {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 13.5px;
+  }
+}

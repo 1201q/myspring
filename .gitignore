@@ -5,6 +5,8 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
+.agents
+
 ### STS ###
 .apt_generated
 .classpath
@@ -43,6 +45,7 @@ out/
 
 
 /data/
+/docs/portfolio/
 
 ### Python data collection helpers ###
 __pycache__/

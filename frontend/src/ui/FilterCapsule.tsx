@@ -3,10 +3,23 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, Search, X } from "lucide-re
 import { EmptyState } from "./States";
 import type { AreaOption, SigunguProperties } from "../data/sigungu";
 import type { DisplayCategory } from "../data/displayCategories";
+import { businessCategoryDisplay, shortBusinessAddress, type Business } from "../data/business";
+import { useBusinessSearch } from "../features/business/useBusinessSearch";
+import {
+  getCachedPlaceSearchIndex,
+  loadPlaceSearchIndex,
+  PLACE_KIND_LABEL,
+  searchPlaces,
+  type BBox,
+  type PlaceSearchIndex,
+  type PlaceSearchItem,
+} from "../data/placeSearch";
 import type { DongBoundaries } from "../features/dong/dongStatistics";
 import { fetchJson } from "../lib/fetchJson";
 import { isFeatureCollection } from "../lib/geo";
 import { formatCount } from "../lib/format";
+import { splitHighlightSegments } from "../lib/highlightMatch";
+import { slidingIndicator } from "../lib/slidingIndicator";
 import { useDismiss } from "../lib/useDismiss";
 import BottomSheet from "./BottomSheet";
 import BrandLogo from "./BrandLogo";
@@ -47,12 +60,28 @@ type Props = {
   onDongChange?: (code: string | null) => void;
   /** 지역 시트에서 포인터나 포커스가 있는 행정동(없으면 null). */
   onDongPreview?: (code: string | null) => void;
-  /** 동 검색 결과 선택 시 지도를 그 동으로 이동. */
-  onSelectDong?: (feature: DongFeature) => void;
+  /** 전국 지역·시군구·행정동 검색 결과 선택 시 지도를 해당 위치로 이동. */
+  onSelectPlace?: (place: PlaceSearchItem) => void;
+  /** 가게 검색 '현재 지역만' 토글에 표시할 지역명과 bbox. */
+  searchScopeLabel?: string;
+  searchScopeBbox?: BBox | null;
+  /** 가게 검색 거리 정렬용 현재 지도 중심 [lng, lat]. */
+  getMapCenter?: () => [number, number] | null;
+  /** 가게 검색 결과 선택 시 지도를 해당 사업장으로 이동. */
+  onSelectBusiness?: (business: Business) => void;
 };
-type Open = "region" | "category" | "dong" | null;
+type Open = "region" | "category" | "search" | null;
+type SearchTab = "all" | "place" | "business";
+type SearchOption =
+  | { kind: "place"; item: PlaceSearchItem }
+  | { kind: "business"; item: Business };
 
-/** 위 줄 SearchBar: 브랜드 · 지역(시도/시군구/일반구) · 업종 · 행정동 검색. */
+const CHOSEONG_ONLY_RE = /^[ㄱ-ㅎ\s]+$/;
+const ALL_TAB_PLACE_LIMIT = 5;
+const ALL_TAB_BIZ_LIMIT = 6;
+const PLACE_TAB_LIMIT = 50;
+
+/** 위 줄 SearchBar: 브랜드 · 지역(시도/시군구/일반구) · 업종 · 전국 지역/동/가게 통합 검색. */
 export default function FilterCapsule({
   regions,
   regionId,
@@ -75,11 +104,24 @@ export default function FilterCapsule({
   dongName,
   onDongChange,
   onDongPreview,
-  onSelectDong,
+  onSelectPlace,
+  searchScopeLabel,
+  searchScopeBbox,
+  getMapCenter,
+  onSelectBusiness,
 }: Props) {
   const mobile = useIsMobile();
   const [open, setOpen] = useState<Open>(null);
-  const [dongQuery, setDongQuery] = useState("");
+  const [searchTab, setSearchTab] = useState<SearchTab>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [scopeOnly, setScopeOnly] = useState(true);
+  const [includeClosed, setIncludeClosed] = useState(false);
+  const [placeIndex, setPlaceIndex] = useState<PlaceSearchIndex | null>(() =>
+    getCachedPlaceSearchIndex(),
+  );
+  const [placeIndexError, setPlaceIndexError] = useState<string | null>(null);
+  const [placeIndexRetry, setPlaceIndexRetry] = useState(0);
   const [drilledCode, setDrilledCode] = useState<string | null>(null);
   const [drilledDongArea, setDrilledDongArea] = useState<{ code: string; name: string } | null>(
     null,
@@ -87,8 +129,10 @@ export default function FilterCapsule({
   const [dongCache, setDongCache] = useState<Record<string, DongBoundaries>>({});
   const root = useRef<HTMLDivElement>(null);
   const sheetId = useId();
-  const dongListId = useId();
-  const dongInputRef = useRef<HTMLInputElement>(null);
+  const searchListId = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchListRef = useRef<HTMLDivElement>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
 
   const [prevAreaCode, setPrevAreaCode] = useState<string | null>(area?.code ?? null);
   const [prevRegionSelectMode, setPrevRegionSelectMode] = useState(regionSelectMode);
@@ -137,10 +181,10 @@ export default function FilterCapsule({
     onRegionSheetChange?.(open === "region", drilledCode);
   }, [open, drilledCode, onRegionSheetChange]);
 
-  // 지연 로드: 동 검색이나 시군구→행정동 드릴다운 시 행정동 경계가 없으면 불러옵니다.
+  // 지연 로드: 시군구→행정동 드릴다운 시 행정동 경계가 없으면 불러옵니다.
   const activeDongs = dongBoundaries ?? dongCache[regionId] ?? null;
   useEffect(() => {
-    if (open !== "dong" && !dongQuery.trim() && !drilledDongArea) return;
+    if (!drilledDongArea) return;
     if (activeDongs || !regionId) return;
     const controller = new AbortController();
     fetchJson<DongBoundaries>(`/data/dongs/${regionId}-20261001.geojson`, {
@@ -160,7 +204,31 @@ export default function FilterCapsule({
         /* 네트워크 오류 시 빈 목록 유지 */
       });
     return () => controller.abort();
-  }, [open, dongQuery, drilledDongArea, activeDongs, regionId]);
+  }, [drilledDongArea, activeDongs, regionId]);
+
+  // 지연 로드: 검색창을 열거나 검색어를 입력할 때 전국 시도·시군구·행정동 인덱스를 한 번만 불러옵니다.
+  useEffect(() => {
+    if (open !== "search" && !searchQuery.trim()) return;
+    if (placeIndex || placeIndexError) return;
+    let cancelled = false;
+    loadPlaceSearchIndex()
+      .then((loaded) => {
+        if (!cancelled) {
+          setPlaceIndex(loaded);
+          setPlaceIndexError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPlaceIndexError(
+            err instanceof Error ? err.message : "검색 인덱스를 불러오지 못했습니다.",
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, searchQuery, placeIndex, placeIndexError, placeIndexRetry]);
 
   const toggle = (next: Open) => {
     if (next === "region") {
@@ -175,10 +243,10 @@ export default function FilterCapsule({
   };
 
   useEffect(() => {
-    if (mobile && open === "dong") {
-      dongInputRef.current?.focus();
+    if (open === "search") {
+      searchInputRef.current?.focus({ preventScroll: true });
     }
-  }, [mobile, open]);
+  }, [open]);
 
   const placeName = area
     ? dongName
@@ -253,24 +321,114 @@ export default function FilterCapsule({
     };
   }, [categories, categoryCounts]);
 
-  const trimmedDong = dongQuery.trim();
-  const dongMatches = useMemo(() => {
-    if (!trimmedDong || !activeDongs) return [];
-    const q = trimmedDong.toLowerCase();
-    return activeDongs.features
-      .filter(
-        (f) =>
-          f.properties.name.toLowerCase().includes(q) ||
-          f.properties.fullName.toLowerCase().includes(q),
-      )
-      .slice(0, 24);
-  }, [trimmedDong, activeDongs]);
+  const trimmedQuery = searchQuery.trim();
+  const compactQueryLen = trimmedQuery.replace(/\s+/g, "").length;
+  const canSearchBusiness =
+    Boolean(onSelectBusiness) && compactQueryLen >= 2 && !CHOSEONG_ONLY_RE.test(trimmedQuery);
 
-  const pickDongResult = (feature: DongFeature) => {
-    setDongQuery(mobile ? "" : feature.properties.name);
+  const bizSearch = useBusinessSearch({
+    enabled: open === "search" && canSearchBusiness && searchTab !== "place",
+    query: trimmedQuery,
+    includeClosed,
+    bbox: scopeOnly ? (searchScopeBbox ?? null) : null,
+    getMapCenter,
+  });
+
+  const { hasMore: bizHasMore, capped: bizCapped, loadMore: loadMoreBiz } = bizSearch;
+  useEffect(() => {
+    if (
+      open !== "search" ||
+      searchTab !== "business" ||
+      !canSearchBusiness ||
+      !bizHasMore ||
+      bizCapped
+    )
+      return;
+    const rootEl = searchListRef.current;
+    const sentinel = loadMoreSentinelRef.current;
+    if (!rootEl || !sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadMoreBiz();
+        }
+      },
+      { root: rootEl, rootMargin: "80px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [open, searchTab, canSearchBusiness, bizHasMore, bizCapped, loadMoreBiz]);
+
+  const allPlaceMatches = useMemo(() => {
+    if (!trimmedQuery || !placeIndex) return [];
+    return searchPlaces(placeIndex, trimmedQuery, {
+      currentRegionId: regionId,
+      limit: PLACE_TAB_LIMIT,
+    });
+  }, [trimmedQuery, placeIndex, regionId]);
+
+  const effectiveTab: SearchTab = onSelectBusiness ? searchTab : "place";
+  const visiblePlaces = useMemo(() => {
+    if (effectiveTab === "business") return [];
+    if (effectiveTab === "all") return allPlaceMatches.slice(0, ALL_TAB_PLACE_LIMIT);
+    return allPlaceMatches;
+  }, [effectiveTab, allPlaceMatches]);
+
+  const visibleBusinesses = useMemo(() => {
+    if (!canSearchBusiness || effectiveTab === "place") return [];
+    if (effectiveTab === "all") return bizSearch.items.slice(0, ALL_TAB_BIZ_LIMIT);
+    return bizSearch.items;
+  }, [canSearchBusiness, effectiveTab, bizSearch.items]);
+
+  const hasMorePlacesInAll =
+    effectiveTab === "all" && allPlaceMatches.length > ALL_TAB_PLACE_LIMIT;
+  const hasMoreBusinessesInAll =
+    effectiveTab === "all" && (bizSearch.items.length > ALL_TAB_BIZ_LIMIT || bizSearch.hasMore);
+
+  const switchSearchTab = (next: SearchTab) => {
+    setSearchTab(next);
+    setActiveIndex(0);
+    if (searchListRef.current) searchListRef.current.scrollTop = 0;
+  };
+
+  const combinedOptions = useMemo<SearchOption[]>(() => {
+    const out: SearchOption[] = visiblePlaces.map((item) => ({ kind: "place", item }));
+    for (const item of visibleBusinesses) out.push({ kind: "business", item });
+    return out;
+  }, [visiblePlaces, visibleBusinesses]);
+
+  const clampedActiveIndex =
+    combinedOptions.length > 0 ? Math.min(activeIndex, combinedOptions.length - 1) : -1;
+
+  useEffect(() => {
+    if (open !== "search" || clampedActiveIndex < 0) return;
+    const activeEl = searchListRef.current?.querySelector<HTMLElement>(
+      `[data-option-index="${clampedActiveIndex}"]`,
+    );
+    activeEl?.scrollIntoView({ block: "nearest" });
+  }, [open, clampedActiveIndex]);
+
+  const pickPlaceResult = (place: PlaceSearchItem) => {
+    setSearchQuery("");
+    setSearchTab("all");
+    setActiveIndex(0);
     setOpen(null);
-    onSelectDong?.(feature);
-    dongInputRef.current?.blur();
+    onSelectPlace?.(place);
+    searchInputRef.current?.blur();
+  };
+
+  const pickBusinessResult = (business: Business) => {
+    setSearchQuery("");
+    setSearchTab("all");
+    setActiveIndex(0);
+    setOpen(null);
+    onSelectBusiness?.(business);
+    searchInputRef.current?.blur();
+  };
+
+  const pickSearchOption = (option: SearchOption) => {
+    if (option.kind === "place") pickPlaceResult(option.item);
+    else pickBusinessResult(option.item);
   };
 
   const categoryRows = (
@@ -474,164 +632,471 @@ export default function FilterCapsule({
     </div>
   );
 
-  const mobileDongSearch = mobile && open === "dong";
+  const searchMode = open === "search";
+  const activeOptionId =
+    open === "search" && trimmedQuery && clampedActiveIndex >= 0
+      ? `${searchListId}-opt-${clampedActiveIndex}`
+      : undefined;
 
-  const dongInput = (
+  const searchInput = (
     <input
-      ref={dongInputRef}
+      ref={searchInputRef}
       type="search"
       role="combobox"
       aria-autocomplete="list"
       className={styles["sb-in"]}
-      placeholder={mobile ? "행정동 이름 검색" : "동 검색"}
-      aria-label="행정동 이름으로 지도 이동"
-      aria-expanded={open === "dong" && !!trimmedDong}
-      aria-controls={open === "dong" && trimmedDong ? dongListId : undefined}
-      value={dongQuery}
-      onFocus={() => setOpen("dong")}
+      placeholder="지역 · 동 · 상호명 검색"
+      aria-label="전국 지역, 행정동, 상호명 검색"
+      aria-expanded={open === "search" && !!trimmedQuery}
+      aria-controls={open === "search" && trimmedQuery ? searchListId : undefined}
+      aria-activedescendant={activeOptionId}
+      value={searchQuery}
+      onFocus={() => setOpen("search")}
       onChange={(e) => {
-        setDongQuery(e.target.value);
-        setOpen("dong");
+        setSearchQuery(e.target.value);
+        setActiveIndex(0);
+        setOpen("search");
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          if (mobile) setDongQuery("");
+          setSearchQuery("");
+          setSearchTab("all");
+          setActiveIndex(0);
           setOpen(null);
-          dongInputRef.current?.blur();
-        } else if (e.key === "Enter" && dongMatches[0]) {
+          searchInputRef.current?.blur();
+        } else if (e.key === "ArrowDown" && combinedOptions.length > 0) {
           e.preventDefault();
-          pickDongResult(dongMatches[0]);
+          setOpen("search");
+          setActiveIndex((prev) => (prev + 1) % combinedOptions.length);
+        } else if (e.key === "ArrowUp" && combinedOptions.length > 0) {
+          e.preventDefault();
+          setOpen("search");
+          setActiveIndex((prev) => (prev - 1 + combinedOptions.length) % combinedOptions.length);
+        } else if (e.key === "Enter" && combinedOptions.length > 0) {
+          e.preventDefault();
+          const target = combinedOptions[clampedActiveIndex] ?? combinedOptions[0];
+          if (target) pickSearchOption(target);
         }
       }}
     />
   );
 
+  const brandAndFilters = (
+    <>
+      <span className={styles["sb-brand"]} title="On동네">
+        <BrandLogo className={styles["sb-logo"]} />
+      </span>
+      <button
+        type="button"
+        className={`${styles["sb-seg"]} ${styles["sb-seg-region"]}`}
+        aria-haspopup="dialog"
+        aria-expanded={open === "region"}
+        aria-controls={open === "region" ? sheetId : undefined}
+        aria-label={`재생 지역: ${placeName}`}
+        disabled={!regions.length}
+        onClick={() => toggle("region")}
+      >
+        <span>{displayPlaceName}</span>
+        <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={`${styles["sb-seg"]} ${styles["sb-seg-cat"]}${category ? ` ${styles["is-filtered"]}` : ""}`}
+        aria-haspopup="dialog"
+        aria-expanded={open === "category"}
+        aria-controls={open === "category" ? sheetId : undefined}
+        aria-label={`업종: ${categoryName}`}
+        disabled={!categories.length && !categoryError}
+        onClick={() => (categoryError ? onRetryCategories() : toggle("category"))}
+      >
+        <span className={categoryError ? styles["sb-error"] : undefined}>
+          {categories.length || categoryError ? categoryName : "업종 불러오는 중"}
+        </span>
+        <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
+      </button>
+    </>
+  );
+
   return (
     <div className={styles["sb-wrap"]} data-open={open ? "true" : undefined} ref={root}>
-      <div className={styles["dn-searchbar"]} role="group" aria-label="지역, 업종, 동 검색">
-        {mobileDongSearch ? (
-          <>
+      <div
+        className={styles["dn-searchbar"]}
+        data-search-mode={searchMode ? "true" : undefined}
+        role="group"
+        aria-label="지역, 업종, 전국 지역·동·가게 검색"
+      >
+        <div
+          className={`${styles["sb-layer"]} ${styles["sb-layer-normal"]}`}
+          aria-hidden={searchMode || undefined}
+          inert={searchMode || undefined}
+        >
+          {brandAndFilters}
+          {mobile ? (
             <button
               type="button"
-              className={styles["sb-search-back"]}
-              aria-label="동 검색 닫기"
+              className={styles["sb-search-btn"]}
+              aria-label="지역·동·가게 검색"
+              onClick={() => setOpen("search")}
+            >
+              <Search aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={styles["sb-search-trigger"]}
+              aria-label="지역·동·상호명 검색"
+              onClick={() => setOpen("search")}
+            >
+              <span>지역 · 상호명 검색</span>
+            </button>
+          )}
+        </div>
+        <div
+          className={`${styles["sb-layer"]} ${styles["sb-layer-search"]}`}
+          aria-hidden={!searchMode || undefined}
+          inert={!searchMode || undefined}
+        >
+          <button
+            type="button"
+            className={styles["sb-search-back"]}
+            aria-label="검색 닫기"
+            onClick={() => {
+              setSearchQuery("");
+              setSearchTab("all");
+              setActiveIndex(0);
+              setOpen(null);
+              searchInputRef.current?.blur();
+            }}
+          >
+            <ArrowLeft aria-hidden="true" />
+          </button>
+          <div className={styles["sb-in-wrap"]}>{searchInput}</div>
+          {searchQuery && (
+            <button
+              type="button"
+              className={styles["sb-search-clear"]}
+              aria-label="검색어 지우기"
               onClick={() => {
-                setDongQuery("");
-                setOpen(null);
+                setSearchQuery("");
+                setActiveIndex(0);
+                searchInputRef.current?.focus({ preventScroll: true });
               }}
             >
-              <ArrowLeft aria-hidden="true" />
+              <X aria-hidden="true" />
             </button>
-            <div className={styles["sb-in-wrap"]}>{dongInput}</div>
-            {dongQuery && (
-              <button
-                type="button"
-                className={styles["sb-search-clear"]}
-                aria-label="검색어 지우기"
-                onClick={() => {
-                  setDongQuery("");
-                  dongInputRef.current?.focus();
-                }}
-              >
-                <X aria-hidden="true" />
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <span className={styles["sb-brand"]} title="On동네">
-              <BrandLogo className={styles["sb-logo"]} />
-            </span>
-            <button
-              type="button"
-              className={`${styles["sb-seg"]} ${styles["sb-seg-region"]}`}
-              aria-haspopup="dialog"
-              aria-expanded={open === "region"}
-              aria-controls={open === "region" ? sheetId : undefined}
-              aria-label={`재생 지역: ${placeName}`}
-              disabled={!regions.length}
-              onClick={() => toggle("region")}
-            >
-              <span>{displayPlaceName}</span>
-              <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={`${styles["sb-seg"]} ${styles["sb-seg-cat"]}${category ? ` ${styles["is-filtered"]}` : ""}`}
-              aria-haspopup="dialog"
-              aria-expanded={open === "category"}
-              aria-controls={open === "category" ? sheetId : undefined}
-              aria-label={`업종: ${categoryName}`}
-              disabled={!categories.length && !categoryError}
-              onClick={() => (categoryError ? onRetryCategories() : toggle("category"))}
-            >
-              <span className={categoryError ? styles["sb-error"] : undefined}>
-                {categories.length || categoryError ? categoryName : "업종 불러오는 중"}
-              </span>
-              <ChevronDown className={styles["sb-ico"]} aria-hidden="true" />
-            </button>
-            {mobile ? (
-              <button
-                type="button"
-                className={styles["sb-search-btn"]}
-                aria-label="동 검색"
-                onClick={() => setOpen("dong")}
-              >
-                <Search aria-hidden="true" />
-              </button>
-            ) : (
-              <div className={styles["sb-in-wrap"]}>{dongInput}</div>
-            )}
-          </>
-        )}
+          )}
+        </div>
       </div>
 
-      {open === "dong" && trimmedDong && (
+      {open === "search" && trimmedQuery && (
         <div
-          id={dongListId}
-          className={`${styles["sb-pop"]} ${styles["is-right"]} dn-menu ${styles["sb-dong-menu"]}`}
+          id={searchListId}
+          className={`${styles["sb-pop"]} dn-menu ${styles["sb-dong-menu"]}`}
           role="listbox"
-          aria-label="행정동 검색 결과"
+          aria-label="전국 지역·동·상호명 검색 결과"
         >
-          {!activeDongs ? (
-            <p
-              className="dn-menu-note"
-              role="status"
-              style={{ display: "flex", alignItems: "center", gap: 6 }}
-            >
-              <span className="dn-spin" aria-hidden="true" />
-              <span>행정동 목록을 불러오는 중…</span>
-            </p>
-          ) : dongMatches.length ? (
-            dongMatches.map((feature) => (
-              <button
-                type="button"
-                key={feature.properties.code}
-                role="option"
-                aria-selected={false}
-                className="dn-menu-item"
-                onClick={() => pickDongResult(feature)}
+          {onSelectBusiness && (
+            <div className={styles["sb-search-head"]}>
+              <div
+                ref={slidingIndicator}
+                className={styles["sb-search-tabs"]}
+                role="tablist"
+                aria-label="검색 분류"
               >
-                <span>{feature.properties.name}</span>
-                <small>
-                  {feature.properties.fullName.replace(` ${feature.properties.name}`, "")}
-                </small>
-              </button>
-            ))
-          ) : (
-            <EmptyState
-              menu
-              icon={Search}
-              title={`‘${trimmedDong}’과 맞는 동이 없습니다`}
-              description="다른 시도나 시군구에 있는 동인지 확인해 보세요."
-              actionLabel="재생 지역 바꾸기"
-              actionVariant="ghost"
-              onAction={() => {
-                setDongQuery("");
-                toggle("region");
-              }}
-            />
+                <button
+                  type="button"
+                  role="tab"
+                  className={styles["sb-search-tab"]}
+                  aria-selected={effectiveTab === "all"}
+                  onClick={() => switchSearchTab("all")}
+                >
+                  전체
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  className={styles["sb-search-tab"]}
+                  aria-selected={effectiveTab === "place"}
+                  onClick={() => switchSearchTab("place")}
+                >
+                  지역
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  className={styles["sb-search-tab"]}
+                  aria-selected={effectiveTab === "business"}
+                  onClick={() => switchSearchTab("business")}
+                >
+                  상호명
+                </button>
+              </div>
+              {effectiveTab !== "place" && (
+                <div className={styles["sb-search-filters"]} role="group" aria-label="상호명 검색 필터">
+                  <button
+                    type="button"
+                    role="switch"
+                    className={styles["sb-filter-opt"]}
+                    aria-checked={scopeOnly}
+                    onClick={() => setScopeOnly((v) => !v)}
+                  >
+                    <span className={styles["sb-filter-box"]} aria-hidden="true">
+                      {scopeOnly && <Check width={10} height={10} strokeWidth={2.8} />}
+                    </span>
+                    <span className={styles["sb-filter-label"]}>
+                      {searchScopeLabel ? `${searchScopeLabel}만` : "현재 지역만"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="switch"
+                    className={styles["sb-filter-opt"]}
+                    aria-checked={includeClosed}
+                    onClick={() => setIncludeClosed((v) => !v)}
+                  >
+                    <span className={styles["sb-filter-box"]} aria-hidden="true">
+                      {includeClosed && <Check width={10} height={10} strokeWidth={2.8} />}
+                    </span>
+                    <span className={styles["sb-filter-label"]}>폐업 포함</span>
+                  </button>
+                </div>
+              )}
+            </div>
           )}
+
+          <div ref={searchListRef} className={`${styles["sb-search-rows"]} dn-scroll`}>
+            {effectiveTab !== "business" &&
+              (placeIndexError ? (
+                <EmptyState
+                  menu
+                  icon={Search}
+                  title="지역 검색 목록을 불러오지 못했습니다"
+                  description={placeIndexError}
+                  actionLabel="다시 시도"
+                  actionVariant="ghost"
+                  onAction={() => {
+                    setPlaceIndexError(null);
+                    setPlaceIndexRetry((n) => n + 1);
+                  }}
+                />
+              ) : !placeIndex ? (
+                <p
+                  className="dn-menu-note"
+                  role="status"
+                  style={{ display: "flex", alignItems: "center", gap: 6 }}
+                >
+                  <span className="dn-spin" aria-hidden="true" />
+                  <span>전국 지역·동 목록을 불러오는 중…</span>
+                </p>
+              ) : visiblePlaces.length > 0 ? (
+                <>
+                  {effectiveTab === "all" && (
+                    <div className="dn-menu-sec" role="presentation">
+                      <span>지역 · 행정동</span>
+                    </div>
+                  )}
+                  {visiblePlaces.map((place, index) => (
+                    <button
+                      type="button"
+                      id={`${searchListId}-opt-${index}`}
+                      data-option-index={index}
+                      key={place.id}
+                      role="option"
+                      aria-selected={index === clampedActiveIndex}
+                      className={`dn-menu-item ${styles["sb-place-item"]}${index === clampedActiveIndex ? ` ${styles["is-active"]}` : ""}`}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={() => pickPlaceResult(place)}
+                    >
+                      <span className={`${styles["sb-place-kind"]} ${styles[`kind-${place.kind}`]}`}>
+                        {PLACE_KIND_LABEL[place.kind]}
+                      </span>
+                      <span className={styles["sb-place-name"]}>
+                        <HighlightText text={place.name} query={trimmedQuery} />
+                      </span>
+                      <small className={styles["sb-place-sub"]}>
+                        <HighlightText text={place.subLabel} query={trimmedQuery} />
+                      </small>
+                    </button>
+                  ))}
+                  {hasMorePlacesInAll && (
+                    <button
+                      type="button"
+                      className={styles["sb-more-btn"]}
+                      onClick={() => switchSearchTab("place")}
+                    >
+                      <span>
+                        지역 더 보기 (+
+                        {allPlaceMatches.length >= PLACE_TAB_LIMIT
+                          ? `${PLACE_TAB_LIMIT - ALL_TAB_PLACE_LIMIT}+`
+                          : allPlaceMatches.length - ALL_TAB_PLACE_LIMIT}
+                        )
+                      </span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                effectiveTab === "place" && (
+                  <EmptyState
+                    menu
+                    icon={Search}
+                    title={`‘${trimmedQuery}’과 맞는 지역·행정동이 없습니다`}
+                    description="시·도, 시군구, 행정동 이름이나 초성으로 검색해 보세요."
+                  />
+                )
+              ))}
+
+            {onSelectBusiness &&
+              effectiveTab !== "place" &&
+              !(
+                effectiveTab === "all" &&
+                placeIndex &&
+                !placeIndexError &&
+                allPlaceMatches.length === 0 &&
+                canSearchBusiness &&
+                !bizSearch.loading &&
+                !bizSearch.error &&
+                bizSearch.items.length === 0
+              ) && (
+                <>
+                  {effectiveTab === "all" && (
+                    <div className="dn-menu-sec" role="presentation">
+                      <span>
+                        상호명{scopeOnly && searchScopeLabel ? ` · ${searchScopeLabel}` : " · 전국"}
+                      </span>
+                    </div>
+                  )}
+                  {!canSearchBusiness ? (
+                    <p className="dn-menu-note" role="status">
+                      상호명은 2글자 이상 입력해 주세요.
+                    </p>
+                  ) : bizSearch.loading ? (
+                    <p
+                      className="dn-menu-note"
+                      role="status"
+                      style={{ display: "flex", alignItems: "center", gap: 6 }}
+                    >
+                      <span className="dn-spin" aria-hidden="true" />
+                      <span>상호명을 찾는 중…</span>
+                    </p>
+                  ) : bizSearch.error ? (
+                    <EmptyState
+                      menu
+                      icon={Search}
+                      title="상호명 검색에 실패했습니다"
+                      description={bizSearch.error}
+                      actionLabel="다시 시도"
+                      actionVariant="ghost"
+                      onAction={bizSearch.retry}
+                    />
+                  ) : visibleBusinesses.length > 0 ? (
+                    <>
+                      {visibleBusinesses.map((biz, idx) => {
+                        const optionIndex = visiblePlaces.length + idx;
+                        const cat = businessCategoryDisplay(biz);
+                        const isClosed = Boolean(biz.closedAt);
+                        const fullAddress = biz.roadAddress || biz.lotAddress || "";
+                        const address = shortBusinessAddress(biz.roadAddress, biz.lotAddress);
+                        return (
+                          <button
+                            type="button"
+                            id={`${searchListId}-opt-${optionIndex}`}
+                            data-option-index={optionIndex}
+                            key={biz.id}
+                            role="option"
+                            aria-selected={optionIndex === clampedActiveIndex}
+                            title={fullAddress || undefined}
+                            className={`dn-menu-item ${styles["sb-biz-item"]}${optionIndex === clampedActiveIndex ? ` ${styles["is-active"]}` : ""}`}
+                            onMouseEnter={() => setActiveIndex(optionIndex)}
+                            onClick={() => pickBusinessResult(biz)}
+                          >
+                            <span className={styles["sb-biz-top"]}>
+                              <span className={styles["sb-biz-name"]}>
+                                <HighlightText text={biz.name} query={trimmedQuery} />
+                              </span>
+                              {isClosed && <span className={styles["sb-biz-closed"]}>폐업</span>}
+                              <span className={styles["sb-biz-cat"]}>{cat.primary}</span>
+                            </span>
+                            {address && <small className={styles["sb-biz-addr"]}>{address}</small>}
+                          </button>
+                        );
+                      })}
+                      {hasMoreBusinessesInAll && (
+                        <button
+                          type="button"
+                          className={styles["sb-more-btn"]}
+                          onClick={() => switchSearchTab("business")}
+                        >
+                          <span>상호명 더 보기</span>
+                        </button>
+                      )}
+                      {effectiveTab === "business" && bizSearch.hasMore && !bizSearch.capped && (
+                        <div ref={loadMoreSentinelRef} aria-hidden="true" style={{ height: 1 }} />
+                      )}
+                      {effectiveTab === "business" && bizSearch.loadingMore && (
+                        <p
+                          className="dn-menu-note"
+                          role="status"
+                          style={{ display: "flex", alignItems: "center", gap: 6 }}
+                        >
+                          <span className="dn-spin" aria-hidden="true" />
+                          <span>더 불러오는 중…</span>
+                        </p>
+                      )}
+                      {effectiveTab === "business" && !bizSearch.loadingMore && bizSearch.capped && (
+                        <p className="dn-menu-note">
+                          결과가 많습니다. 지역 필터나 검색어를 더 입력해 보세요.
+                        </p>
+                      )}
+                    </>
+                  ) : effectiveTab === "business" ? (
+                    <EmptyState
+                      menu
+                      icon={Search}
+                      title={`‘${trimmedQuery}’과 맞는 상호명이 없습니다`}
+                      description={
+                        scopeOnly && searchScopeLabel
+                          ? `${searchScopeLabel} 밖의 결과라면 ‘${searchScopeLabel}만’ 필터를 꺼 보세요.`
+                          : "다른 상호명이나 ‘폐업 포함’ 필터를 확인해 보세요."
+                      }
+                      actionLabel={scopeOnly ? "전국에서 찾기" : undefined}
+                      actionVariant="ghost"
+                      onAction={scopeOnly ? () => setScopeOnly(false) : undefined}
+                    />
+                  ) : (
+                    visiblePlaces.length > 0 && (
+                      <p className="dn-menu-note">
+                        {scopeOnly && searchScopeLabel
+                          ? `${searchScopeLabel}에 일치하는 상호명이 없습니다.`
+                          : "일치하는 상호명이 없습니다."}
+                      </p>
+                    )
+                  )}
+                </>
+              )}
+
+            {effectiveTab === "all" &&
+              placeIndex &&
+              !placeIndexError &&
+              allPlaceMatches.length === 0 &&
+              canSearchBusiness &&
+              !bizSearch.loading &&
+              !bizSearch.error &&
+              bizSearch.items.length === 0 && (
+                <EmptyState
+                  menu
+                  icon={Search}
+                  title={`‘${trimmedQuery}’과 맞는 결과가 없습니다`}
+                  description={
+                    scopeOnly && searchScopeLabel
+                      ? `${searchScopeLabel} 밖의 가게라면 ‘${searchScopeLabel}만’ 필터를 꺼 보세요.`
+                      : "시·도, 시군구, 행정동이나 2글자 이상 상호명으로 검색해 보세요."
+                  }
+                  actionLabel={scopeOnly && onSelectBusiness ? "전국에서 찾기" : undefined}
+                  actionVariant="ghost"
+                  onAction={scopeOnly && onSelectBusiness ? () => setScopeOnly(false) : undefined}
+                />
+              )}
+          </div>
         </div>
       )}
 
@@ -691,6 +1156,23 @@ export default function FilterCapsule({
         </BottomSheet>
       )}
     </div>
+  );
+}
+
+function HighlightText({ text, query }: { text: string; query: string }) {
+  const segments = splitHighlightSegments(text, query);
+  return (
+    <>
+      {segments.map((seg, i) =>
+        seg.match ? (
+          <mark key={i} className={styles["sb-mark"]}>
+            {seg.text}
+          </mark>
+        ) : (
+          seg.text
+        ),
+      )}
+    </>
   );
 }
 

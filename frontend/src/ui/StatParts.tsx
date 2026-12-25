@@ -174,20 +174,6 @@ export function ClassLegend({
   );
 }
 
-/** "Zoom in to see this" with a button that zooms to the needed level. */
-export function ZoomHint({ children, onZoom }: { children: ReactNode; onZoom?: () => void }) {
-  return (
-    <div className={styles.zoom} role="status">
-      <span>{children}</span>
-      {onZoom && (
-        <button type="button" onClick={onZoom}>
-          확대
-        </button>
-      )}
-    </div>
-  );
-}
-
 /** Info popover button (ⓘ) for caveats & source inside the frameless Legend. */
 export function DataDetails({ children, inline }: { children: ReactNode; inline?: boolean }) {
   const [open, setOpen] = useState(false);

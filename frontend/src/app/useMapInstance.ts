@@ -6,8 +6,26 @@ import type { Theme } from "../lib/theme";
 
 maplibregl.setWorkerUrl(mapWorkerUrl);
 
-export function useMapInstance(theme: Theme) {
+function applyMapRotation(map: maplibregl.Map, allowRotate: boolean, animateReset: boolean) {
+  if (allowRotate) {
+    map.dragRotate.enable();
+    map.touchZoomRotate.enableRotation();
+    map.touchPitch.enable();
+    map.keyboard.enableRotation();
+  } else {
+    map.dragRotate.disable();
+    map.touchZoomRotate.disableRotation();
+    map.touchPitch.disable();
+    map.keyboard.disableRotation();
+    if (map.getBearing() !== 0 || map.getPitch() !== 0) {
+      map.resetNorthPitch(animateReset ? { duration: 300 } : { duration: 0 });
+    }
+  }
+}
+
+export function useMapInstance(theme: Theme, allowRotate: boolean) {
   const initialTheme = useRef(theme);
+  const initialAllowRotate = useRef(allowRotate);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [mapInstance, setMapInstance] = useState<maplibregl.Map | null>(null);
@@ -35,6 +53,7 @@ export function useMapInstance(theme: Theme) {
         style: "/styles/quiet-" + initialTheme.current + ".json",
       });
       map.current = instance;
+      applyMapRotation(instance, initialAllowRotate.current, false);
       const collapseAttrib = () => {
         const attrib = container.current?.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
         if (attrib) {
@@ -98,6 +117,11 @@ export function useMapInstance(theme: Theme) {
       attrib.removeEventListener("focusout", onFocusOut);
     };
   }, [mapInstance]);
+
+  useEffect(() => {
+    if (!mapInstance) return;
+    applyMapRotation(mapInstance, allowRotate, true);
+  }, [mapInstance, allowRotate]);
 
   return { container, mapInstance, mapError, setMapError, zoom };
 }

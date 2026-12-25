@@ -57,6 +57,7 @@
 
 ## 확인
 
-- `npm run build`(tsc 포함), `npm run lint`(oxlint), `node --test "src/**/*.test.mjs"`.
+- 일상 검증은 `npm run build:check`(tsc 포함, `public/data` 복사 생략), `npm run lint`(oxlint), `node --test "src/**/*.test.mjs"`.
+- `npm run build`는 `public/data`(약 5만 개 파일) 전체를 삭제·재복사하므로 실제 `dist/` 산출물이 필요할 때만 실행합니다.
 - 개발 서버는 `npm run dev`(127.0.0.1:5173, `/api`는 127.0.0.1:8080 백엔드로 프록시).
 - 지도는 첫 프레임이 그려져야 `load`되므로, 창이 가려진 브라우저에서는 지도·지하철·동별 레이어가 시작되지 않습니다. 화면 확인은 창이 보이는 상태에서 합니다.

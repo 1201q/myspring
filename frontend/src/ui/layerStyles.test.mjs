@@ -18,6 +18,7 @@ test("parseLayerStyles falls back cleanly and clamps opacity to 0.2..1.0 in 5% s
     schools: { shape: "star", color: "emerald", size: "lg", showLabel: false },
     hospitals: { shape: "invalid-shape", color: "cyan", size: "xl" },
     biz: { palette: "safe", size: "sm", showOpen: true, showClose: false },
+    mapRotate: true,
   });
 
   assert.deepEqual(parsed.dong, { palette: "safe", statPalette: "violet", opacity: 0.2 });
@@ -36,6 +37,8 @@ test("parseLayerStyles falls back cleanly and clamps opacity to 0.2..1.0 in 5% s
     showOpen: true,
     showClose: false,
   });
+  assert.equal(parsed.mapRotate, true);
+  assert.equal(parseLayerStyles({ mapRotate: "yes" }).mapRotate, false);
 });
 
 test("isDefaultLayerStyle and isAllDefaultStyles track per-layer and global defaults", () => {
