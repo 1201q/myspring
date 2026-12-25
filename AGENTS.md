@@ -23,3 +23,11 @@
   - 드래그 위치·스크림 투명도는 React state 대신 `useRef`로 DOM `transform: translate3d(...)` / `opacity`를 직접 갱신합니다.
   - 브라우저 뒤로가기(`popstate`) 핸들러 안에서 `history.pushState`를 호출하지 않습니다(Chrome의 History Manipulation Intervention 우회 방지). 사용자 클릭으로 `historyDepth`가 증가할 때만 `pushState`하고, 직접 닫을 때 `history.go(-(pushedDepth + 1))`로 정리합니다.
   - `window.history.replaceState`로 URL을 갱신할 때는 첫 인자에 `null` 대신 `window.history.state`를 넘겨 바텀시트 히스토리 마커를 보존합니다.
+
+## 통합 검색 불변식 및 DB/UI 규격
+
+- **지역·상호명 검색 데이터 분리**: 시도·시군구·행정동 검색은 정적 경량 인덱스(`frontend/public/data/place-search-index-20261001.json`, `npm --prefix frontend run build:place-search`)를 1회 지연 로드하고, 상호명(가게) 검색은 백엔드 `GET /api/v1/map/businesses/search` + 검색 전용 MV(`national_permit_search_doc`, `ops/postgres/enable-search.sql` / `scripts/refresh-map-search.ps1`)만 사용합니다. 원천 테이블 `national_permit_current` 직접 `ILIKE` 금지.
+- **PostgreSQL 검색 인덱스·페이지네이션**: 표준 `postgres:17` 컨테이너를 교체하지 않고 2글자 `btree(name_norm text_pattern_ops)` + 3글자 이상 `GIN(name_norm gin_trgm_ops)` 하이브리드 인덱스, 영업중 부분 인덱스(`WHERE is_open`), 복합 정렬키 기반 Keyset Cursor를 유지합니다.
+- **상호명 검색 필터·하이라이트 규격**: `[현재 지역만]` 기본 ON, `[폐업 포함]` 기본 OFF, 상단 업종 필터(`category`)와는 연동하지 않습니다. 검색어 하이라이트(`<mark>`)는 배경 강조 없이 텍스트 강조색(`color: var(--accent-ink)`, `background: transparent`, `font-weight: 700`)을 사용합니다.
+- **검색 선택 카메라·팝업 경합 방지**: 타 시도 지역·가게 점프 시 `searchCameraTarget`으로 `planCamera` 자동 줌아웃을 억제합니다. 가게 `flyTo` 이동 시 `useBusinessSelection`의 `movestart` 닫힘 리스너와 충돌하지 않도록 `moveend` 시점에 `pinLocation`을 호출합니다.
+- **원격 Postgres 한글 SQL 파이핑 (Windows PowerShell 5.1)**: `ssh coin "docker exec -i permit-map-postgres psql ..."`로 한글 포함 SQL을 전달할 때 PowerShell 파이프(CP949 깨짐) 대신 `node`(`fs.readFileSync` + `spawnSync(..., { input })`)로 UTF-8 바이트를 직접 전달합니다.
