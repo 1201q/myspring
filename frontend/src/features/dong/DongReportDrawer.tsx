@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import {
   Check,
@@ -430,15 +431,14 @@ export default function DongReportDrawer({
         )}
       </div>
 
-      {!mobile && tip && (
-        <div
-          className={styles.tip}
-          role="tooltip"
-          style={{ left: tip.left, top: tip.top }}
-        >
-          {tip.text}
-        </div>
-      )}
+      {!mobile &&
+        tip &&
+        createPortal(
+          <div className={styles.tip} role="tooltip" style={{ left: tip.left, top: tip.top }}>
+            {tip.text}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

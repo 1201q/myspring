@@ -217,7 +217,7 @@ const KIND_PRIORITY: Record<PlaceSearchKind, number> = {
 };
 
 export const PLACE_KIND_LABEL: Record<PlaceSearchKind, string> = {
-  region: "시도",
+  region: "시·도",
   area: "시군구",
   dong: "행정동",
 };
