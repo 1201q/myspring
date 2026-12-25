@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import * as maplibregl from "maplibre-gl";
 import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { ELEVATION_SOURCE } from "../features/elevation/ElevationOverlay";
+import { LAND_PRICE_SOURCES } from "../features/land-price/LandPriceOverlay";
 import { LAND_ZONES_SOURCE } from "../features/land-zones/LandZonesOverlay";
 import { ensurePmtilesProtocol } from "../lib/pmtilesProtocol";
 import type { Theme } from "../lib/theme";
@@ -77,7 +78,10 @@ export function useMapInstance(theme: Theme, allowRotate: boolean) {
       instance.on("error", (event) => {
         if (
           "sourceId" in event &&
-          (event.sourceId === ELEVATION_SOURCE || event.sourceId === LAND_ZONES_SOURCE)
+          typeof event.sourceId === "string" &&
+          (event.sourceId === ELEVATION_SOURCE ||
+            event.sourceId === LAND_ZONES_SOURCE ||
+            LAND_PRICE_SOURCES.has(event.sourceId))
         )
           return;
         if (!disposed) setMapError("지도 일부를 불러오지 못했습니다. 페이지를 새로고침해주세요.");
