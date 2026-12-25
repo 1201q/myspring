@@ -92,12 +92,10 @@ import type { PopulationMetric } from "../population/population";
 import statParts from "../../ui/StatParts.module.css";
 import { StatHead, When } from "../../ui/StatParts";
 import SgisGridPanel, { SgisGridDetails } from "../sgis/SgisGridPanel";
-import { gridBoundary } from "../sgis/gridBoundary";
 import {
   formatSgisValue,
   jobRatioLabel,
   SGIS_METRICS,
-  sgisGridLayer,
   useSgisGrid,
 } from "../sgis/sgisGrid";
 
@@ -305,7 +303,7 @@ export default function NationalPlayback({
   }, [effectiveRegionSelectMode, onClearSelection]);
   const camera = useRef<CameraState | null>(null);
   const searchCameraTarget = useRef<{ regionId: string; areaCode: string | null } | null>(null);
-  const { overlay, gridOverlay } = usePlaybackOverlays(map);
+  const { overlay } = usePlaybackOverlays(map);
   const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
   const name = selectedRegion?.name ?? "서울";
   const showLocationCounts = zoom >= 15;
@@ -376,20 +374,6 @@ export default function NationalPlayback({
     null;
   const [populationTab, setPopulationTab] = useState<"dong" | "grid">("dong");
   const showPopulation = populationEnabled && populationTab === "dong";
-  const sgisDistrict = useMemo(
-    () =>
-      areaFeature
-        ? { code: areaFeature.properties.code, bounds: areaBounds(areaFeature.geometry) }
-        : null,
-    [areaFeature],
-  );
-  const sgis = useSgisGrid(
-    populationEnabled && populationTab === "grid",
-    map,
-    monthYear(currentMonth),
-    sgisDistrict,
-  );
-  const { grid: sgisGrid, year: sgisYear, meters: sgisMeters, metric: sgisMetric } = sgis;
   const areaCode = areaFeature?.properties.code ?? null;
   useEffect(() => onAreaCodeChange(areaCode), [areaCode, onAreaCodeChange]);
   const areaChoices = useMemo(() => (sigunguData ? areaOptions(sigunguData) : []), [sigunguData]);
@@ -797,55 +781,24 @@ export default function NationalPlayback({
   });
   const { locations, visibleKinds } = points;
   const selectedGeometry = areaFeature?.geometry ?? regionFeature?.geometry;
-  const gridGeometry = populationEnabled && populationTab === "grid" ? selectedGeometry : undefined;
-  const cellInRegion = useMemo(
-    () => (gridGeometry ? gridBoundary(gridGeometry) : null),
-    [gridGeometry],
+  const sgis = useSgisGrid(
+    populationEnabled && populationTab === "grid",
+    map,
+    monthYear(currentMonth),
+    regionId,
+    areaCode,
+    palette,
+    DONG_BACKGROUND,
+    muteFill,
+    layerStyles.population.opacity,
   );
-  const visibleSgisGrid = useMemo(
-    () =>
-      sgisGrid && cellInRegion
-        ? {
-            ...sgisGrid,
-            features: sgisGrid.features.filter(({ geometry }) =>
-              cellInRegion(geometry.coordinates[0]),
-            ),
-          }
-        : null,
-    [sgisGrid, cellInRegion],
-  );
+  const { active: sgisActive, year: sgisYear, meters: sgisMeters, metric: sgisMetric } = sgis;
   useEffect(() => {
     if (map?.getLayer(DONG_BACKGROUND)) {
       map.setPaintProperty(DONG_BACKGROUND, "fill-opacity", muteFill ? 0.52 : 1);
       map.setPaintProperty(DONG_BORDER, "line-opacity", muteFill ? 0.48 : 1);
     }
   }, [map, muteFill]);
-  useEffect(() => {
-    gridOverlay.current?.setProps({
-      layers: visibleSgisGrid
-        ? [
-            sgisGridLayer(
-              visibleSgisGrid,
-              sgisMetric,
-              sgisMeters,
-              palette,
-              DONG_BACKGROUND,
-              muteFill,
-              layerStyles.population.opacity,
-            ),
-          ]
-        : [],
-    });
-  }, [
-    gridOverlay,
-    map,
-    visibleSgisGrid,
-    sgisMetric,
-    sgisMeters,
-    palette,
-    muteFill,
-    layerStyles.population.opacity,
-  ]);
   const regionsOnMap = useMemo(
     () =>
       regionLayers({
@@ -960,7 +913,7 @@ export default function NationalPlayback({
         dongCode: reportDongCode,
         data,
         locations,
-        grid: sgisGrid ? gridOverlay.current : null,
+        sgisActive,
         sgisMetric,
         sgisMeters,
         sgisYear,
@@ -993,13 +946,12 @@ export default function NationalPlayback({
     regionId,
     data,
     locations,
-    sgisGrid,
+    sgisActive,
     sgisMetric,
     sgisMeters,
     sgisYear,
     areaCode,
     reportDongCode,
-    gridOverlay,
     overlay,
     onHoverLocation,
   ]);
@@ -1516,7 +1468,7 @@ export default function NationalPlayback({
         onOpenReport={() => openDongReport(populationSelection.code)}
         onClose={() => setCard(null)}
       />
-    ) : card?.kind === "grid" && sgisGrid ? (
+    ) : card?.kind === "grid" && sgisActive ? (
       <MapCard
         icon={Grid3x3}
         layer={`${SGIS_METRICS[card.metric].label} 격자 · ${card.year === null ? "—" : `${card.year}년`}`}
