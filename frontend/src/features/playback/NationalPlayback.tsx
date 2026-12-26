@@ -308,8 +308,6 @@ export default function NationalPlayback({
     if (effectiveRegionSelectMode) onClearSelection();
   }, [effectiveRegionSelectMode, onClearSelection]);
   const camera = useRef<CameraState | null>(null);
-  const cancelSearchArrival = useRef<(() => void) | undefined>(undefined);
-  useEffect(() => () => cancelSearchArrival.current?.(), [map]);
   const searchCameraTarget = useRef<{ regionId: string; areaCode: string | null } | null>(null);
   const { overlay } = usePlaybackOverlays(map);
   const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
@@ -1578,6 +1576,8 @@ export default function NationalPlayback({
         <p className={cardStyles.note}>국가데이터처 SGIS 격자 통계</p>
       </MapCard>
     ) : null;
+  const cancelSearchArrival = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => cancelSearchArrival.current?.(), [map]);
   const selectPlaceFromSearch = useCallback(
     (place: PlaceSearchItem) => {
       cancelSearchArrival.current?.();

@@ -1,3 +1,5 @@
+import type { Map as LibreMap, LngLatLike } from "maplibre-gl";
+
 type Selection = { regionId: string; areaCode: string | null };
 type CameraState = Selection & { gpsSeq?: number };
 
@@ -19,8 +21,6 @@ export function planCamera(
 }
 
 export type { CameraState };
-
-import type { Map as LibreMap, LngLatLike } from "maplibre-gl";
 
 /** A new flyTo can synchronously finish the previous animation. Only pin at our destination. */
 export function onSearchArrival(map: LibreMap, target: LngLatLike, arrive: () => void) {
