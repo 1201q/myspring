@@ -1,4 +1,4 @@
-import { planCamera, type CameraState } from "./mapCamera";
+import { onSearchArrival, planCamera, type CameraState } from "./mapCamera";
 import type { DockKey, FillKey, LayerKey } from "../../ui/layers";
 import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
 import { buildScopeReport } from "../dong/dongReport";
@@ -308,6 +308,8 @@ export default function NationalPlayback({
     if (effectiveRegionSelectMode) onClearSelection();
   }, [effectiveRegionSelectMode, onClearSelection]);
   const camera = useRef<CameraState | null>(null);
+  const cancelSearchArrival = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => cancelSearchArrival.current?.(), [map]);
   const searchCameraTarget = useRef<{ regionId: string; areaCode: string | null } | null>(null);
   const { overlay } = usePlaybackOverlays(map);
   const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
@@ -1578,6 +1580,8 @@ export default function NationalPlayback({
     ) : null;
   const selectPlaceFromSearch = useCallback(
     (place: PlaceSearchItem) => {
+      cancelSearchArrival.current?.();
+      map?.stop();
       setPlaying(false);
       setCard(null);
       setPreviewArea(null);
@@ -1608,7 +1612,8 @@ export default function NationalPlayback({
       if (place.kind === "dong" && place.dongCode && showDongs) {
         const targetDongCode = place.dongCode;
         const targetRegionId = place.regionId;
-        map.once("moveend", () => {
+        const target = map.cameraForBounds([[west, south], [east, north]], { padding: 150, maxZoom: 14 });
+        if (target?.center) cancelSearchArrival.current = onSearchArrival(map, target.center, () => {
           const center = map.project([(west + east) / 2, (south + north) / 2]);
           setCard({
             kind: "dong",
@@ -1673,6 +1678,8 @@ export default function NationalPlayback({
   // Phase 2 (v2): searchCameraTarget으로 타 시도 전환 이중 이동 억제 + moveend 이후 pinLocation으로 movestart 팝업 닫힘 방지
   const selectBusinessFromSearch = useCallback(
     (business: Business) => {
+      cancelSearchArrival.current?.();
+      map?.stop();
       setPlaying(false);
       setCard(null);
       setPreviewArea(null);
@@ -1708,7 +1715,7 @@ export default function NationalPlayback({
         onSelectLocation([business.id], [lng, lat], { x: pt.x, y: pt.y });
         return;
       }
-      map.once("moveend", () => {
+      cancelSearchArrival.current = onSearchArrival(map, [lng, lat], () => {
         const pt = map.project([lng, lat]);
         onSelectLocation([business.id], [lng, lat], { x: pt.x, y: pt.y });
       });
