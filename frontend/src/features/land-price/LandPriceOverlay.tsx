@@ -1,3 +1,4 @@
+import { SOURCE_BY_METERS, type Meters } from "../overlaySources";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type {
@@ -26,16 +27,7 @@ const INDEX_PATH = "/data/land-price/202601/index.json";
 const PMTILES_PATH = "/data/land-price/202601/land-price.pmtiles";
 const DETAIL_ZOOM = 12;
 
-type Meters = 100 | 500 | 1000;
-const SOURCE_BY_METERS: Record<
-  Meters,
-  { sourceId: string; sourceLayer: string; minzoom: number; maxzoom: number }
-> = {
-  1000: { sourceId: "land-price-grid-1000", sourceLayer: "grid_1000", minzoom: 5, maxzoom: 8 },
-  500: { sourceId: "land-price-grid-500", sourceLayer: "grid_500", minzoom: 9, maxzoom: 11 },
-  100: { sourceId: "land-price-grid-100", sourceLayer: "grid_100", minzoom: 12, maxzoom: 12 },
-};
-export const LAND_PRICE_SOURCES = new Set(Object.values(SOURCE_BY_METERS).map((s) => s.sourceId));
+
 
 // Fixed thresholds in 만원/㎡ keep the same colour across districts and zoom levels.
 const DEFAULT_BANDS = [0, 1, 5, 20, 70, 200, 400, 800];
