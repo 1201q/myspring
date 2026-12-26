@@ -5,6 +5,7 @@ import BusinessPopup from "./BusinessPopup";
 import fallbackStyles from "./PlaybackFallback.module.css";
 import "../styles/maplibre.css";
 import PlaybackBoundary from "./PlaybackBoundary";
+import OptionalOverlay from "./OptionalOverlay";
 import SubwayOverlay from "../features/subway/SubwayOverlay";
 import MapRail from "../ui/MapRail";
 import LayerPanel from "../ui/LayerPanel";
@@ -22,10 +23,10 @@ import { usePanelLayout } from "./usePanelLayout";
 import { useLayerSettings } from "./useLayerSettings";
 import { parseUrlState } from "../lib/urlState";
 
-const ElevationOverlay = lazy(() => import("../features/elevation/ElevationOverlay"));
-const LandZonesOverlay = lazy(() => import("../features/land-zones/LandZonesOverlay"));
-const LandPriceOverlay = lazy(() => import("../features/land-price/LandPriceOverlay"));
-const CommercialRentOverlay = lazy(() => import("../features/commercial-rent/CommercialRentOverlay"));
+const loadElevation = () => import("../features/elevation/ElevationOverlay");
+const loadLandZones = () => import("../features/land-zones/LandZonesOverlay");
+const loadLandPrice = () => import("../features/land-price/LandPriceOverlay");
+const loadCommercialRent = () => import("../features/commercial-rent/CommercialRentOverlay");
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
 
 export default function App() {
@@ -77,6 +78,7 @@ export default function App() {
   const activeFillLayer = FILL_KEYS.find((key) => layers[key]) ?? null;
   const [mapLoading, setMapLoading] = useState(false);
   const [regionSelectMode, setRegionSelectMode] = useState(false);
+  const [overlayErrors, setOverlayErrors] = useState<HTMLElement | null>(null);
   const showLoadLine = useDelayedLoading(mapLoading);
   useEffect(() => {
     if (!regionSelectMode) return;
@@ -147,22 +149,22 @@ export default function App() {
             />
           )}
           {showElevation && (
-            <PlaybackBoundary>
-              <Suspense fallback={null}>
-                <ElevationOverlay
+            <OptionalOverlay label="고도" load={loadElevation} errorHost={overlayErrors}>
+              {(Overlay) => (
+                <Overlay
                   muted={muteFill}
                   map={mapInstance}
                   dock={dockPortal("elevation")}
                   theme={theme}
                   opacity={layerStyles.elevation.opacity}
                 />
-              </Suspense>
-            </PlaybackBoundary>
+              )}
+            </OptionalOverlay>
           )}
           {layers.landZones && (
-            <PlaybackBoundary>
-              <Suspense fallback={null}>
-                <LandZonesOverlay
+            <OptionalOverlay label="용도지역" load={loadLandZones} errorHost={overlayErrors}>
+              {(Overlay) => (
+                <Overlay
                   theme={theme}
                   muted={muteFill}
                   key={`${playbackRegionId}/${areaCode ?? "overview"}`}
@@ -173,13 +175,13 @@ export default function App() {
                   dock={dockPortal("landZones")}
                   opacity={layerStyles.landZones.opacity}
                 />
-              </Suspense>
-            </PlaybackBoundary>
+              )}
+            </OptionalOverlay>
           )}
           {layers.landPrice && (
-            <PlaybackBoundary>
-              <Suspense fallback={null}>
-                <LandPriceOverlay
+            <OptionalOverlay label="공시지가" load={loadLandPrice} errorHost={overlayErrors}>
+              {(Overlay) => (
+                <Overlay
                   muted={muteFill}
                   pointActive={pointActive}
                   theme={theme}
@@ -190,13 +192,13 @@ export default function App() {
                   dock={dockPortal("landPrice")}
                   layerStyle={layerStyles.landPrice}
                 />
-              </Suspense>
-            </PlaybackBoundary>
+              )}
+            </OptionalOverlay>
           )}
           {layers.commercialRent && (
-            <PlaybackBoundary>
-              <Suspense fallback={null}>
-                <CommercialRentOverlay
+            <OptionalOverlay label="상가 임대료·공실률" load={loadCommercialRent} errorHost={overlayErrors}>
+              {(Overlay) => (
+                <Overlay
                   muted={activeDockTab !== "commercialRent"}
                   pointActive={pointActive}
                   playbackMonth={playbackMonth}
@@ -206,8 +208,8 @@ export default function App() {
                   theme={theme}
                   rankBody={panels.rankPortal("market")}
                 />
-              </Suspense>
-            </PlaybackBoundary>
+              )}
+            </OptionalOverlay>
           )}
           <SubwayOverlay
             enabled={layers.subway}
@@ -294,6 +296,7 @@ export default function App() {
               />
             </Suspense>
           </PlaybackBoundary>
+          <div className={`${styles["map-error"]} ${styles["overlay-errors"]}`} ref={setOverlayErrors} />
           {mapError && (
             <div className={styles["map-error"]}>
               <Toast retryLabel="새로고침" onRetry={() => window.location.reload()}>
