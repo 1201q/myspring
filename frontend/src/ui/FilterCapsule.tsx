@@ -5,6 +5,7 @@ import type { AreaOption, SigunguProperties } from "../data/sigungu";
 import type { DisplayCategory } from "../data/displayCategories";
 import { businessCategoryDisplay, shortBusinessAddress, type Business } from "../data/business";
 import { useBusinessSearch } from "../features/business/useBusinessSearch";
+import type { SearchBoundary } from "../data/business";
 import {
   getCachedPlaceSearchIndex,
   loadPlaceSearchIndex,
@@ -65,6 +66,7 @@ type Props = {
   /** 가게 검색 '현재 지역만' 토글에 표시할 지역명과 bbox. */
   searchScopeLabel?: string;
   searchScopeBbox?: BBox | null;
+  searchBoundary?: SearchBoundary | null;
   /** 가게 검색 거리 정렬용 현재 지도 중심 [lng, lat]. */
   getMapCenter?: () => [number, number] | null;
   /** 가게 검색 결과 선택 시 지도를 해당 사업장으로 이동. */
@@ -107,6 +109,7 @@ export default function FilterCapsule({
   onSelectPlace,
   searchScopeLabel,
   searchScopeBbox,
+  searchBoundary,
   getMapCenter,
   onSelectBusiness,
 }: Props) {
@@ -326,8 +329,10 @@ export default function FilterCapsule({
   const canSearchBusiness =
     Boolean(onSelectBusiness) && compactQueryLen >= 2 && !CHOSEONG_ONLY_RE.test(trimmedQuery);
 
+  const missingBoundary = scopeOnly && (!searchBoundary || !searchScopeBbox);
   const bizSearch = useBusinessSearch({
-    enabled: open === "search" && canSearchBusiness && searchTab !== "place",
+    enabled: open === "search" && canSearchBusiness && !missingBoundary && searchTab !== "place",
+    boundary: scopeOnly ? searchBoundary : null,
     query: trimmedQuery,
     includeClosed,
     bbox: scopeOnly ? (searchScopeBbox ?? null) : null,
@@ -357,7 +362,7 @@ export default function FilterCapsule({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [open, searchTab, canSearchBusiness, bizHasMore, bizCapped, loadMoreBiz]);
+  }, [open, searchTab, canSearchBusiness, bizHasMore, bizCapped, loadMoreBiz, bizSearch.items.length]);
 
   const allPlaceMatches = useMemo(() => {
     if (!trimmedQuery || !placeIndex) return [];
@@ -955,7 +960,7 @@ export default function FilterCapsule({
                 canSearchBusiness &&
                 !bizSearch.loading &&
                 !bizSearch.error &&
-                bizSearch.items.length === 0
+                !missingBoundary && !bizSearch.hasMore && bizSearch.items.length === 0
               ) && (
                 <>
                   {effectiveTab === "all" && (
@@ -969,6 +974,8 @@ export default function FilterCapsule({
                     <p className="dn-menu-note" role="status">
                       상호명은 2글자 이상 입력해 주세요.
                     </p>
+                  ) : missingBoundary ? (
+                    <p className="dn-menu-note" role="status">지역 경계를 불러온 뒤 검색할 수 있습니다.</p>
                   ) : bizSearch.loading ? (
                     <p
                       className="dn-menu-note"
@@ -988,7 +995,7 @@ export default function FilterCapsule({
                       actionVariant="ghost"
                       onAction={bizSearch.retry}
                     />
-                  ) : visibleBusinesses.length > 0 ? (
+                  ) : visibleBusinesses.length > 0 || bizSearch.hasMore ? (
                     <>
                       {visibleBusinesses.map((biz, idx) => {
                         const optionIndex = visiblePlaces.length + idx;
@@ -1029,7 +1036,11 @@ export default function FilterCapsule({
                           <span>상호명 더 보기</span>
                         </button>
                       )}
-                      {effectiveTab === "business" && bizSearch.hasMore && !bizSearch.capped && (
+                      {effectiveTab === "business" && bizSearch.scanPaused && !bizSearch.capped && loadMoreBiz && (
+                        <button type="button" className={styles["sb-more-btn"]}
+                          disabled={bizSearch.loadingMore} onClick={loadMoreBiz}>지역 안에서 계속 찾기</button>
+                      )}
+                      {effectiveTab === "business" && visibleBusinesses.length > 0 && bizSearch.hasMore && !bizSearch.scanPaused && !bizSearch.capped && (
                         <div ref={loadMoreSentinelRef} aria-hidden="true" style={{ height: 1 }} />
                       )}
                       {effectiveTab === "business" && bizSearch.loadingMore && (
@@ -1081,7 +1092,7 @@ export default function FilterCapsule({
               canSearchBusiness &&
               !bizSearch.loading &&
               !bizSearch.error &&
-              bizSearch.items.length === 0 && (
+              !missingBoundary && !bizSearch.hasMore && bizSearch.items.length === 0 && (
                 <EmptyState
                   menu
                   icon={Search}

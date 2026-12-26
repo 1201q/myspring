@@ -1,4 +1,6 @@
 import { fetchJson } from "../lib/fetchJson.ts";
+import type { MultiPolygon, Polygon } from "geojson";
+import { createPolygonLocator } from "../lib/geo.ts";
 import { displayCategoryForLeaf } from "./displayCategories.ts";
 
 export type PermitLifecycleTag = "NORMAL" | "TEMPORARY" | "SAME_DAY_CANCEL";
@@ -206,7 +208,10 @@ export type BusinessSearchResult = {
   elapsedMs: number;
 };
 
-export function searchBusinesses(params: {
+export type SearchBoundary = { id: string; geometry: Polygon | MultiPolygon };
+
+export async function searchBusinesses(params: {
+  boundary?: SearchBoundary | null;
   q: string;
   includeClosed: boolean;
   bbox?: [number, number, number, number] | null;
@@ -224,12 +229,32 @@ export function searchBusinesses(params: {
     qs.set("lng", params.lng.toFixed(5));
     qs.set("lat", params.lat.toFixed(5));
   }
-  qs.set("limit", String(params.limit ?? 20));
-  if (params.cursor) qs.set("cursor", params.cursor);
-  const controller = params.signal ? null : new AbortController();
-  return fetchJson<BusinessSearchResult>(`/api/v1/map/businesses/search?${qs.toString()}`, {
-    signal: params.signal ?? controller!.signal,
-    timeout: 8000,
-    error: "가게 검색에 실패했습니다.",
-  });
+  const signal = params.signal ?? new AbortController().signal;
+  const locate = params.boundary && createPolygonLocator([params.boundary.geometry]);
+  let cursor = params.cursor;
+  const items: Business[] = [];
+  // Consume complete keyset pages so a filtered page never skips a matching row.
+  // Bound automatic scans of sparse envelopes. The UI can continue from nextCursor.
+  const limit = params.limit ?? 20;
+  qs.set("limit", String(limit));
+  for (let page = 1; ; page++) {
+    signal.throwIfAborted();
+    if (cursor) qs.set("cursor", cursor);
+    const result = await fetchJson<BusinessSearchResult>(`/api/v1/map/businesses/search?${qs}`, {
+      signal,
+      timeout: 8000,
+      error: "가게 검색에 실패했습니다.",
+    });
+    if (!locate) return result;
+    for (const item of result.items) {
+      const { longitude, latitude } = item;
+      if (longitude != null && latitude != null && locate(longitude, latitude) === 0)
+        items.push(item);
+    }
+    if (result.hasMore && (!result.nextCursor || result.nextCursor === cursor))
+      throw new Error("다음 검색 위치를 확인하지 못했습니다.");
+    if (!result.hasMore || items.length >= limit || page >= 4)
+      return { ...result, items, limit };
+    cursor = result.nextCursor;
+  }
 }
