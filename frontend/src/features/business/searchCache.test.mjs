@@ -7,7 +7,7 @@ import { mountHook } from "../../lib/mountHook.mjs";
 test("재시도 후에도 캐시를 사용하고 지도 이동 후 새 검색만 거리 기준을 바꾼다", async (t) => {
   const server = await createServer({
     configFile: false,
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   });
   t.after(() => server.close());
