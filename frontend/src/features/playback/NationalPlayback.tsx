@@ -1,6 +1,8 @@
 import { planCamera, type CameraState } from "./mapCamera";
 import type { DockKey, FillKey, LayerKey } from "../../ui/layers";
 import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
+import { restoreScope } from "./restoreScope";
+import { useInvalidLinkNotice } from "./useInvalidLinkNotice";
 import { buildScopeReport } from "../dong/dongReport";
 import { buildScopeSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
@@ -246,6 +248,7 @@ export default function NationalPlayback({
     min,
     max,
     currentMonth,
+    requestedMonth,
     setMonth,
     retry,
     retryBoundaries,
@@ -1438,14 +1441,38 @@ export default function NationalPlayback({
       changeArea(null);
     }
   }, [reportDongCode, areaFeature, areaCode, changeDong, changeArea]);
+  const requestedArea = area?.regionId === regionId ? area.code : null;
+  const {
+    visible: invalidLink,
+    show: showInvalidLink,
+    dismiss: dismissInvalidLink,
+  } = useInvalidLinkNotice(regionId, requestedArea, reportDongCode);
+  const restored = useMemo(
+    () => restoreScope(requestedArea, reportDongCode, sigunguData, reportBoundaries),
+    [requestedArea, reportDongCode, sigunguData, reportBoundaries],
+  );
+  useEffect(() => {
+    const invalid = restored.invalidDong || (!reportDongCode && requestedArea && !restored.areaCode);
+    if (!invalid && !(sigunguData && reportDongFeature && restored.areaCode !== areaCode)) return;
+    // Cancel stale camera corrections if a new selection supersedes boundary restoration.
+    const frame = requestAnimationFrame(() => {
+      if (invalid) {
+        if (restored.areaCode) changeDong(null);
+        else changeArea(null);
+        showInvalidLink(restored.areaCode);
+      } else if (reportDongCode) changeDong(reportDongCode);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [restored, requestedArea, sigunguData, areaCode, reportDongCode, reportDongFeature, changeDong, changeArea, showInvalidLink]);
+  const urlMonth = displayedMonth ?? requestedMonth;
   // Sync shareable URL query parameters whenever key exploration state changes.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const search = buildUrlSearch({
       regionId,
-      areaCode,
+      areaCode: restored.areaCode,
       category,
-      monthIndex: displayedMonth,
+      monthIndex: urlMonth,
       unit,
       dongMetric,
       fillLayer: activeFillLayer,
@@ -1459,9 +1486,9 @@ export default function NationalPlayback({
     }
   }, [
     regionId,
-    areaCode,
+    restored.areaCode,
     category,
-    displayedMonth,
+    urlMonth,
     unit,
     dongMetric,
     activeFillLayer,
@@ -2157,7 +2184,12 @@ export default function NationalPlayback({
           </span>
         </MapNote>
       )}
-      {!regionSelectMode && periodReady && !error && opens === 0 && closes === 0 && (
+      {invalidLink && !regionSelectMode && (
+        <MapNote actionLabel="닫기" onAction={dismissInvalidLink}>
+          선택한 지역을 찾을 수 없어 상위 지역을 표시합니다.
+        </MapNote>
+      )}
+      {!invalidLink && !regionSelectMode && periodReady && !error && opens === 0 && closes === 0 && (
         <MapNote
           actionLabel={category ? "전체 업종 보기" : unit !== 12 ? "12개월로 보기" : undefined}
           onAction={
