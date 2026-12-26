@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { searchBusinesses, type Business } from "../../data/business";
+import { searchBusinesses, type Business, type SearchBoundary } from "../../data/business";
 import type { BBox } from "../../data/placeSearch";
 
 const DEBOUNCE_MS = 250;
@@ -61,21 +61,24 @@ export function useBusinessSearch(options: {
   query: string;
   includeClosed: boolean;
   bbox: BBox | null;
+  boundary?: SearchBoundary | null;
   getMapCenter?: () => [number, number] | null;
 }) {
   const { enabled, query, includeClosed, bbox, getMapCenter } = options;
-  const bboxKey = bbox ? bbox.map((v) => v.toFixed(4)).join(",") : "";
+  const bboxKey = JSON.stringify([bbox, options.boundary?.id]);
   const requestKey = enabled ? `${query}|${includeClosed ? "1" : "0"}|${bboxKey}` : "";
 
   const [state, setState] = useState<SearchState>(EMPTY_STATE);
   const [retrySeq, setRetrySeq] = useState(0);
   const bboxRef = useRef<BBox | null>(bbox);
+  const boundaryRef = useRef(options.boundary);
   const getCenterRef = useRef(getMapCenter);
   const loadMoreAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
     bboxRef.current = bbox;
-  }, [bbox]);
+    boundaryRef.current = options.boundary;
+  }, [bbox, options.boundary]);
 
   useEffect(() => {
     getCenterRef.current = getMapCenter;
@@ -122,6 +125,7 @@ export function useBusinessSearch(options: {
         q: query,
         includeClosed,
         bbox: bboxRef.current,
+        boundary: boundaryRef.current,
         lng: anchorCenter?.[0] ?? null,
         lat: anchorCenter?.[1] ?? null,
         limit: PAGE_SIZE,
@@ -188,6 +192,7 @@ export function useBusinessSearch(options: {
       q: query,
       includeClosed,
       bbox: bboxRef.current,
+      boundary: boundaryRef.current,
       lng: anchorCenter?.[0] ?? null,
       lat: anchorCenter?.[1] ?? null,
       limit: PAGE_SIZE,
