@@ -329,12 +329,13 @@ async function main() {
 
       if (!FORCE) {
         const existing = await headObject(cfg, file.key);
+        const normCt = (s) => s.replace(/\s+/g, "").toLowerCase();
         if (
           existing &&
           existing.etag === localMd5 &&
           existing.size === file.size &&
           existing.cacheControl === file.cacheControl &&
-          existing.contentType === file.contentType
+          normCt(existing.contentType) === normCt(file.contentType)
         ) {
           skipped++;
           continue;
