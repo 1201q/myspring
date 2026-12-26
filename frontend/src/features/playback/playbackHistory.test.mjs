@@ -1,39 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, createElement, useEffect } from "react";
-import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { mountHook } from "../../lib/mountHook.mjs";
 import { usePlaybackData } from "./usePlaybackData.ts";
 import { useAreaCounts } from "./useAreaCounts.ts";
-
-// The probe renders no DOM nodes. React still runs real effects, cleanup and updates.
-function mountHook(t, useValue) {
-  globalThis.window = { location: { origin: "http://localhost" }, HTMLIFrameElement: class {} };
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const root = createRoot(
-    Object.assign(new EventTarget(), {
-      nodeType: 1,
-      tagName: "DIV",
-      ownerDocument: new EventTarget(),
-    }),
-  );
-  t.after(async () => {
-    await act(() => root.unmount());
-    delete globalThis.window;
-    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
-  });
-  let current;
-  function Probe(props) {
-    const value = useValue(props);
-    useEffect(() => {
-      current = value;
-    }, [value]);
-    return null;
-  }
-  return async (props) => {
-    await act(async () => root.render(createElement(Probe, props)));
-    return current;
-  };
-}
 
 const base = "/api/v1/map/playback/national/seoul/";
 const manifest = {
