@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { FeatureCollection, Point } from "geojson";
 import { Popup } from "maplibre-gl";
@@ -28,6 +28,7 @@ import {
   stationShifts,
 } from "./ridershipLayers";
 import { stackMapPanel } from "../../ui/mapPanelStack";
+import { useScrollFade } from "../../ui/useScrollFade";
 
 type MonthlyCount = [boardings: number, alightings: number, days: number];
 type Station = {
@@ -122,6 +123,11 @@ export default function SubwayRidership({
       : undefined;
   const station = pickedStation ?? hoveredStation;
   const isPreview = !!station && !pickedStation;
+  const stationBodyRef = useRef<HTMLDivElement>(null);
+  useScrollFade(stationBodyRef, [station?.id, isPreview]);
+  useEffect(() => {
+    if (stationBodyRef.current) stationBodyRef.current.scrollTop = 0;
+  }, [station?.id]);
   const stationFeed = visibleFeeds?.find((feed) => station && feed.stations.includes(station));
   const override = stationFeed?.sourceOverride;
   const sources = Object.entries(station?.sourceChanges ?? {});
@@ -621,59 +627,64 @@ export default function SubwayRidership({
                 <X aria-hidden="true" />
               </button>
             </div>
-            <h3>{station.label}</h3>
-            {totals ? (
-              <>
-                <p>
-                  하루 평균 <b className="dn-num">{number.format(daily(totals))}</b>명이 내립니다.
-                </p>
-                <dl className="dn-num">
-                  <dt>승차</dt>
-                  <dd>{number.format(totals[0])}</dd>
-                  <dt>하차</dt>
-                  <dd>{number.format(totals[1])}</dd>
-                  <dt>일평균 하차</dt>
-                  <dd>
-                    <span className={styles["is-line"]}>{number.format(daily(totals))}</span>
-                  </dd>
-                  <dt>집계</dt>
-                  <dd>{totals[2]}일</dd>
-                </dl>
-              </>
-            ) : (
-              <p>이 달은 집계가 없습니다.</p>
-            )}
-            {months.length > 0 && (
-              <>
-                <div
-                  className={styles.months}
-                  aria-label={`${year}년 월별 하루 평균 하차`}
-                  role="img"
-                >
-                  {months.map(({ key, value }) => (
-                    <i
-                      key={key}
-                      className={key === monthKey ? styles["is-on"] : undefined}
-                      style={{ height: `${(value / peak) * 100}%` }}
-                      title={`${dotted(key)} · ${value ? `${number.format(value)}명` : "집계 없음"}`}
-                    />
-                  ))}
-                </div>
-                <div className={`${styles["months-at"]} dn-num`} aria-hidden="true">
-                  {months.map(({ key }) => (
-                    <span key={key} className={key === monthKey ? styles["is-on"] : undefined}>
-                      {Number(key.slice(5))}
-                    </span>
-                  ))}
-                </div>
-              </>
-            )}
-            {stationSource && (
-              <a href={stationSource.source} target="_blank" rel="noreferrer">
-                원천 데이터 보기
-                <ExternalLink aria-hidden="true" />
-              </a>
-            )}
+            <div
+              ref={stationBodyRef}
+              className={`${styles["station-body"]} dn-scroll dn-scroll-fade`}
+            >
+              <h3 className={cardStyles.title}>{station.label}</h3>
+              {totals ? (
+                <>
+                  <p>
+                    하루 평균 <b className="dn-num">{number.format(daily(totals))}</b>명이 내립니다.
+                  </p>
+                  <dl className="dn-num">
+                    <dt>승차</dt>
+                    <dd>{number.format(totals[0])}</dd>
+                    <dt>하차</dt>
+                    <dd>{number.format(totals[1])}</dd>
+                    <dt>일평균 하차</dt>
+                    <dd>
+                      <span className={styles["is-line"]}>{number.format(daily(totals))}</span>
+                    </dd>
+                    <dt>집계</dt>
+                    <dd>{totals[2]}일</dd>
+                  </dl>
+                </>
+              ) : (
+                <p>이 달은 집계가 없습니다.</p>
+              )}
+              {months.length > 0 && (
+                <>
+                  <div
+                    className={styles.months}
+                    aria-label={`${year}년 월별 하루 평균 하차`}
+                    role="img"
+                  >
+                    {months.map(({ key, value }) => (
+                      <i
+                        key={key}
+                        className={key === monthKey ? styles["is-on"] : undefined}
+                        style={{ height: `${(value / peak) * 100}%` }}
+                        title={`${dotted(key)} · ${value ? `${number.format(value)}명` : "집계 없음"}`}
+                      />
+                    ))}
+                  </div>
+                  <div className={`${styles["months-at"]} dn-num`} aria-hidden="true">
+                    {months.map(({ key }) => (
+                      <span key={key} className={key === monthKey ? styles["is-on"] : undefined}>
+                        {Number(key.slice(5))}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+              {stationSource && (
+                <a href={stationSource.source} target="_blank" rel="noreferrer">
+                  원천 데이터 보기
+                  <ExternalLink aria-hidden="true" />
+                </a>
+              )}
+            </div>
           </article>,
           popupHost,
         )}

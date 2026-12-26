@@ -1,6 +1,7 @@
 /* Place card (design system v2: MapCard). */
 .surface {
   --header-line: 15px;
+  --scroll-pad: 15px;
   width: var(--card-w);
   padding: 14px 15px;
   font-size: 12px;
@@ -15,11 +16,15 @@
   position: absolute;
   z-index: calc(var(--z-chrome) + 5);
   max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-  display: grid;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   gap: 9px;
 }
 .top {
+  position: relative;
+  z-index: 1;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -28,6 +33,13 @@
   line-height: var(--header-line);
   font-weight: 600;
   color: var(--ink-subtle);
+}
+.body {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 9px;
 }
 .top > svg {
   flex: none;
@@ -116,6 +128,7 @@
   .surface {
     --header-line: 20px;
     --close-size: 32px;
+    --scroll-pad: 16px;
     padding: 16px;
     font-size: 14.5px;
     line-height: 20px;
@@ -161,6 +174,9 @@
     gap: 10px;
     border-radius: var(--radius-xl);
     max-height: calc(100dvh - 236px);
+  }
+  .card.pinned .body {
+    gap: 10px;
   }
   .card.pinned hr {
     margin: 2px 0;
