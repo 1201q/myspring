@@ -56,8 +56,9 @@ export function useAreaCounts(
         : null,
     [data, areaMask, dong.assignments, includeTemporary],
   );
+  const hasScope = !!dongCode || !!areaCode;
   const normalMonthlyCounts = useMemo(() => {
-    if (!data) return null;
+    if (!data || includeTemporary || hasScope) return null;
     const filtered = filterMonthlyCounts(
       [data.open, data.close],
       data.manifest.minMonth,
@@ -74,8 +75,7 @@ export function useAreaCounts(
       }
     }
     return filtered;
-  }, [data]);
-  const hasScope = !!dongCode || !!areaCode;
+  }, [data, includeTemporary, hasScope]);
   const areaPending = hasScope && !areaCounts;
   // manifest의 monthlyCounts와 같은 배치. 시군구·행정동·한시 제외 설정을 반영합니다.
   const counts = hasScope
