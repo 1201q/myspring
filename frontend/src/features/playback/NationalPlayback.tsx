@@ -2,6 +2,7 @@ import { planCamera, type CameraState } from "./mapCamera";
 import type { DockKey, FillKey, LayerKey } from "../../ui/layers";
 import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
 import { restoreScope } from "./restoreScope";
+import { useInvalidLinkNotice } from "./useInvalidLinkNotice";
 import { buildScopeReport } from "../dong/dongReport";
 import { buildScopeSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
@@ -1440,8 +1441,12 @@ export default function NationalPlayback({
       changeArea(null);
     }
   }, [reportDongCode, areaFeature, areaCode, changeDong, changeArea]);
-  const [invalidLink, setInvalidLink] = useState(false);
   const requestedArea = area?.regionId === regionId ? area.code : null;
+  const {
+    visible: invalidLink,
+    show: showInvalidLink,
+    dismiss: dismissInvalidLink,
+  } = useInvalidLinkNotice(regionId, requestedArea, reportDongCode);
   const restored = useMemo(
     () => restoreScope(requestedArea, reportDongCode, sigunguData, reportBoundaries),
     [requestedArea, reportDongCode, sigunguData, reportBoundaries],
@@ -1454,11 +1459,11 @@ export default function NationalPlayback({
       if (invalid) {
         if (restored.areaCode) changeDong(null);
         else changeArea(null);
-        setInvalidLink(true);
+        showInvalidLink(restored.areaCode);
       } else if (reportDongCode) changeDong(reportDongCode);
     });
     return () => cancelAnimationFrame(frame);
-  }, [restored, requestedArea, sigunguData, areaCode, reportDongCode, reportDongFeature, changeDong, changeArea]);
+  }, [restored, requestedArea, sigunguData, areaCode, reportDongCode, reportDongFeature, changeDong, changeArea, showInvalidLink]);
   const urlMonth = displayedMonth ?? requestedMonth;
   // Sync shareable URL query parameters whenever key exploration state changes.
   useEffect(() => {
@@ -2180,7 +2185,7 @@ export default function NationalPlayback({
         </MapNote>
       )}
       {invalidLink && !regionSelectMode && (
-        <MapNote actionLabel="닫기" onAction={() => setInvalidLink(false)}>
+        <MapNote actionLabel="닫기" onAction={dismissInvalidLink}>
           선택한 지역을 찾을 수 없어 상위 지역을 표시합니다.
         </MapNote>
       )}
