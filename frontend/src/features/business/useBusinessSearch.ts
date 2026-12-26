@@ -11,6 +11,8 @@ type CacheEntry = {
   items: Business[];
   nextCursor: string | null;
   hasMore: boolean;
+  /** The last scan ran out of pages before filling one: only the user may continue. */
+  scanPaused: boolean;
   anchorCenter: [number, number] | null;
 };
 
@@ -39,6 +41,7 @@ type SearchState = {
   items: Business[];
   nextCursor: string | null;
   hasMore: boolean;
+  scanPaused: boolean;
   loading: boolean;
   loadingMore: boolean;
   error: string | null;
@@ -50,6 +53,7 @@ const EMPTY_STATE: SearchState = {
   items: [],
   nextCursor: null,
   hasMore: false,
+  scanPaused: false,
   loading: false,
   loadingMore: false,
   error: null,
@@ -97,6 +101,7 @@ export function useBusinessSearch(options: {
           items: cached.items,
           nextCursor: cached.nextCursor,
           hasMore: cached.hasMore,
+          scanPaused: cached.scanPaused,
           loading: false,
           loadingMore: false,
           error: null,
@@ -116,6 +121,7 @@ export function useBusinessSearch(options: {
         items: prev.key === requestKey ? prev.items : [],
         nextCursor: null,
         hasMore: false,
+        scanPaused: false,
         loading: true,
         loadingMore: false,
         error: null,
@@ -137,6 +143,7 @@ export function useBusinessSearch(options: {
             items: res.items,
             nextCursor: res.nextCursor,
             hasMore: res.hasMore,
+            scanPaused: res.hasMore && res.items.length < PAGE_SIZE,
             anchorCenter,
           };
           setCached(requestKey, entry);
@@ -155,6 +162,7 @@ export function useBusinessSearch(options: {
             items: [],
             nextCursor: null,
             hasMore: false,
+            scanPaused: false,
             loading: false,
             loadingMore: false,
             error: err instanceof Error ? err.message : "가게 검색에 실패했습니다.",
@@ -174,6 +182,7 @@ export function useBusinessSearch(options: {
 
   const items = activeState?.items ?? cachedImmediate?.items ?? [];
   const hasMore = activeState?.hasMore ?? cachedImmediate?.hasMore ?? false;
+  const scanPaused = activeState?.scanPaused ?? cachedImmediate?.scanPaused ?? false;
   const nextCursor = activeState?.nextCursor ?? cachedImmediate?.nextCursor ?? null;
   const anchorCenter = activeState?.anchorCenter ?? cachedImmediate?.anchorCenter ?? null;
   const loading = Boolean(requestKey && !cachedImmediate && (!activeState || activeState.loading));
@@ -212,6 +221,7 @@ export function useBusinessSearch(options: {
             items: merged,
             nextCursor: res.nextCursor,
             hasMore: res.hasMore,
+            scanPaused: res.hasMore && res.items.length < PAGE_SIZE,
             anchorCenter: prev.anchorCenter,
           };
           setCached(requestKey, entry);
@@ -238,6 +248,7 @@ export function useBusinessSearch(options: {
     loading,
     loadingMore,
     hasMore,
+    scanPaused,
     capped,
     error,
     loadMore,

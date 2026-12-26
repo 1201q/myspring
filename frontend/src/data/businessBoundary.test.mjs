@@ -17,7 +17,7 @@ const hole = { id: 2, longitude: 126.25, latitude: 37.25 };
 const inside = { id: 3, longitude: 126.5, latitude: 37.5 };
 const query = { q: "약국", bbox: [126, 37, 128, 39], limit: 2, boundary };
 
-test("경계 밖과 구멍을 제외하고 다음 커서에서 남은 자리만 채운다", async (t) => {
+test("경계 밖과 구멍을 제외하고 다음 커서에서 같은 페이지 크기로 채운다", async (t) => {
   const calls = [];
   const pages = [[outside, hole], [inside, outside], [{ ...inside, id: 4 }]];
   t.mock.method(globalThis, "fetch", async (url) => {
@@ -27,7 +27,7 @@ test("경계 밖과 구멍을 제외하고 다음 커서에서 남은 자리만 
   });
   const result = await searchBusinesses(query);
   assert.deepEqual(result.items.map((item) => item.id), [3, 4]);
-  assert.deepEqual(calls, [[null, "2"], ["1", "2"], ["2", "1"]]);
+  assert.deepEqual(calls, [[null, "2"], ["1", "2"], ["2", "2"]]);
   assert.equal(result.nextCursor, "3");
 });
 

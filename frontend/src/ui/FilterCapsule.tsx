@@ -1036,11 +1036,11 @@ export default function FilterCapsule({
                           <span>상호명 더 보기</span>
                         </button>
                       )}
-                      {effectiveTab === "business" && !visibleBusinesses.length && bizSearch.hasMore && (
+                      {effectiveTab === "business" && bizSearch.scanPaused && !bizSearch.capped && loadMoreBiz && (
                         <button type="button" className={styles["sb-more-btn"]}
                           disabled={bizSearch.loadingMore} onClick={loadMoreBiz}>지역 안에서 계속 찾기</button>
                       )}
-                      {effectiveTab === "business" && visibleBusinesses.length > 0 && bizSearch.hasMore && !bizSearch.capped && (
+                      {effectiveTab === "business" && visibleBusinesses.length > 0 && bizSearch.hasMore && !bizSearch.scanPaused && !bizSearch.capped && (
                         <div ref={loadMoreSentinelRef} aria-hidden="true" style={{ height: 1 }} />
                       )}
                       {effectiveTab === "business" && bizSearch.loadingMore && (

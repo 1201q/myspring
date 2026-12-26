@@ -236,10 +236,10 @@ export async function searchBusinesses(params: {
   // Consume complete keyset pages so a filtered page never skips a matching row.
   // Bound automatic scans of sparse envelopes. The UI can continue from nextCursor.
   const limit = params.limit ?? 20;
+  qs.set("limit", String(limit));
   for (let page = 1; ; page++) {
     signal.throwIfAborted();
     if (cursor) qs.set("cursor", cursor);
-    qs.set("limit", String(limit - items.length));
     const result = await fetchJson<BusinessSearchResult>(`/api/v1/map/businesses/search?${qs}`, {
       signal,
       timeout: 8000,
