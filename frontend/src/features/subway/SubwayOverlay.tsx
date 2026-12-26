@@ -3,26 +3,17 @@ import { Note, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 import { Select } from "../../ui/parts";
 import { useEffect, useRef, useState } from "react";
-import type { FeatureCollection, LineString, Point } from "geojson";
+import { loadDataset, type Line, type Dataset } from "./subwayDataset";
 import type { Map as LibreMap } from "maplibre-gl";
 import { createPortal } from "react-dom";
 import { MAP_PALETTE } from "../../lib/theme";
 import type { Theme } from "../../lib/theme";
-import { fetchJson } from "../../lib/fetchJson";
 import SubwayRidership from "./SubwayRidership";
 import { RIDERSHIP_SOURCE_ID } from "./ridershipLayers";
 import { hasRidership } from "./ridershipFeeds";
 
-type Line = { id: string; name: string; color: string; region: string };
-type Manifest = { osmBaseTimestamp: string; lines: Line[] };
-type Dataset = {
-  manifest: Manifest;
-  routes: FeatureCollection<LineString>;
-  stations: FeatureCollection<Point>;
-};
 const sourceIds = ["subway-routes", "subway-stations"];
 const layerIds = ["subway-casing", "subway-lines", "subway-station-dots", "subway-station-labels"];
-const base = "/data/subway/";
 const noLines: Line[] = [];
 const regions = [
   { id: "seoul", name: "수도권", bbox: [126.2, 36.6, 128.1, 38.3] },
@@ -31,41 +22,6 @@ const regions = [
   { id: "gwangju", name: "광주", bbox: [126.65, 35, 127.05, 35.3] },
   { id: "daejeon", name: "대전", bbox: [127.2, 36.2, 127.6, 36.5] },
 ];
-
-async function loadDataset(signal: AbortSignal): Promise<Dataset> {
-  const [manifest, routes, stations, regionalManifest, regionalRoutes, regionalStations] =
-    await Promise.all(
-      [
-        "manifest.json",
-        "seoul-metropolitan-routes.geojson",
-        "seoul-metropolitan-stations.geojson",
-        "regional-manifest.json",
-        "regional-routes.geojson",
-        "regional-stations.geojson",
-      ].map((path) =>
-        // oxlint-disable-next-line typescript/no-explicit-any
-        fetchJson<any>(base + path, {
-          signal,
-          timeout: 30000,
-          error: "지하철 노선을 불러오지 못했습니다.",
-        }),
-      ),
-    );
-  if (
-    [manifest, regionalManifest].some((m) => !Array.isArray(m.lines) || !m.lines.length) ||
-    [routes, stations, regionalRoutes, regionalStations].some((d) => d.type !== "FeatureCollection")
-  )
-    throw new Error("지하철 데이터 형식이 올바르지 않습니다.");
-  return {
-    manifest: {
-      ...manifest,
-      osmBaseTimestamp: [manifest.osmBaseTimestamp, regionalManifest.osmBaseTimestamp].sort()[0],
-      lines: [...manifest.lines, ...regionalManifest.lines],
-    },
-    routes: { ...routes, features: [...routes.features, ...regionalRoutes.features] },
-    stations: { ...stations, features: [...stations.features, ...regionalStations.features] },
-  };
-}
 
 type Props = {
   /** 지하철 노선 레이어 켜짐(레이어 칩에서). */
