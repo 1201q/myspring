@@ -22,7 +22,7 @@ import Toast from "../../ui/Toast";
 
 const LAYER = "land-price-grid-fill";
 const SOURCE_URL = "https://www.data.go.kr/data/15048121/fileData.do";
-const BASE = `${import.meta.env.BASE_URL}data/land-price/202601`;
+const INDEX_PATH = "/data/land-price/202601/index.json";
 const PMTILES_PATH = "/data/land-price/202601/land-price.pmtiles";
 const DETAIL_ZOOM = 12;
 
@@ -98,7 +98,7 @@ export default function LandPriceOverlay({
   useEffect(() => {
     if (catalog) return;
     const controller = new AbortController();
-    fetchJson<Catalog>(`${BASE}/index.json`, {
+    fetchJson<Catalog>(INDEX_PATH, {
       signal: controller.signal,
       timeout: 15000,
       error: LOAD_ERROR,

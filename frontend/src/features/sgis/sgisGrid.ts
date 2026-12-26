@@ -6,6 +6,7 @@ import type {
   Map as LibreMap,
   MapSourceDataEvent,
 } from "maplibre-gl";
+import { dataUrl } from "../../lib/dataUrl.ts";
 import { formatCount } from "../../lib/format.ts";
 import { ensurePmtilesProtocol, pmtilesSourceUrl } from "../../lib/pmtilesProtocol.ts";
 import type { MapPalette } from "../../lib/theme";
@@ -20,7 +21,7 @@ export type SgisProperties = {
 };
 type CensusIndex = { years: number[]; boundaryDate?: string };
 
-const censusBase = `${import.meta.env?.BASE_URL ?? "/"}data/sgis-census/`;
+const INDEX_PATH = "/data/sgis-census/index.json";
 const PMTILES_PATH = "/data/sgis-census/sgis-census.pmtiles";
 
 export const SGIS_FILL_LAYER = "sgis-grid-fill";
@@ -271,7 +272,7 @@ export function useSgisGrid(
   useEffect(() => {
     if (!enabled || indexData !== null) return;
     const controller = new AbortController();
-    fetch(`${censusBase}index.json`, { signal: controller.signal })
+    fetch(dataUrl(INDEX_PATH), { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error("Failed to load SGIS index");
         return res.json() as Promise<CensusIndex>;

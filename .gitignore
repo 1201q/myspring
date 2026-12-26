@@ -42,10 +42,17 @@ out/
 .env
 .env.*
 !.env.example
+!.env.r2.example
 
 
 /data/
 /docs/portfolio/
+
+### Static map data hosted on Cloudflare R2 (synced via scripts/sync-data-to-r2.mjs) ###
+/frontend/public/data/**
+!/frontend/public/data/
+!/frontend/public/data/**/
+!/frontend/public/data/**/*.md
 
 ### Python data collection helpers ###
 __pycache__/

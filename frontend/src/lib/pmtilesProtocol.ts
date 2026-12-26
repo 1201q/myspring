@@ -1,5 +1,6 @@
 import * as maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
+import { dataUrl } from "./dataUrl.ts";
 
 let registered = false;
 let protocol: Protocol | null = null;
@@ -22,10 +23,9 @@ export function ensurePmtilesProtocol(): Protocol {
  */
 export function pmtilesSourceUrl(relativePath: string): string {
   const clean = relativePath.startsWith("/") ? relativePath : `/${relativePath}`;
-  const externalBase = (import.meta.env.VITE_DATA_BASE_URL as string | undefined)?.replace(/\/$/, "");
-  if (externalBase) {
-    return `pmtiles://${externalBase}${clean}`;
+  const resolved = dataUrl(clean);
+  if (/^https?:\/\//i.test(resolved)) {
+    return `pmtiles://${resolved}`;
   }
-  const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
-  return `pmtiles://${window.location.origin}${base}${clean}`;
+  return `pmtiles://${window.location.origin}${resolved}`;
 }
