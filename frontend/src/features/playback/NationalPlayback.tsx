@@ -50,6 +50,7 @@ import type { RankTab } from "../../ui/RankPanel";
 import { MobileQuickActions } from "../../ui/LayerPanel";
 import BizRank from "./BizRank";
 import MapCard from "../../ui/MapCard";
+import type { PlaybackView } from "../../app/playbackView";
 import cardStyles from "../../ui/MapCard.module.css";
 import PopulationCard from "../population/PopulationCard";
 import { Grid3x3 } from "lucide-react";
@@ -145,8 +146,7 @@ type Props = {
   dongDock: HTMLElement | null;
   theme: Theme;
   onRegionChange: (id: string) => void;
-  onAreaCodeChange: (code: string | null) => void;
-  onMonthChange: (month: number | null) => void;
+  onViewChange: (view: PlaybackView) => void;
   onHoverLocation: (group: LocationGroup | null, x: number, y: number) => void;
   map: LibreMap | null;
   zoom: number;
@@ -217,8 +217,7 @@ export default function NationalPlayback({
   theme,
   map,
   onRegionChange,
-  onAreaCodeChange,
-  onMonthChange,
+  onViewChange,
   zoom,
   category,
   categories,
@@ -358,7 +357,6 @@ export default function NationalPlayback({
     };
   }, [map, boundaries]);
   const displayedMonth = data ? currentMonth : null;
-  useEffect(() => onMonthChange(displayedMonth), [displayedMonth, onMonthChange]);
   const from = unit === 0 ? min : Math.max(min, currentMonth - unit + 1);
   const codes = useMemo(
     () => resolveManifestCodes(data?.manifest.categories ?? [], category),
@@ -381,7 +379,9 @@ export default function NationalPlayback({
   const [populationTab, setPopulationTab] = useState<"dong" | "grid">("dong");
   const showPopulation = populationEnabled && populationTab === "dong";
   const areaCode = areaFeature?.properties.code ?? null;
-  useEffect(() => onAreaCodeChange(areaCode), [areaCode, onAreaCodeChange]);
+  useEffect(() => {
+    onViewChange({ regionId, areaCode, month: displayedMonth });
+  }, [regionId, areaCode, displayedMonth, onViewChange]);
   const hasSubScope = Boolean(areaCode || reportDongCode);
   const subScopeHistoryPending = Boolean(hasSubScope && data?.tier === "recent");
   const needsFullHistory = Boolean(
