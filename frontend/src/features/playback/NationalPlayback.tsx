@@ -433,7 +433,7 @@ export default function NationalPlayback({
         : null,
     [reportDongCode, reportBoundaries],
   );
-  const semasStores = useSemasStores(panelActive, regionId, dong.boundaries);
+  const semasStores = useSemasStores(panelActive, regionId, reportBoundaries);
   const populationMonthIndex = population.data?.months.indexOf(populationMonth) ?? -1;
   const populationFeatures = useMemo(() => {
     if (!population.boundaries || !population.data || !population.ready) return null;
@@ -1995,6 +1995,8 @@ export default function NationalPlayback({
               rankBodyRef={rankBodyRef}
               semas={dongSemas}
               semasLoading={semasStores.loading}
+              semasError={semasStores.error}
+              onRetrySemas={semasStores.retry}
               economy={economy.context}
               economyLoading={economy.loading}
               infra={infra.summary}
