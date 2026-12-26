@@ -7,7 +7,7 @@ import { mountHook } from "../../lib/mountHook.mjs";
 test("추가 페이지 실패 후 자동 로드를 멈추고 수동 재시도 및 취소를 지원한다", async (t) => {
   const server = await createServer({
     configFile: false,
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   });
   t.after(() => server.close());
