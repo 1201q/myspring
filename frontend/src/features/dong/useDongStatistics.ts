@@ -17,7 +17,7 @@ export function useDongStatistics(
 ) {
   const worker = useRef<Worker | null>(null),
     request = useRef(0);
-  const datasetKey = data ? `${data.manifest.regionId}:${data.manifest.version}` : "";
+  const datasetKey = data ? `${data.manifest.regionId}:${data.manifest.version}:${data.tier}` : "";
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     datasetKey: string;

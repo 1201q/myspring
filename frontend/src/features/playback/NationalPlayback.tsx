@@ -239,6 +239,8 @@ export default function NationalPlayback({
     sigunguData,
     sigunguError,
     data,
+    upgrading,
+    ensureFullHistory,
     error,
     progress,
     min,
@@ -250,7 +252,11 @@ export default function NationalPlayback({
     retrySigungu,
   } = usePlaybackData(
     initialUrl
-      ? { regionId: initialUrl.regionId, monthIndex: initialUrl.monthIndex }
+      ? {
+          regionId: initialUrl.regionId,
+          monthIndex: initialUrl.monthIndex,
+          unit: initialUrl.unit,
+        }
       : undefined,
   );
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
@@ -354,6 +360,12 @@ export default function NationalPlayback({
   const displayedMonth = data ? currentMonth : null;
   useEffect(() => onMonthChange(displayedMonth), [displayedMonth, onMonthChange]);
   const from = unit === 0 ? min : Math.max(min, currentMonth - unit + 1);
+  const needsFullHistory = Boolean(
+    data && data.tier === "recent" && (from < data.loadedMinMonth || playing),
+  );
+  useEffect(() => {
+    if (needsFullHistory) ensureFullHistory();
+  }, [needsFullHistory, ensureFullHistory]);
   const codes = useMemo(
     () => resolveManifestCodes(data?.manifest.categories ?? [], category),
     [data, category],
@@ -1697,6 +1709,7 @@ export default function NationalPlayback({
   };
   const anyLoading =
     (!data && !error) ||
+    upgrading ||
     (showDongs && !dong.result && !dong.error) ||
     (showPopulation && !population.ready && !population.error);
   useEffect(() => {

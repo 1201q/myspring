@@ -1,3 +1,6 @@
+import { dataUrl } from "../lib/dataUrl.ts";
+import { fetchJson } from "../lib/fetchJson.ts";
+
 export type Region = { id: string; name: string; bbox: [number, number, number, number] };
 export type Manifest = {
   version: string;
@@ -7,6 +10,9 @@ export type Manifest = {
   maxMonth: number;
   sourceAsOf?: string | null;
   completeThroughMonth?: number | null;
+  recentBinaryUrl?: string | null;
+  recentCount?: number | null;
+  recentMinMonth?: number | null;
   recordBytes: number;
   monthBase: number;
   regionId: string;
@@ -21,6 +27,28 @@ export function lastAvailableMonth(manifest: Manifest): number {
   const lastComplete = manifest.completeThroughMonth ?? manifest.maxMonth - 1;
   return Math.max(manifest.minMonth, Math.min(manifest.maxMonth, lastComplete));
 }
+
+export function resolveRecentMeta(manifest: Manifest): {
+  recentMinMonth: number;
+  recentCount: number;
+} {
+  const lastComplete = manifest.completeThroughMonth ?? manifest.maxMonth;
+  const recentMinMonth =
+    manifest.recentMinMonth ?? Math.max(manifest.minMonth, lastComplete - 11);
+  if (typeof manifest.recentCount === "number" && Number.isSafeInteger(manifest.recentCount)) {
+    return { recentMinMonth, recentCount: manifest.recentCount };
+  }
+  const cats = manifest.categories.length;
+  let recentCount = 0;
+  for (let m = recentMinMonth; m <= manifest.maxMonth; m++) {
+    const offset = (m - manifest.minMonth) * 2 * cats;
+    for (let i = 0; i < 2 * cats; i++) {
+      recentCount += manifest.monthlyCounts[offset + i] ?? 0;
+    }
+  }
+  return { recentMinMonth, recentCount };
+}
+
 export type Points = {
   length: number;
   pos: Float64Array;
@@ -30,19 +58,26 @@ export type Points = {
   /** 1 for same-day cancel or temporary/short-term (<=45d / <=1 month span), 0 for normal. */
   temp?: Uint8Array;
 };
+
+export type DatasetTier = "recent" | "full";
+
 export type Dataset = {
   manifest: Manifest;
   open: Points;
   close: Points;
+  /** "recent" covers recent ~12 months (~350KB); "full" covers all 36 years. */
+  tier: DatasetTier;
+  /** Earliest month index guaranteed to be present in `open` / `close`. */
+  loadedMinMonth: number;
   /** True when events.bin carried exact day-level temporary flags in bit 1 of kind. */
   hasExactTempFlag?: boolean;
 };
+
 export type LoadProgress = {
   stage: "preparing" | "downloading" | "decoding";
   bytes: number;
   total: number;
 };
-import { fetchJson } from "../lib/fetchJson.ts";
 
 const base = "/api/v1/map/playback/national";
 
@@ -60,6 +95,72 @@ function delay(ms: number, signal: AbortSignal) {
     if (signal.aborted) abort();
   });
 }
+
+function externalDataOrigin(): string | null {
+  const probe = dataUrl("/data/_");
+  if (!/^https?:\/\//i.test(probe)) return null;
+  try {
+    return new URL(probe).origin;
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedBinaryUrl(rawUrl: string, regionId: string): URL | null {
+  try {
+    const url = new URL(rawUrl, window.location.origin);
+    if (
+      url.origin === window.location.origin &&
+      url.pathname.startsWith(`${base}/${regionId}/`)
+    ) {
+      return url;
+    }
+    const cdnOrigin = externalDataOrigin();
+    if (
+      cdnOrigin &&
+      url.origin === cdnOrigin &&
+      url.pathname.startsWith(`/data/playback/national/${regionId}/`)
+    ) {
+      return url;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function candidateBinaryUrls(manifest: Manifest, tier: DatasetTier): URL[] {
+  const regionId = manifest.regionId;
+  const version = manifest.version;
+  const seen = new Set<string>();
+  const urls: URL[] = [];
+  const pushIfAllowed = (raw: string | null | undefined) => {
+    if (!raw) return;
+    const parsed = isAllowedBinaryUrl(raw, regionId);
+    if (parsed && !seen.has(parsed.href)) {
+      seen.add(parsed.href);
+      urls.push(parsed);
+    }
+  };
+
+  const r2Full = dataUrl(`/data/playback/national/${regionId}/events-${version}.bin`);
+  const r2Recent = dataUrl(`/data/playback/national/${regionId}/events-recent-${version}.bin`);
+  const hasCdn = /^https?:\/\//i.test(r2Full);
+
+  if (tier === "recent") {
+    pushIfAllowed(manifest.recentBinaryUrl);
+    if (hasCdn) pushIfAllowed(r2Recent);
+  } else {
+    if (hasCdn && manifest.binaryUrl.startsWith("/api/")) {
+      // Prefer R2 Edge CDN first, falling back seamlessly to origin API if version is not yet synced.
+      pushIfAllowed(r2Full);
+    }
+    pushIfAllowed(manifest.binaryUrl);
+    if (hasCdn) pushIfAllowed(r2Full);
+  }
+  return urls;
+}
+
 export async function loadRegions(signal: AbortSignal): Promise<Region[]> {
   const { regions } = await fetchJson<{ regions: Region[] }>(`${base}/regions`, {
     signal,
@@ -80,11 +181,12 @@ export async function loadRegions(signal: AbortSignal): Promise<Region[]> {
     throw new Error("지역 정보 형식이 올바르지 않습니다.");
   return regions;
 }
-export async function loadRegionDataset(
+
+async function fetchManifest(
   regionId: string,
   signal: AbortSignal,
   progress: (value: LoadProgress) => void,
-): Promise<Dataset> {
+): Promise<Manifest> {
   const deadline = Date.now() + 600000;
   let manifest: Manifest;
   progress({ stage: "preparing", bytes: 0, total: 0 });
@@ -124,16 +226,24 @@ export async function loadRegionDataset(
       (manifest.maxMonth - manifest.minMonth + 1) * 2 * manifest.categories.length
   )
     throw new Error("지원하지 않는 재생 데이터 형식입니다.");
-  // 이 API의 같은 출처 바이너리 주소만 받습니다.
-  const url = new URL(manifest.binaryUrl, window.location.origin);
-  if (url.origin !== window.location.origin || !url.pathname.startsWith(`${base}/${regionId}/`))
-    throw new Error("이벤트 파일 주소가 올바르지 않습니다.");
-  const total = manifest.count * 16;
+  return manifest;
+}
+
+async function downloadAndDecodeBinary(
+  manifest: Manifest,
+  url: URL,
+  expectedCount: number,
+  tier: DatasetTier,
+  loadedMinMonth: number,
+  signal: AbortSignal,
+  progress: (value: LoadProgress) => void,
+): Promise<Dataset> {
+  const total = expectedCount * 16;
   progress({ stage: "downloading", bytes: 0, total });
   const response = await fetch(url, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(180000)]),
   });
-  if (!response.ok) throw new Error("지역 이벤트 파일을 불러오지 못했습니다.");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const bytes = new Uint8Array(total);
   let offset = 0,
     reported = 0;
@@ -202,7 +312,79 @@ export async function loadRegionDataset(
   if (!hasExactTempFlag) {
     deriveShortTermFlags(points[0], points[1]);
   }
-  return { manifest, open: points[0], close: points[1], hasExactTempFlag };
+  return {
+    manifest,
+    open: points[0],
+    close: points[1],
+    tier,
+    loadedMinMonth,
+    hasExactTempFlag,
+  };
+}
+
+export async function upgradeRegionDataset(
+  manifest: Manifest,
+  signal: AbortSignal,
+  progress: (value: LoadProgress) => void,
+): Promise<Dataset> {
+  const candidates = candidateBinaryUrls(manifest, "full");
+  if (!candidates.length) throw new Error("이벤트 파일 주소가 올바르지 않습니다.");
+  let lastError: unknown;
+  for (const url of candidates) {
+    signal.throwIfAborted();
+    try {
+      return await downloadAndDecodeBinary(
+        manifest,
+        url,
+        manifest.count,
+        "full",
+        manifest.minMonth,
+        signal,
+        progress,
+      );
+    } catch (error) {
+      if (signal.aborted) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error
+    ? new Error("지역 이벤트 파일을 불러오지 못했습니다.")
+    : new Error("지역 이벤트 파일을 불러오지 못했습니다.");
+}
+
+export async function loadRegionDataset(
+  regionId: string,
+  signal: AbortSignal,
+  progress: (value: LoadProgress) => void,
+  options?: { preferRecent?: boolean },
+): Promise<Dataset> {
+  const manifest = await fetchManifest(regionId, signal, progress);
+  const preferRecent = options?.preferRecent ?? true;
+
+  if (preferRecent) {
+    const recentCandidates = candidateBinaryUrls(manifest, "recent");
+    const { recentMinMonth, recentCount } = resolveRecentMeta(manifest);
+    if (recentCandidates.length > 0 && recentCount <= manifest.count) {
+      for (const url of recentCandidates) {
+        signal.throwIfAborted();
+        try {
+          return await downloadAndDecodeBinary(
+            manifest,
+            url,
+            recentCount,
+            "recent",
+            recentMinMonth,
+            signal,
+            progress,
+          );
+        } catch (error) {
+          if (signal.aborted) throw error;
+        }
+      }
+    }
+  }
+
+  return upgradeRegionDataset(manifest, signal, progress);
 }
 
 export function deriveShortTermFlags(open: Points, close: Points) {

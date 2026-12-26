@@ -55,19 +55,25 @@ export function useAreaCounts(
         : null,
     [data, areaMask, dong.assignments, includeTemporary],
   );
-  const normalMonthlyCounts = useMemo(
-    () =>
-      data
-        ? filterMonthlyCounts(
-            [data.open, data.close],
-            data.manifest.minMonth,
-            data.manifest.maxMonth,
-            data.manifest.categories.length,
-            true,
-          )
-        : null,
-    [data],
-  );
+  const normalMonthlyCounts = useMemo(() => {
+    if (!data) return null;
+    const filtered = filterMonthlyCounts(
+      [data.open, data.close],
+      data.manifest.minMonth,
+      data.manifest.maxMonth,
+      data.manifest.categories.length,
+      true,
+    );
+    if (data.tier === "recent" && data.loadedMinMonth > data.manifest.minMonth) {
+      // Preserve 1990..loadedMinMonth-1 background timeline bars from manifest until full tier loads.
+      const stride = 2 * data.manifest.categories.length;
+      const splitOffset = (data.loadedMinMonth - data.manifest.minMonth) * stride;
+      for (let i = 0; i < splitOffset; i++) {
+        filtered[i] = data.manifest.monthlyCounts[i] ?? 0;
+      }
+    }
+    return filtered;
+  }, [data]);
   const hasScope = !!dongCode || !!areaCode;
   const areaPending = hasScope && !areaCounts;
   // manifest의 monthlyCounts와 같은 배치. 시군구·행정동·한시 제외 설정을 반영합니다.

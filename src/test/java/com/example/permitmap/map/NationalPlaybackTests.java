@@ -195,4 +195,59 @@ class NationalPlaybackTests {
     mvc.perform(get("/api/v1/map/playback/national/unknown/manifest.json"))
         .andExpect(status().isNotFound());
   }
+
+  @Test
+  void exports_recent_tier_binary_and_rewrites_urls_when_public_r2_base_is_configured()
+      throws Exception {
+    var jdbc = mock(JdbcTemplate.class);
+    var now = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+    var recentDate = now.minusMonths(2).withDayOfMonth(10);
+    var oldDate = LocalDate.of(2005, 5, 10);
+    when(jdbc.queryForObject(anyString(), eq(LocalDate.class), any(Object[].class)))
+        .thenReturn(now.withDayOfMonth(1));
+    var rs = mock(ResultSet.class);
+    when(rs.next()).thenReturn(true, true, false);
+    when(rs.getLong("id")).thenReturn(101L, 102L);
+    when(rs.getString("road_address")).thenReturn("서울특별시 강남구 테헤란로 1", "서울특별시 강남구 테헤란로 2");
+    when(rs.getString("category_id")).thenReturn("general_restaurants", "general_restaurants");
+    when(rs.getString("business_type")).thenReturn("한식", "한식");
+    when(rs.getDouble("longitude")).thenReturn(127.03, 127.04);
+    when(rs.getDouble("latitude")).thenReturn(37.50, 37.51);
+    when(rs.getObject("permitted_on", LocalDate.class)).thenReturn(oldDate, recentDate);
+    when(rs.getObject("closed_on", LocalDate.class)).thenReturn(null, (LocalDate) null);
+    doAnswer(
+            call -> {
+              ((ResultSetExtractor<?>) call.getArgument(1)).extractData(rs);
+              return null;
+            })
+        .when(jdbc)
+        .query(any(PreparedStatementCreator.class), any(ResultSetExtractor.class));
+
+    var service = new NationalPlaybackService(jdbc, directory.toString());
+    var manifests = service.refresh();
+    var seoul = manifests.stream().filter(m -> m.regionId().equals("seoul")).findFirst().orElseThrow();
+    assertEquals(2, seoul.count());
+    assertEquals(1L, seoul.recentCount());
+    assertNotNull(seoul.recentMinMonth());
+    assertTrue(seoul.recentBinaryUrl().contains("/events-recent.bin?v=" + seoul.version()));
+    assertEquals(16, Files.size(service.recentBinaryPath("seoul", seoul.version())));
+
+    // Verify controller serves recent binary with immutable cache
+    var mvc = MockMvcBuilders.standaloneSetup(new NationalPlaybackController(service)).build();
+    mvc.perform(get("/api/v1/map/playback/national/seoul/events-recent.bin").param("v", seoul.version()))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("immutable")));
+
+    // Verify R2 public base URL rewriting on reload (even without upload keys)
+    var r2View = new PlaybackR2Publisher("", "", "", "", "https://data.dongne.town/data/playback/national/");
+    var reopened = new NationalPlaybackService(mock(JdbcTemplate.class), directory.toString(), r2View);
+    var r2Manifest = reopened.manifest("seoul");
+    assertEquals(
+        "https://data.dongne.town/data/playback/national/seoul/events-" + seoul.version() + ".bin",
+        r2Manifest.binaryUrl());
+    assertEquals(
+        "https://data.dongne.town/data/playback/national/seoul/events-recent-" + seoul.version() + ".bin",
+        r2Manifest.recentBinaryUrl());
+    assertEquals(1L, r2Manifest.recentCount());
+  }
 }

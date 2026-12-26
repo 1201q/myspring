@@ -69,4 +69,24 @@ public class NationalPlaybackController {
       return ResponseEntity.badRequest().build();
     }
   }
+
+  @ApiResponse(responseCode = "200", description = "최근 12개월 재생 파일", content = @Content(mediaType = "application/octet-stream", schema = @Schema(type = "string", format = "binary")))
+  @Operation(summary = "버전별 최근 12개월 재생 바이너리 다운로드", description = "초기 진입 경량화용 최근 12개월 16바이트 바이너리입니다. 버전별 파일은 365일 캐시할 수 있습니다.")
+  @ApiResponse(responseCode = "400", description = "잘못된 버전 형식 또는 지역", content = @Content)
+  @ApiResponse(responseCode = "404", description = "해당 버전 파일 없음. manifest 재조회 필요", content = @Content)
+  @GetMapping(value = "/{region}/events-recent.bin", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+  public ResponseEntity<?> recentEvents(
+      @Parameter(description = "지역 목록 API에서 받은 지역 ID", example = "seoul") @PathVariable String region,
+      @Parameter(description = "manifest에서 받은 version", example = "0123456789abcdef") @RequestParam("v") String version) {
+    try {
+      var path = service.recentBinaryPath(region, version);
+      if (!Files.exists(path)) return ResponseEntity.notFound().build();
+      return ResponseEntity.ok()
+          .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
+          .eTag("\"" + version + "-recent\"")
+          .body(new FileSystemResource(path));
+    } catch (IllegalArgumentException error) {
+      return ResponseEntity.badRequest().build();
+    }
+  }
 }
