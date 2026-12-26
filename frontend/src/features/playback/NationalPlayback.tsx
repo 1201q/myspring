@@ -402,7 +402,15 @@ export default function NationalPlayback({
     if (!category) return "전체 업종";
     return displayCategoryById(category)?.name ?? category;
   }, [category]);
-  const population = usePopulation(showPopulation || showDongs || panelActive, regionId);
+  const populationMonth = formatMonth(currentMonth).replace(".", "-");
+  const requestedPopulationMonth =
+    displayedMonth !== null ? formatMonth(displayedMonth).replace(".", "-") : null;
+  const population = usePopulation(
+    showPopulation || showDongs || panelActive,
+    regionId,
+    requestedPopulationMonth,
+    showPopulation,
+  );
   const reportBoundaries = dong.boundaries ?? population.boundaries;
   const reportDongFeature = useMemo(
     () =>
@@ -412,10 +420,9 @@ export default function NationalPlayback({
     [reportDongCode, reportBoundaries],
   );
   const semasStores = useSemasStores(panelActive, regionId, dong.boundaries);
-  const populationMonth = formatMonth(currentMonth).replace(".", "-");
   const populationMonthIndex = population.data?.months.indexOf(populationMonth) ?? -1;
   const populationFeatures = useMemo(() => {
-    if (!population.boundaries || !population.data) return null;
+    if (!population.boundaries || !population.data || !population.ready) return null;
     const dataset = population.data;
     const date = new Date(`${populationMonth}-01T00:00:00Z`);
     date.setUTCMonth(date.getUTCMonth() - 1);
@@ -445,6 +452,7 @@ export default function NationalPlayback({
   }, [
     population.boundaries,
     population.data,
+    population.ready,
     areaFeature,
     populationMonthIndex,
     populationMonth,
@@ -1688,7 +1696,7 @@ export default function NationalPlayback({
   const anyLoading =
     (!data && !error) ||
     (showDongs && !dong.result && !dong.error) ||
-    (showPopulation && !population.data && !population.error);
+    (showPopulation && !population.ready && !population.error);
   useEffect(() => {
     onLoadingChange?.(anyLoading);
     return () => onLoadingChange?.(false);
@@ -1768,7 +1776,7 @@ export default function NationalPlayback({
                 metric={populationMetric}
                 onMetric={setPopulationMetric}
                 range=""
-                loaded={!!population.data}
+                loaded={population.ready}
                 error={population.error}
                 retry={population.retry}
                 matched={0}
@@ -1827,7 +1835,7 @@ export default function NationalPlayback({
                       ? `${population.data.months[0]} ~ ${population.data.months.at(-1)}`
                       : ""
                   }
-                  loaded={!!population.data}
+                  loaded={population.ready}
                   error={population.error}
                   retry={population.retry}
                   matched={

@@ -9,6 +9,7 @@
     "build:sigungu": "node scripts/build-sigungu-boundaries.mjs",
     "build:place-search": "node scripts/build-place-search-index.mjs",
     "build:population": "node ../scripts/build-population.mjs",
+    "build:population:summary": "node ../scripts/build-population-summaries.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:check": "tsc -b && vite build --mode check",
