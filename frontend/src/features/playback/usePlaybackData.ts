@@ -3,6 +3,7 @@ import {
   loadRegionDataset,
   loadRegions,
   lastAvailableMonth,
+  upgradeRegionDataset,
   type Dataset,
   type LoadProgress,
   type Region,
@@ -16,7 +17,11 @@ const initialProgress: LoadProgress = {
   total: 0,
 };
 
-export function usePlaybackData(initial?: { regionId?: string; monthIndex?: number | null }) {
+export function usePlaybackData(initial?: {
+  regionId?: string;
+  monthIndex?: number | null;
+  unit?: number;
+}) {
   const [regions, setRegions] = useState<Region[]>([]);
   const [regionId, setRegionId] = useState(initial?.regionId || "seoul");
   const [boundaries, setBoundaries] = useState<RegionBoundaries | null>(null);
@@ -28,6 +33,10 @@ export function usePlaybackData(initial?: { regionId?: string; monthIndex?: numb
   const [attempt, setAttempt] = useState(0);
   const [progress, setProgress] = useState<LoadProgress>(initialProgress);
   const [month, setMonth] = useState<number | null>(initial?.monthIndex ?? null);
+  const [fullRequestedRegion, setFullRequestedRegion] = useState<string | null>(() =>
+    initial?.unit === 0 ? initial.regionId || "seoul" : null,
+  );
+  const [upgrading, setUpgrading] = useState(false);
   const [sigungu, setSigungu] = useState<{ regionId: string; data: SigunguBoundaries } | null>(
     null,
   );
@@ -43,8 +52,15 @@ export function usePlaybackData(initial?: { regionId?: string; monthIndex?: numb
     setError("");
     setProgress(initialProgress);
     setLoaded(null);
+    setUpgrading(false);
+    setFullRequestedRegion(null);
     setRegionId(id);
   }, []);
+
+  const ensureFullHistory = useCallback(() => {
+    setFullRequestedRegion(regionId);
+  }, [regionId]);
+
   useEffect(() => {
     const controller = new AbortController();
     loadRegionBoundaries(controller.signal)
@@ -60,6 +76,7 @@ export function usePlaybackData(initial?: { regionId?: string; monthIndex?: numb
       });
     return () => controller.abort();
   }, [boundaryAttempt]);
+
   useEffect(() => {
     if (regions.length) return;
     const controller = new AbortController();
@@ -76,6 +93,7 @@ export function usePlaybackData(initial?: { regionId?: string; monthIndex?: numb
       });
     return () => controller.abort();
   }, [regions.length, attempt]);
+
   useEffect(() => {
     if (!selectedRegion) return;
     const controller = new AbortController();
@@ -91,12 +109,20 @@ export function usePlaybackData(initial?: { regionId?: string; monthIndex?: numb
       });
     return () => controller.abort();
   }, [selectedRegion, regionId, sigunguAttempt]);
+
+  // Tier 1: Fast initial load (recent ~12 months binary from R2 CDN, ~350KB)
   useEffect(() => {
     if (!selectedRegion || data) return;
     const controller = new AbortController();
-    loadRegionDataset(regionId, controller.signal, (value) => {
-      if (!controller.signal.aborted) setProgress(value);
-    })
+    const preferRecent = fullRequestedRegion !== regionId;
+    loadRegionDataset(
+      regionId,
+      controller.signal,
+      (value) => {
+        if (!controller.signal.aborted) setProgress(value);
+      },
+      { preferRecent },
+    )
       .then((result) => {
         if (controller.signal.aborted) return;
         setLoaded(result);
@@ -108,7 +134,36 @@ export function usePlaybackData(initial?: { regionId?: string; monthIndex?: numb
           setError(reason instanceof Error ? reason.message : "재생 데이터 조회 실패");
       });
     return () => controller.abort();
-  }, [selectedRegion, regionId, attempt, data]);
+  }, [selectedRegion, regionId, attempt, data, fullRequestedRegion]);
+
+  // Tier 2: On-demand full 36-year upgrade when user enters 누적, plays, or seeks into history
+  useEffect(() => {
+    if (!data || data.tier === "full" || fullRequestedRegion !== regionId) return;
+    const controller = new AbortController();
+    const manifest = data.manifest;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setUpgrading(true);
+    });
+    upgradeRegionDataset(manifest, controller.signal, (value) => {
+      if (!controller.signal.aborted) setProgress(value);
+    })
+      .then((fullDataset) => {
+        if (controller.signal.aborted) return;
+        setLoaded(fullDataset);
+        setUpgrading(false);
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted) {
+          setUpgrading(false);
+          setError(reason instanceof Error ? reason.message : "전체 재생 데이터 조회 실패");
+        }
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [data, fullRequestedRegion, regionId]);
 
   return {
     regions,
@@ -120,6 +175,8 @@ export function usePlaybackData(initial?: { regionId?: string; monthIndex?: numb
     sigunguData,
     sigunguError,
     data,
+    upgrading: upgrading && data?.tier === "recent",
+    ensureFullHistory,
     error,
     progress,
     min,
@@ -129,6 +186,7 @@ export function usePlaybackData(initial?: { regionId?: string; monthIndex?: numb
     retry: () => {
       setError("");
       setProgress(initialProgress);
+      setUpgrading(false);
       setAttempt((value) => value + 1);
     },
     retryBoundaries: () => setBoundaryAttempt((value) => value + 1),

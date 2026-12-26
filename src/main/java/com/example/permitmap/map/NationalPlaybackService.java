@@ -92,17 +92,25 @@ public class NationalPlaybackService {
           Map.entry("제주", "jeju"));
   private final JdbcTemplate jdbc;
   private final Path directory;
+  private final PlaybackR2Publisher r2Publisher;
   private final JsonMapper mapper = JsonMapper.builder().build();
   private final AtomicBoolean building = new AtomicBoolean();
   private final Map<String, Manifest> current = new ConcurrentHashMap<>();
   private final Map<String, Long> modified = new ConcurrentHashMap<>();
   private volatile long retryAt;
 
+  public NationalPlaybackService(JdbcTemplate jdbc, String directory) {
+    this(jdbc, directory, PlaybackR2Publisher.disabled());
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
   public NationalPlaybackService(
       JdbcTemplate jdbc,
-      @Value("${permit.playback.national-directory:data/playback/national}") String directory) {
+      @Value("${permit.playback.national-directory:data/playback/national}") String directory,
+      PlaybackR2Publisher r2Publisher) {
     this.jdbc = jdbc;
     this.directory = Path.of(directory).toAbsolutePath().normalize();
+    this.r2Publisher = r2Publisher == null ? PlaybackR2Publisher.disabled() : r2Publisher;
     for (var region : REGIONS) reload(region.id());
   }
 
@@ -144,6 +152,63 @@ public class NationalPlaybackService {
     return regionDirectory(id).resolve("events-" + version + ".bin");
   }
 
+  public Path recentBinaryPath(String id, String version) {
+    if (version == null || !version.matches("[a-f0-9]{16}"))
+      throw new IllegalArgumentException("Invalid playback version");
+    return regionDirectory(id).resolve("events-recent-" + version + ".bin");
+  }
+
+  static int computeRecentMinMonth(int minMonth, int maxMonth, Integer completeThroughMonth) {
+    int lastComplete = completeThroughMonth != null ? completeThroughMonth : maxMonth;
+    return Math.max(minMonth, lastComplete - 11);
+  }
+
+  static long sumRecentHistogram(
+      long[] monthlyCounts, int minMonth, int maxMonth, int recentMinMonth, int categoryCount) {
+    long sum = 0;
+    for (int m = Math.max(minMonth, recentMinMonth); m <= maxMonth; m++) {
+      int offset = (m - minMonth) * 2 * categoryCount;
+      for (int i = 0; i < 2 * categoryCount; i++) {
+        sum += monthlyCounts[offset + i];
+      }
+    }
+    return sum;
+  }
+
+  private Manifest applyPublicUrls(String id, Manifest value) {
+    String version = value.version();
+    int recentMin =
+        value.recentMinMonth() != null
+            ? value.recentMinMonth()
+            : computeRecentMinMonth(value.minMonth(), value.maxMonth(), value.completeThroughMonth());
+    long recentCount =
+        value.recentCount() != null
+            ? value.recentCount()
+            : sumRecentHistogram(
+                value.monthlyCounts(),
+                value.minMonth(),
+                value.maxMonth(),
+                recentMin,
+                value.categories().size());
+
+    if (r2Publisher.hasPublicBaseUrl()) {
+      String base = r2Publisher.publicBaseUrl();
+      return value.withTierUrls(
+          base + "/" + id + "/events-" + version + ".bin",
+          base + "/" + id + "/events-recent-" + version + ".bin",
+          recentCount,
+          recentMin);
+    }
+    if (value.recentBinaryUrl() == null && Files.exists(recentBinaryPath(id, version))) {
+      return value.withTierUrls(
+          value.binaryUrl(),
+          "/api/v1/map/playback/national/" + id + "/events-recent.bin?v=" + version,
+          recentCount,
+          recentMin);
+    }
+    return value;
+  }
+
   private void reload(String id) {
     try {
       Path file = regionDirectory(id).resolve("manifest.json");
@@ -154,7 +219,7 @@ public class NationalPlaybackService {
             && value.recordBytes() == 16
             && !value.categories().isEmpty()
             && Files.size(binaryPath(id, value.version())) == value.count() * 16) {
-          current.put(id, value);
+          current.put(id, applyPublicUrls(id, value));
           modified.put(id, Files.getLastModifiedTime(file).toMillis());
         }
       }
@@ -246,6 +311,8 @@ public class NationalPlaybackService {
       completeThroughMonth = Math.min(completeThroughMonth,
           (sourceAsOf.getYear() - 1990) * 12 + sourceAsOf.getMonthValue() - 2);
     }
+    int resolvedCompleteThrough = Math.max(0, completeThroughMonth);
+    int recentMinMonth = computeRecentMinMonth(0, maxMonth, resolvedCompleteThrough);
     var partitions = new LinkedHashMap<String, Partition>();
     long[] audit = new long[5];
     try {
@@ -325,6 +392,18 @@ public class NationalPlaybackService {
                           kind,
                           category,
                           temporary);
+                      if (month >= recentMinMonth) {
+                        SeoulPlaybackService.writeEvent(
+                            partition.recentOutput,
+                            rs.getLong("id"),
+                            (float) longitude,
+                            (float) latitude,
+                            month,
+                            kind,
+                            category,
+                            temporary);
+                        partition.recentCount++;
+                      }
                     } catch (IOException error) {
                       throw new UncheckedIOException(error);
                     }
@@ -347,10 +426,24 @@ public class NationalPlaybackService {
         Path binary = binaryPath(id, version);
         if (Files.exists(binary)) Files.delete(partition.temporary);
         else Files.move(partition.temporary, binary, StandardCopyOption.ATOMIC_MOVE);
-        var manifest =
+        Path recentBinary = recentBinaryPath(id, version);
+        if (Files.exists(recentBinary)) Files.delete(partition.recentTemporary);
+        else Files.move(partition.recentTemporary, recentBinary, StandardCopyOption.ATOMIC_MOVE);
+
+        if (r2Publisher.isUploadConfigured()) {
+          r2Publisher.uploadGzippedBinary(
+              "data/playback/national/" + id + "/events-" + version + ".bin", binary);
+          r2Publisher.uploadGzippedBinary(
+              "data/playback/national/" + id + "/events-recent-" + version + ".bin", recentBinary);
+        }
+
+        String apiFullUrl = "/api/v1/map/playback/national/" + id + "/events.bin?v=" + version;
+        String apiRecentUrl =
+            "/api/v1/map/playback/national/" + id + "/events-recent.bin?v=" + version;
+        var baseManifest =
             new Manifest(
                 version,
-                "/api/v1/map/playback/national/" + id + "/events.bin?v=" + version,
+                apiFullUrl,
                 partition.totals[0] + partition.totals[1],
                 0,
                 maxMonth,
@@ -369,7 +462,11 @@ public class NationalPlaybackService {
                 id,
                 summary,
                 sourceAsOf == null ? null : sourceAsOf.toString(),
-                Math.max(0, completeThroughMonth));
+                resolvedCompleteThrough,
+                apiRecentUrl,
+                partition.recentCount,
+                recentMinMonth);
+        var manifest = applyPublicUrls(id, baseManifest);
         Path pending = Files.createTempFile(regionDirectory(id), "manifest-", ".tmp");
         try {
           mapper.writeValue(pending.toFile(), manifest);
@@ -393,6 +490,7 @@ public class NationalPlaybackService {
           partition.close();
         } finally {
           Files.deleteIfExists(partition.temporary);
+          Files.deleteIfExists(partition.recentTemporary);
         }
       }
     }
@@ -407,7 +505,7 @@ public class NationalPlaybackService {
       long unknownCategoryEvents,
       long publishedEvents) {}
 
-  @io.swagger.v3.oas.annotations.media.Schema(name = "NationalPlaybackManifest", description = "재생 파일 메타데이터. binaryUrl로 파일을 내려받은 후 FE에서 필터링합니다.")
+  @io.swagger.v3.oas.annotations.media.Schema(name = "NationalPlaybackManifest", description = "재생 파일 메타데이터. recentBinaryUrl(최근 12개월)을 우선 내려받고 과거 재생 시 binaryUrl(전체)로 업그레이드합니다.")
   public record Manifest(
       String version,
       String binaryUrl,
@@ -429,7 +527,39 @@ public class NationalPlaybackService {
       String regionId,
       ExportSummary exportSummary,
       String sourceAsOf,
-      Integer completeThroughMonth) {}
+      Integer completeThroughMonth,
+      String recentBinaryUrl,
+      Long recentCount,
+      Integer recentMinMonth) {
+    Manifest withTierUrls(
+        String fullUrl, String recentUrl, long recentCountValue, int recentMinMonthValue) {
+      return new Manifest(
+          version,
+          fullUrl,
+          count,
+          minMonth,
+          maxMonth,
+          currentMonth,
+          recordBytes,
+          monthBase,
+          categories,
+          monthlyCounts,
+          opens,
+          closes,
+          generatedAt,
+          region,
+          bbox,
+          regionBasis,
+          sha256,
+          regionId,
+          exportSummary,
+          sourceAsOf,
+          completeThroughMonth,
+          recentUrl,
+          recentCountValue,
+          recentMinMonthValue);
+    }
+  }
 
   public static class ExportAlreadyRunningException extends IllegalStateException {
     ExportAlreadyRunningException() {
@@ -441,15 +571,19 @@ public class NationalPlaybackService {
   private static final class Partition implements AutoCloseable {
     final Region region;
     final Path temporary;
+    final Path recentTemporary;
     final MessageDigest digest;
     final OutputStream output;
+    final OutputStream recentOutput;
     final long[] histogram;
     final long[] totals = new long[2];
+    long recentCount;
 
     Partition(Region region, Path directory, int histogramSize) throws IOException {
       this.region = region;
       Files.createDirectories(directory);
       temporary = Files.createTempFile(directory, "events-", ".tmp");
+      recentTemporary = Files.createTempFile(directory, "events-recent-", ".tmp");
       try {
         digest = MessageDigest.getInstance("SHA-256");
       } catch (NoSuchAlgorithmException error) {
@@ -458,11 +592,15 @@ public class NationalPlaybackService {
       output =
           new BufferedOutputStream(
               new DigestOutputStream(Files.newOutputStream(temporary), digest));
+      recentOutput = new BufferedOutputStream(Files.newOutputStream(recentTemporary));
       histogram = new long[histogramSize];
     }
 
     public void close() throws IOException {
-      output.close();
+      try (output;
+          recentOutput) {
+        // closed automatically
+      }
     }
   }
 }
