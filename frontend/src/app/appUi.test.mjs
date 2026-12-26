@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
+import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import { initialLayers, layerReducer, legendTabs } from "./panelState.ts";
@@ -23,7 +24,7 @@ after(async () => {
 
 async function render(path, props) {
   const { default: Component } = await server.ssrLoadModule(path);
-  return renderToStaticMarkup(createElement(Component, props));
+  return JSDOM.fragment(renderToStaticMarkup(createElement(Component, props)));
 }
 
 test("레이어 패널에 선택한 배경과 개업·폐업 표시 상태가 반영된다", async () => {
@@ -36,13 +37,15 @@ test("레이어 패널에 선택한 배경과 개업·폐업 표시 상태가 �
     open: true,
     mobileOpen: false,
   });
-  assert.match(html, /role="radio" aria-checked="true">동별/);
-  assert.equal(html.match(/role="radio" aria-checked="true"/g)?.length, 1);
+  const checked = html.querySelectorAll('[role="radio"][aria-checked="true"]');
+  assert.equal(checked.length, 1);
+  assert.equal(checked[0].textContent.trim(), "동별");
   assert.deepEqual(
-    [...html.matchAll(/aria-pressed="(true|false)"/g)].map((m) => m[1]),
+    [...html.querySelectorAll("[aria-pressed]")].map((el) => el.getAttribute("aria-pressed")),
     ["true", "false"],
   );
-  assert.match(html, /role="switch" aria-checked="false"><span[^>]*>지도 회전·기울기<\/span>/);
+  assert.ok([...html.querySelectorAll('[role="switch"][aria-checked="false"]')]
+    .some((el) => el.textContent.includes("지도 회전·기울기")));
 });
 
 test("범례 선택 탭과 본문이 연결되고 순위 패널이 열리면 위치 속성이 적용된다", async () => {
@@ -56,9 +59,10 @@ test("범례 선택 탭과 본문이 연결되고 순위 패널이 열리면 위
     active: activeDockTab,
     rankOpen: true,
   });
-  assert.match(html, /data-rank-open="true"/);
-  assert.match(html, /id="legend-tab-subway" aria-selected="true"/);
-  assert.match(html, /aria-labelledby="legend-tab-subway"/);
+  assert.ok(html.querySelector('[data-rank-open="true"]'));
+  const selected = html.querySelector('[role="tab"][aria-selected="true"]');
+  assert.equal(selected.id, "legend-tab-subway");
+  assert.ok(html.querySelector(`[aria-labelledby="${selected.id}"]`));
 });
 
 test("미리보기는 툴팁으로, 고정된 상세는 목록 복귀 버튼과 기존 목록 위치로 표시된다", async () => {
@@ -78,23 +82,67 @@ test("미리보기는 툴팁으로, 고정된 상세는 목록 복귀 버튼과 
     isPinned: false,
   };
   const preview = await render("/src/app/BusinessPopup.tsx", props);
-  assert.match(preview, /role="tooltip" aria-label="인허가 상세"/);
-  assert.match(preview, /transform:translateY\(-100%\)/);
+  const tooltip = preview.querySelector('[role="tooltip"][aria-label="인허가 상세"]');
+  assert.ok(tooltip);
+  assert.equal(tooltip.closest("[style]").style.transform, "translateY(-100%)");
   const pinned = await render("/src/app/BusinessPopup.tsx", {
     ...props,
     isPinned: true,
     listTop: 140,
   });
-  assert.doesNotMatch(pinned, /role="tooltip"/);
-  assert.match(pinned, /top:140px/);
-  assert.match(pinned, /같은 위치의 기록 2건/);
-  assert.match(pinned, /aria-label="상세 닫기"/);
+  assert.equal(pinned.querySelector('[role="tooltip"]'), null);
+  assert.ok([...pinned.querySelectorAll("[style]")].some((el) => el.style.top === "140px"));
+  assert.match(pinned.textContent, /같은 위치의 기록 2건/);
+  assert.ok(pinned.querySelector('button[aria-label="상세 닫기"]'));
 });
 
 test("지도 컨트롤은 테마 전환 방향과 GPS 요청 중 비활성 상태를 표시한다", async () => {
   const rail = await render("/src/ui/MapRail.tsx", { map: null, theme: "dark", locating: true });
-  assert.match(rail, /aria-label="라이트 모드로 전환"/);
-  assert.match(rail, /aria-label="현재 위치를 찾는 중"[^>]*disabled/);
+  assert.ok(rail.querySelector('button[aria-label="라이트 모드로 전환"]'));
+  assert.ok(rail.querySelector('button[aria-label="현재 위치를 찾는 중"]').disabled);
   const light = await render("/src/ui/MapRail.tsx", { map: null, theme: "light" });
-  assert.match(light, /aria-label="다크 모드로 전환"/);
+  assert.ok(light.querySelector('button[aria-label="다크 모드로 전환"]'));
+});
+
+test("바텀시트 뒤로가기는 기록을 추가하지 않고 하위 단계부터 복귀한다", { timeout: 5000 }, async (t) => {
+  const dom = new JSDOM('<main id="root"></main>', { url: "https://localhost/" });
+  const { window } = dom;
+  Object.assign(globalThis, {
+    window, document: window.document, HTMLElement: window.HTMLElement,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: class { observe() {} disconnect() {} },
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { act } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { default: Sheet } = await server.ssrLoadModule("/src/ui/BottomSheet.tsx");
+  const root = createRoot(document.getElementById("root"));
+  t.after(async () => {
+    await act(async () => root.unmount());
+    window.close();
+    for (const key of ["window", "document", "HTMLElement", "MutationObserver", "ResizeObserver", "IS_REACT_ACT_ENVIRONMENT"])
+      delete globalThis[key];
+  });
+  const history = window.history;
+  history.replaceState({ source: "map" }, "", "?area=41111");
+  const pushes = t.mock.method(history, "pushState");
+  let depth = 2;
+  const draw = () => root.render(createElement(Sheet, {
+    title: "리포트", historyDepth: depth,
+    onBack: () => { depth--; draw(); },
+    onClose: () => root.render(null),
+  }));
+  await act(async () => draw());
+  assert.equal(document.querySelectorAll('[role="dialog"]').length, 1);
+  const markers = pushes.mock.callCount();
+  for (const expected of [1, 0]) {
+    await act(async () => {
+      const popped = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+      history.back();
+      await popped;
+    });
+    assert.equal(depth, expected);
+    assert.equal(history.state.source, "map");
+    assert.equal(pushes.mock.callCount(), markers);
+  }
 });
