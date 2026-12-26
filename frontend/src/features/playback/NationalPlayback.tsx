@@ -360,12 +360,6 @@ export default function NationalPlayback({
   const displayedMonth = data ? currentMonth : null;
   useEffect(() => onMonthChange(displayedMonth), [displayedMonth, onMonthChange]);
   const from = unit === 0 ? min : Math.max(min, currentMonth - unit + 1);
-  const needsFullHistory = Boolean(
-    data && data.tier === "recent" && (from < data.loadedMinMonth || playing),
-  );
-  useEffect(() => {
-    if (needsFullHistory) ensureFullHistory();
-  }, [needsFullHistory, ensureFullHistory]);
   const codes = useMemo(
     () => resolveManifestCodes(data?.manifest.categories ?? [], category),
     [data, category],
@@ -388,6 +382,14 @@ export default function NationalPlayback({
   const showPopulation = populationEnabled && populationTab === "dong";
   const areaCode = areaFeature?.properties.code ?? null;
   useEffect(() => onAreaCodeChange(areaCode), [areaCode, onAreaCodeChange]);
+  const hasSubScope = Boolean(areaCode || reportDongCode);
+  const subScopeHistoryPending = Boolean(hasSubScope && data?.tier === "recent");
+  const needsFullHistory = Boolean(
+    data && data.tier === "recent" && (from < data.loadedMinMonth || playing || hasSubScope),
+  );
+  useEffect(() => {
+    if (needsFullHistory) ensureFullHistory();
+  }, [needsFullHistory, ensureFullHistory]);
   const areaChoices = useMemo(() => (sigunguData ? areaOptions(sigunguData) : []), [sigunguData]);
   const panelActive = Boolean(
     (showRanks && (rankOpen || mobileRankOpen)) || reportDongCode,
@@ -1023,10 +1025,10 @@ export default function NationalPlayback({
   }, [data, monthlyCounts, from, currentMonth, min]);
   const series = useMemo(
     () =>
-      data && monthlyCounts
+      data && monthlyCounts && !subScopeHistoryPending
         ? activitySeries({ ...data.manifest, maxMonth: max, monthlyCounts }, codes, 3)
         : null,
-    [data, max, monthlyCounts, codes],
+    [data, max, monthlyCounts, codes, subScopeHistoryPending],
   );
   // 순위 패널용 업태 재분류 그룹. 기타 일반·휴게음식점은 순위에서 제외하되 전체 합계(opens/closes)에는 포함합니다.
   const leafRows = useMemo(() => {
@@ -1334,7 +1336,7 @@ export default function NationalPlayback({
   }, [reportDongCode, dong.detail, data, monthlyCounts, min, currentMonth, codes]);
   const annualFlow = useMemo(
     () =>
-      data && monthlyCounts
+      data && monthlyCounts && !subScopeHistoryPending
         ? buildAnnualFlowSeries(
             monthlyCounts,
             min,
@@ -1343,7 +1345,7 @@ export default function NationalPlayback({
             codes,
           )
         : null,
-    [data, monthlyCounts, min, max, codes],
+    [data, monthlyCounts, min, max, codes, subScopeHistoryPending],
   );
   const economy = useDongEconomyContext(
     panelActive ? activeScopeFeature : null,
