@@ -1,5 +1,5 @@
 import type { Dataset, Points } from "../../data/nationalPlaybackData";
-import { locationKey, type LocationGroup } from "../business/locationGroups.ts";
+import { locationKey, type LocationLookup } from "../business/locationGroups.ts";
 
 // Keep the open/close indices aligned with the assignment arrays even when one kind is hidden.
 export function pointVisibility(
@@ -43,6 +43,7 @@ export function binaryPoints(data: Dataset | null, visibleFlags: Float32Array[] 
   );
 }
 
-export function locationAt(locations: Map<string, LocationGroup>, points: Points, index: number) {
+export function locationAt(locations: LocationLookup, points: Points, index: number) {
+  if (typeof locations === "function") return locations(points, index);
   return locations.get(locationKey(points.pos[index * 2], points.pos[index * 2 + 1]));
 }

@@ -779,6 +779,8 @@ export default function NationalPlayback({
     map.getSource<GeoJSONSource>(AREA_HIGHLIGHTS)?.setData(highlights);
   }, [map, selectableBoundaries, hoveredRegionId, sigunguData, previewArea, areaFeature, palette]);
   const points = useVisibleLocations({
+    map,
+    showLocationCounts,
     data,
     areaFlags,
     includeTemporary,
