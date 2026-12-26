@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, X } from "lucide-react";
 import styles from "./BottomSheet.module.css";
+import { manageSheetFocus } from "./sheetFocus";
 import { useScrollFade } from "./useScrollFade";
 
 type Props = {
@@ -169,8 +170,8 @@ export default function BottomSheet({
   }, []);
 
   useLayoutEffect(() => {
-    sheetRef.current?.querySelector<HTMLElement>("button, [tabindex]")?.focus();
-  }, []);
+    if (sheetRef.current) return manageSheetFocus(sheetRef.current, scrim);
+  }, [scrim]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -400,6 +401,7 @@ export default function BottomSheet({
         id={id}
         className={`${styles.sheet}${fixedHeight ? ` ${styles.isFixed}` : ""}${isLayer ? ` ${styles.isLayer}` : ""}${isLayer && tall ? ` ${styles.isTall}` : ""}`}
         role="dialog"
+        tabIndex={-1}
         aria-modal={scrim ? "true" : "false"}
         aria-label={title}
       >
