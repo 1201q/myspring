@@ -97,6 +97,7 @@ test("전체 기간 실패 후 다시 조회하면 최근 자료와 선택 월�
   assert.equal(pending.error, "");
   assert.equal(pending.upgrading, true);
   assert.equal(pending.data, recent.data);
+  assert.equal(pending.requestedMonth, 0);
   await act(async () => retryResponse.resolve(new Response(bytes)));
   const full = await render();
   assert.equal(full.data.tier, "full");
