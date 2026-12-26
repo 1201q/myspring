@@ -7,7 +7,7 @@ test("전체 파일을 Worker로 이전한 결과가 동기 디코딩과 일치�
   const url = new URL("./decodePlayback.worker.ts", import.meta.url);
   const code = `
     import { parentPort } from "node:worker_threads";
-    globalThis.self = { postMessage: (data, options) => parentPort.postMessage(data, options.transfer) };
+    globalThis.self = { postMessage: (data, options) => parentPort.postMessage(data, options?.transfer) };
     await import("${url.href}");
     parentPort.on("message", (data) => self.onmessage({ data }));
   `;
@@ -23,10 +23,13 @@ test("전체 파일을 Worker로 이전한 결과가 동기 디코딩과 일치�
   }
   const request = { bytes, manifest: { categories: [{}] }, tier: "full", loadedMinMonth: 0 };
   const expected = decodePlayback(request);
-  const received = new Promise((resolve, reject) => {
-    worker.once("message", resolve);
-    worker.once("error", reject);
-  });
+  const next = () =>
+    new Promise((resolve, reject) => {
+      worker.once("message", resolve);
+      worker.once("error", reject);
+    });
+  assert.equal(await next(), null, "준비 응답을 먼저 보낸다");
+  const received = next();
   worker.postMessage(request, [bytes.buffer]);
   assert.equal(bytes.byteLength, 0);
   assert.deepEqual(await received, expected);

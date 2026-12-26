@@ -291,12 +291,24 @@ async function downloadAndDecodeBinary(
   let abort: () => void;
   try {
     return await new Promise<Dataset>((resolve, reject) => {
+      let transferred = false;
       abort = () => reject(signal.reason);
       signal.addEventListener("abort", abort, { once: true });
       signal.throwIfAborted();
-      worker.onmessage = ({ data }: MessageEvent<Dataset>) => resolve(data);
-      worker.onerror = worker.onmessageerror = () => reject(new Error("재생 자료 해석 실패"));
-      worker.postMessage(request, [bytes.buffer]);
+      worker.onmessage = ({ data }: MessageEvent<Dataset | null>) => {
+        if (data) return resolve(data);
+        transferred = true;
+        worker.postMessage(request, [bytes.buffer]);
+      };
+      worker.onerror = worker.onmessageerror = () => {
+        if (transferred) return reject(new Error("재생 자료 해석 실패"));
+        // The script never loaded (stale chunk, network, CSP). The bytes are still ours.
+        try {
+          resolve(decodePlayback(request));
+        } catch (error) {
+          reject(error);
+        }
+      };
     });
   } finally {
     signal.removeEventListener("abort", abort!);

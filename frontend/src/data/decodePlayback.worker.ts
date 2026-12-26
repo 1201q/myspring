@@ -7,3 +7,5 @@ self.onmessage = ({ data }: MessageEvent<DecodeRequest>) => {
   ]);
   self.postMessage(result, { transfer: buffers });
 };
+// Ready: the sender keeps its buffer until this arrives, so a failed load can still decode there.
+self.postMessage(null);
