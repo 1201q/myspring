@@ -5,7 +5,7 @@ import type { RegionProperties } from "../../data/regionBoundaries";
 import type { SigunguProperties } from "../../data/sigungu";
 import type { DongProperties } from "../dong/dongStatistics";
 import type { Dataset } from "../../data/nationalPlaybackData";
-import type { LocationGroup } from "../business/locationGroups";
+import type { LocationGroup, LocationLookup } from "../business/locationGroups";
 import type { PlaceCard } from "./placeLayers";
 import { locationAt } from "./playbackPoints.ts";
 import { hasMarketAt } from "../areaLayers.ts";
@@ -51,7 +51,7 @@ type Options = {
   areaCode: string | null;
   dongCode?: string | null;
   data: Dataset | null;
-  locations: Map<string, LocationGroup>;
+  locations: LocationLookup;
   sgisActive: boolean;
   sgisMetric: SgisMetric;
   sgisMeters: SgisGridScale;
