@@ -1,11 +1,11 @@
 import { useMemo } from "react";
-import { filterMonthlyCounts, type Dataset } from "../../data/nationalPlaybackData";
+import { filterMonthlyCounts, type Dataset } from "../../data/nationalPlaybackData.ts";
 import {
   areaDongMask,
   areaPointFlags,
   areaMonthlyCounts,
   type SigunguBoundaries,
-} from "../../data/sigungu";
+} from "../../data/sigungu.ts";
 import type { useDongStatistics } from "../dong/useDongStatistics";
 
 export function useAreaCounts(
@@ -13,6 +13,7 @@ export function useAreaCounts(
   areaFeature: SigunguBoundaries["features"][number] | null,
   dong: Pick<ReturnType<typeof useDongStatistics>, "boundaries" | "assignments">,
   includeTemporary: boolean,
+  from: number,
   dongCode: string | null = null,
 ) {
   const areaCode = areaFeature?.properties.code ?? null;
@@ -77,9 +78,12 @@ export function useAreaCounts(
   const hasScope = !!dongCode || !!areaCode;
   const areaPending = hasScope && !areaCounts;
   // manifest의 monthlyCounts와 같은 배치. 시군구·행정동·한시 제외 설정을 반영합니다.
-  const monthlyCounts = hasScope
+  const counts = hasScope
     ? areaCounts
     : ((includeTemporary ? data?.manifest.monthlyCounts : normalMonthlyCounts) ?? null);
 
-  return { areaMask, areaFlags, monthlyCounts, areaPending };
+  // 과거 기간의 미수신 이벤트를 0건 또는 일부 기간의 합계로 표시하지 않습니다.
+  const historyPending = !!data && from < data.loadedMinMonth;
+  const monthlyCounts = historyPending ? null : counts;
+  return { areaMask, areaFlags, monthlyCounts, areaPending, historyPending };
 }

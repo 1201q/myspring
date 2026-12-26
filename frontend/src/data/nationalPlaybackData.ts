@@ -229,6 +229,8 @@ async function fetchManifest(
   return manifest;
 }
 
+class IncompleteDownloadError extends Error {}
+
 async function downloadAndDecodeBinary(
   manifest: Manifest,
   url: URL,
@@ -272,7 +274,8 @@ async function downloadAndDecodeBinary(
     bytes.set(new Uint8Array(buffer));
     offset = buffer.byteLength;
   }
-  if (offset !== total) throw new Error("이벤트 파일이 일부만 도착했습니다. 다시 조회해 주세요.");
+  if (offset !== total)
+    throw new IncompleteDownloadError("이벤트 파일이 일부만 도착했습니다. 다시 조회해 주세요.");
   signal.throwIfAborted();
   progress({ stage: "decoding", bytes: total, total });
   const view = new DataView(bytes.buffer),
@@ -347,9 +350,8 @@ export async function upgradeRegionDataset(
       lastError = error;
     }
   }
-  throw lastError instanceof Error
-    ? new Error("지역 이벤트 파일을 불러오지 못했습니다.")
-    : new Error("지역 이벤트 파일을 불러오지 못했습니다.");
+  if (lastError instanceof IncompleteDownloadError) throw lastError;
+  throw new Error("지역 이벤트 파일을 불러오지 못했습니다.", { cause: lastError });
 }
 
 export async function loadRegionDataset(

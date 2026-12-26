@@ -7,9 +7,9 @@ import {
   type Dataset,
   type LoadProgress,
   type Region,
-} from "../../data/nationalPlaybackData";
-import { loadRegionBoundaries, type RegionBoundaries } from "../../data/regionBoundaries";
-import { loadSigungu, type SigunguBoundaries } from "../../data/sigungu";
+} from "../../data/nationalPlaybackData.ts";
+import { loadRegionBoundaries, type RegionBoundaries } from "../../data/regionBoundaries.ts";
+import { loadSigungu, type SigunguBoundaries } from "../../data/sigungu.ts";
 
 const initialProgress: LoadProgress = {
   stage: "preparing",
@@ -163,7 +163,7 @@ export function usePlaybackData(initial?: {
       active = false;
       controller.abort();
     };
-  }, [data, fullRequestedRegion, regionId]);
+  }, [data, fullRequestedRegion, regionId, attempt]);
 
   return {
     regions,

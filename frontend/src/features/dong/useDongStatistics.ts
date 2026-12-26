@@ -167,6 +167,8 @@ export function useDongStatistics(
   }, [detailDong, detailKey, enabled, state, datasetKey, attempt, to, codes, includeTemporary]);
   const current =
     enabled &&
+    data &&
+    from >= data.loadedMinMonth &&
     state?.datasetKey === datasetKey &&
     result?.datasetKey === datasetKey &&
     result.attempt === attempt &&
@@ -179,7 +181,11 @@ export function useDongStatistics(
     result: current,
     /** 12 months of `detailDong` for the current period and filter. */
     detail:
-      detailDong !== null && detail?.datasetKey === datasetKey && detail.key === detailKey
+      data &&
+      Math.max(data.manifest.minMonth, to - 11) >= data.loadedMinMonth &&
+      detailDong !== null &&
+      detail?.datasetKey === datasetKey &&
+      detail.key === detailKey
         ? detail.value
         : null,
     /** Worker가 모든 점을 배정한 뒤의 점별 동 인덱스(개업, 폐업). 시군구 필터에 씁니다. */

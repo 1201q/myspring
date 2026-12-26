@@ -76,7 +76,7 @@ import { areaBounds, dongInArea, areaOptions } from "../../data/sigungu";
 import PlaybackBar, { PlaybackBarLoading } from "./PlaybackBar";
 import { activitySeries, buildAnnualFlowSeries, formatMonth, monthYear } from "./playbackSeries";
 import Toast from "../../ui/Toast";
-import { MapNote } from "../../ui/States";
+import { MapNote, RankSkeleton } from "../../ui/States";
 import { sumRange } from "../../lib/monthlyCounts";
 import { formatCount, formatDelta } from "../../lib/format";
 import { slidingIndicator } from "../../lib/slidingIndicator";
@@ -484,13 +484,15 @@ export default function NationalPlayback({
     card?.kind === "population" && card.regionId === regionId
       ? populationFeatures?.features.find((f) => f.properties.code === card.code)?.properties
       : null;
-  const { areaMask, areaFlags, monthlyCounts, areaPending } = useAreaCounts(
+  const { areaMask, areaFlags, monthlyCounts, areaPending, historyPending } = useAreaCounts(
     data,
     areaFeature,
     dong,
     includeTemporary,
+    from,
     reportDongCode,
   );
+  const periodReady = monthlyCounts !== null;
   const areaName = areaFeature
     ? reportDongFeature
       ? `${name} ${areaFeature.properties.label} ${reportDongFeature.properties.name}`
@@ -795,7 +797,7 @@ export default function NationalPlayback({
   const points = useVisibleLocations({
     map,
     showLocationCounts,
-    data,
+    data: periodReady ? data : null,
     areaFlags,
     includeTemporary,
     biz: layerStyles.biz,
@@ -1002,14 +1004,14 @@ export default function NationalPlayback({
     };
   }, [map]);
   useEffect(() => {
-    if (!playing || !data) return;
+    if (!playing || !periodReady) return;
     const timer = window.setTimeout(() => {
       const next = Math.min(max, currentMonth + (unit || 1));
       setMonth(next);
       if (next === max) setPlaying(false);
     }, 700 / speed);
     return () => window.clearTimeout(timer);
-  }, [playing, data, max, currentMonth, unit, speed, setMonth]);
+  }, [playing, periodReady, max, currentMonth, unit, speed, setMonth]);
   // 현재 기간의 표시 그룹 id별 개업 건수. 업종 시트에 씁니다.
   const categoryCounts = useMemo(() => {
     if (!data || !monthlyCounts) return null;
@@ -1167,6 +1169,10 @@ export default function NationalPlayback({
     [onCategoryChange],
   );
   const rankContent = useMemo(() => {
+    if (!periodReady && (rankTab === "biz" || rankTab === "dong")) {
+      const failure = historyPending ? error : dong.error;
+      return failure ? <p role="alert">{failure}</p> : <RankSkeleton />;
+    }
     if (rankTab === "biz")
       return (
         <BizRank
@@ -1201,6 +1207,10 @@ export default function NationalPlayback({
     return undefined;
   }, [
     rankTab,
+    periodReady,
+    historyPending,
+    error,
+    dong.error,
     areaName,
     areaCode,
     period,
@@ -1317,10 +1327,11 @@ export default function NationalPlayback({
     population.data,
   ]);
   const scopeDetail = useMemo(() => {
-    if (reportDongCode) return dong.detail;
     if (!data || !monthlyCounts) return null;
-    const catCount = data.manifest.categories.length;
     const start = Math.max(min, currentMonth - 11);
+    if (start < data.loadedMinMonth) return null;
+    if (reportDongCode) return dong.detail;
+    const catCount = data.manifest.categories.length;
     const months: [number, number][] = [];
     for (let m = start; m <= currentMonth; m++) {
       let o = 0;
@@ -1712,7 +1723,7 @@ export default function NationalPlayback({
   const anyLoading =
     (!data && !error) ||
     upgrading ||
-    (showDongs && !dong.result && !dong.error) ||
+    (showDongs && !historyPending && !dong.result && !dong.error) ||
     (showPopulation && !population.ready && !population.error);
   useEffect(() => {
     onLoadingChange?.(anyLoading);
@@ -1994,13 +2005,13 @@ export default function NationalPlayback({
           {rankContent}
         </RankPanel>
       )}
-      {data && areaPending ? (
+      {data && areaPending && !historyPending ? (
         <PlaybackBarLoading
           rankOpen={rankOpen}
           layerOpen={layerOpen}
           text={dong.error ? "시군구로 나누지 못했습니다" : `${areaName} 기록을 시군구로 나누는 중`}
         />
-      ) : data ? (
+      ) : data && periodReady ? (
         <PlaybackBar
           rankOpen={rankOpen}
           layerOpen={layerOpen}
@@ -2084,12 +2095,14 @@ export default function NationalPlayback({
             }
             result={dong.result}
             loading={
-              data
-                ? "행정동 경계와 동별 집계를 준비하는 중…"
-                : "지역 재생 자료 준비 후 동별로 집계합니다."
+              historyPending
+                ? "전체 기간 재생 자료를 불러오는 중…"
+                : data
+                  ? "행정동 경계와 동별 집계를 준비하는 중…"
+                  : "지역 재생 자료 준비 후 동별로 집계합니다."
             }
-            error={dong.error}
-            retry={dong.retry}
+            error={historyPending ? error : dong.error}
+            retry={historyPending ? retry : dong.retry}
             palette={palette}
             subCategoryFallbackNote={subCategoryFallbackNote}
           />,
@@ -2144,7 +2157,7 @@ export default function NationalPlayback({
           </span>
         </MapNote>
       )}
-      {!regionSelectMode && data && !error && opens === 0 && closes === 0 && (
+      {!regionSelectMode && periodReady && !error && opens === 0 && closes === 0 && (
         <MapNote
           actionLabel={category ? "전체 업종 보기" : unit !== 12 ? "12개월로 보기" : undefined}
           onAction={
