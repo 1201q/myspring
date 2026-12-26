@@ -6,10 +6,6 @@ import fallbackStyles from "./PlaybackFallback.module.css";
 import "../styles/maplibre.css";
 import PlaybackBoundary from "./PlaybackBoundary";
 import SubwayOverlay from "../features/subway/SubwayOverlay";
-import ElevationOverlay from "../features/elevation/ElevationOverlay";
-import LandZonesOverlay from "../features/land-zones/LandZonesOverlay";
-import LandPriceOverlay from "../features/land-price/LandPriceOverlay";
-import CommercialRentOverlay from "../features/commercial-rent/CommercialRentOverlay";
 import MapRail from "../ui/MapRail";
 import LayerPanel from "../ui/LayerPanel";
 import InfoDock from "../ui/InfoDock";
@@ -26,6 +22,10 @@ import { usePanelLayout } from "./usePanelLayout";
 import { useLayerSettings } from "./useLayerSettings";
 import { parseUrlState } from "../lib/urlState";
 
+const ElevationOverlay = lazy(() => import("../features/elevation/ElevationOverlay"));
+const LandZonesOverlay = lazy(() => import("../features/land-zones/LandZonesOverlay"));
+const LandPriceOverlay = lazy(() => import("../features/land-price/LandPriceOverlay"));
+const CommercialRentOverlay = lazy(() => import("../features/commercial-rent/CommercialRentOverlay"));
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
 
 export default function App() {
@@ -147,51 +147,67 @@ export default function App() {
             />
           )}
           {showElevation && (
-            <ElevationOverlay
-              muted={muteFill}
-              map={mapInstance}
-              dock={dockPortal("elevation")}
-              theme={theme}
-              opacity={layerStyles.elevation.opacity}
-            />
+            <PlaybackBoundary>
+              <Suspense fallback={null}>
+                <ElevationOverlay
+                  muted={muteFill}
+                  map={mapInstance}
+                  dock={dockPortal("elevation")}
+                  theme={theme}
+                  opacity={layerStyles.elevation.opacity}
+                />
+              </Suspense>
+            </PlaybackBoundary>
           )}
           {layers.landZones && (
-            <LandZonesOverlay
-              theme={theme}
-              muted={muteFill}
-              key={`${playbackRegionId}/${areaCode ?? "overview"}`}
-              pointActive={pointActive}
-              map={mapInstance}
-              regionId={playbackRegionId}
-              areaCode={areaCode}
-              dock={dockPortal("landZones")}
-              opacity={layerStyles.landZones.opacity}
-            />
+            <PlaybackBoundary>
+              <Suspense fallback={null}>
+                <LandZonesOverlay
+                  theme={theme}
+                  muted={muteFill}
+                  key={`${playbackRegionId}/${areaCode ?? "overview"}`}
+                  pointActive={pointActive}
+                  map={mapInstance}
+                  regionId={playbackRegionId}
+                  areaCode={areaCode}
+                  dock={dockPortal("landZones")}
+                  opacity={layerStyles.landZones.opacity}
+                />
+              </Suspense>
+            </PlaybackBoundary>
           )}
           {layers.landPrice && (
-            <LandPriceOverlay
-              muted={muteFill}
-              pointActive={pointActive}
-              theme={theme}
-              key={`${playbackRegionId}/${areaCode ?? "overview"}`}
-              map={mapInstance}
-              regionId={playbackRegionId}
-              areaCode={areaCode}
-              dock={dockPortal("landPrice")}
-              layerStyle={layerStyles.landPrice}
-            />
+            <PlaybackBoundary>
+              <Suspense fallback={null}>
+                <LandPriceOverlay
+                  muted={muteFill}
+                  pointActive={pointActive}
+                  theme={theme}
+                  key={`${playbackRegionId}/${areaCode ?? "overview"}`}
+                  map={mapInstance}
+                  regionId={playbackRegionId}
+                  areaCode={areaCode}
+                  dock={dockPortal("landPrice")}
+                  layerStyle={layerStyles.landPrice}
+                />
+              </Suspense>
+            </PlaybackBoundary>
           )}
           {layers.commercialRent && (
-            <CommercialRentOverlay
-              muted={activeDockTab !== "commercialRent"}
-              pointActive={pointActive}
-              playbackMonth={playbackMonth}
-              map={mapInstance}
-              dock={dockPortal("commercialRent")}
-              menuSlot={panels.menuSlots.commercialRent}
-              theme={theme}
-              rankBody={panels.rankPortal("market")}
-            />
+            <PlaybackBoundary>
+              <Suspense fallback={null}>
+                <CommercialRentOverlay
+                  muted={activeDockTab !== "commercialRent"}
+                  pointActive={pointActive}
+                  playbackMonth={playbackMonth}
+                  map={mapInstance}
+                  dock={dockPortal("commercialRent")}
+                  menuSlot={panels.menuSlots.commercialRent}
+                  theme={theme}
+                  rankBody={panels.rankPortal("market")}
+                />
+              </Suspense>
+            </PlaybackBoundary>
           )}
           <SubwayOverlay
             enabled={layers.subway}

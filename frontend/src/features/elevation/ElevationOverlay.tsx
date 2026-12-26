@@ -1,3 +1,4 @@
+import { ELEVATION_SOURCE } from "../overlaySources";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ExpressionSpecification, Map as LibreMap, MapEventType } from "maplibre-gl";
@@ -6,7 +7,7 @@ import { Source, StatHead, When } from "../../ui/StatParts";
 import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
 
-export const ELEVATION_SOURCE = "elevation-dem";
+
 const COLOR_LAYER = "elevation-color";
 const SHADE_LAYER = "elevation-shade";
 const ATTRIBUTION_URL = "https://mapterhorn.com/attribution/";

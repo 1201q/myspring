@@ -1,9 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import * as maplibregl from "maplibre-gl";
 import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { ELEVATION_SOURCE } from "../features/elevation/ElevationOverlay";
-import { LAND_PRICE_SOURCES } from "../features/land-price/LandPriceOverlay";
-import { LAND_ZONES_SOURCE } from "../features/land-zones/LandZonesOverlay";
+import { ELEVATION_SOURCE, LAND_PRICE_SOURCES, LAND_ZONES_SOURCE } from "../features/overlaySources";
 import { SGIS_SOURCES } from "../features/sgis/sgisGrid";
 import { ensurePmtilesProtocol } from "../lib/pmtilesProtocol";
 import type { Theme } from "../lib/theme";
