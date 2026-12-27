@@ -146,3 +146,22 @@ test("미수신 기간과 지역 배정 대기는 실제 0건과 구분하고 �
     assert.deepEqual(ready.monthlyCounts, manifest.monthlyCounts);
   }
 });
+
+test("한시 포함 또는 하위 지역 배정 대기 중 시도 전체 이벤트를 순회하지 않는다", async (t) => {
+  let reads = 0;
+  const data = {
+    manifest, tier: "full", loadedMinMonth: 0,
+    get open() {
+      reads++;
+      return { length: 2, month: [0, 2], cat: [0, 0], temp: [1, 0] };
+    },
+    close: { length: 0 },
+  };
+  const render = mountHook(t, ({ include, dong }) =>
+    useAreaCounts(data, null, { boundaries: null, assignments: null }, include, 0, dong));
+  assert.equal((await render({ include: true })).monthlyCounts, manifest.monthlyCounts);
+  assert.equal((await render({ include: false, dong: "1111051500" })).areaPending, true);
+  assert.equal(reads, 0);
+  assert.deepEqual((await render({ include: false })).monthlyCounts, [0, 0, 0, 0, 1, 0, 0, 0]);
+  assert.equal(reads, 1);
+});
