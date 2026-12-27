@@ -331,6 +331,7 @@ export default function FilterCapsule({
       open !== "search" ||
       searchTab !== "business" ||
       !canSearchBusiness ||
+      !loadMoreBiz ||
       !bizHasMore ||
       bizCapped
     )
@@ -1032,6 +1033,11 @@ export default function FilterCapsule({
                           <span className="dn-spin" aria-hidden="true" />
                           <span>더 불러오는 중…</span>
                         </p>
+                      )}
+                      {effectiveTab === "business" && bizSearch.retryMore && (
+                        <button className={styles["sb-more-btn"]} type="button" onClick={bizSearch.retryMore}>
+                          추가 검색 실패 · 다시 시도
+                        </button>
                       )}
                       {effectiveTab === "business" && !bizSearch.loadingMore && bizSearch.capped && (
                         <p className="dn-menu-note">

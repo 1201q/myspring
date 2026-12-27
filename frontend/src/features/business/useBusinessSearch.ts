@@ -41,6 +41,7 @@ type SearchState = {
   hasMore: boolean;
   loading: boolean;
   loadingMore: boolean;
+  moreFailed?: boolean;
   error: string | null;
   anchorCenter: [number, number] | null;
 };
@@ -72,6 +73,7 @@ export function useBusinessSearch(options: {
   const bboxRef = useRef<BBox | null>(bbox);
   const getCenterRef = useRef(getMapCenter);
   const loadMoreAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => loadMoreAbort.current?.abort(), []);
 
   useEffect(() => {
     bboxRef.current = bbox;
@@ -180,10 +182,10 @@ export function useBusinessSearch(options: {
   const loadMore = useCallback(() => {
     if (!requestKey || loading || loadingMore || !hasMore || !nextCursor || items.length >= MAX_RESULTS)
       return;
-    loadMoreAbort.current?.abort();
+    if (loadMoreAbort.current) return;
     const controller = new AbortController();
     loadMoreAbort.current = controller;
-    setState((prev) => (prev.key === requestKey ? { ...prev, loadingMore: true } : prev));
+    setState((prev) => (prev.key === requestKey ? { ...prev, loadingMore: true, moreFailed: false } : prev));
     searchBusinesses({
       q: query,
       includeClosed,
@@ -219,7 +221,10 @@ export function useBusinessSearch(options: {
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        setState((prev) => (prev.key === requestKey ? { ...prev, loadingMore: false } : prev));
+        setState((prev) => (prev.key === requestKey ? { ...prev, loadingMore: false, moreFailed: true } : prev));
+      })
+      .finally(() => {
+        if (loadMoreAbort.current === controller) loadMoreAbort.current = null;
       });
   }, [requestKey, loading, loadingMore, hasMore, nextCursor, items.length, query, includeClosed, anchorCenter]);
 
@@ -235,7 +240,8 @@ export function useBusinessSearch(options: {
     hasMore,
     capped,
     error,
-    loadMore,
+    loadMore: activeState?.moreFailed ? undefined : loadMore,
+    retryMore: activeState?.moreFailed ? loadMore : undefined,
     retry,
   };
 }
