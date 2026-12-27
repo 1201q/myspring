@@ -4,6 +4,7 @@ import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
 import { buildScopeReport } from "../dong/dongReport";
 import { buildScopeSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
+import { releaseUrl, syncUrl } from "../../lib/syncUrl";
 import { useDongEconomyContext } from "../dong/useDongEconomyContext";
 import { useDongInfraSummary } from "../dong/useDongInfraSummary";
 import DongReportDrawer, { ReportHeaderActions } from "../dong/DongReportDrawer";
@@ -1452,11 +1453,7 @@ export default function NationalPlayback({
       includeTemporary,
       reportDongCode,
     });
-    const nextUrl = `${window.location.pathname}${search}${window.location.hash}`;
-    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (nextUrl !== currentUrl) {
-      window.history.replaceState(window.history.state, "", nextUrl);
-    }
+    syncUrl(`${window.location.pathname}${search}${window.location.hash}`);
   }, [
     regionId,
     areaCode,
@@ -1468,6 +1465,7 @@ export default function NationalPlayback({
     includeTemporary,
     reportDongCode,
   ]);
+  useEffect(() => releaseUrl, []);
   const statColors = palette.stat.map(rgb);
   const placeCard =
     card?.kind === "dong" && dongSelection && showDongs ? (
