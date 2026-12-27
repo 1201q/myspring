@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, X } from "lucide-react";
 import styles from "./BottomSheet.module.css";
+import { restoreUrl } from "../lib/syncUrl";
 import { manageSheetFocus } from "./sheetFocus";
 import { useScrollFade } from "./useScrollFade";
 
@@ -56,6 +57,7 @@ function ensurePopGuard() {
   window.addEventListener(
     "popstate",
     (event) => {
+      restoreUrl();
       if (ignoreProgrammaticPops > 0) {
         ignoreProgrammaticPops -= 1;
         event.stopImmediatePropagation();

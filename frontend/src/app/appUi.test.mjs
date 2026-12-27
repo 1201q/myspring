@@ -157,9 +157,9 @@ async function openSheet(t, startDepth) {
       await wait(50);
     },
     jumps: () => jumps.mock.calls.map((call) => call.arguments[0]),
-    assertOnMap() {
+    assertOnMap(search = "?area=41111") {
       assert.deepEqual(history.state, { source: "map" });
-      assert.equal(window.location.search, "?area=41111");
+      assert.equal(window.location.search, search);
       assert.equal(pushes.mock.callCount(), markers, "여는 때 외에는 기록을 추가하지 않는다");
     },
     assertNoPush: () => assert.equal(pushes.mock.callCount(), markers),
@@ -198,4 +198,20 @@ for (const [name, backs, jump] of [
     assert.equal(ui.sheet.depth, 2 - backs, "기록 정리를 뒤로가기로 처리하지 않는다");
     assert.deepEqual(ui.jumps(), [jump]);
     ui.assertOnMap();
+  });
+
+for (const [name, close] of [
+  ["닫기 버튼으로", (ui) => ui.pressClose()],
+  ["뒤로가기로", async (ui) => { for (let i = 0; i < 3; i++) await ui.back(); }],
+])
+  test(`시트에서 지역을 바꾸고 ${name} 닫아도 주소는 바꾼 지역을 유지한다`, { timeout: 5000 }, async (t) => {
+    const ui = await openSheet(t, 2);
+    const { syncUrl, releaseUrl } = await server.ssrLoadModule("/src/lib/syncUrl.ts");
+    t.after(releaseUrl);
+    syncUrl("/?area=30140");
+    assert.equal(ui.history.state.__dnDepth, 2, "시트 단계 표시를 보존한다");
+    await close(ui);
+    await ui.settle();
+    assert.equal(ui.sheet.closed, 1);
+    ui.assertOnMap("?area=30140");
   });
