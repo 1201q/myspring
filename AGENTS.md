@@ -6,6 +6,11 @@
 - 일반적인 코드·스타일 수정 후 검증할 때는 `npm --prefix frontend run build` 대신 **`npm --prefix frontend run build:check`** (`tsc -b && vite build --mode check`) 또는 `npm --prefix frontend run lint`를 사용합니다.
 - `npm --prefix frontend run build`는 실제 배포 산출물(`frontend/dist`) 갱신이 명시적으로 필요할 때만 실행합니다.
 
+## PR 제목
+
+- PR 제목에는 커밋 메시지의 `이모지 타입:` 접두사(`🐛 fix:`, `⚡ perf:` 등)를 붙이지 않고 변경 내용만 씁니다. 예: `상호명 추가 검색 실패 시 자동 재요청 중지`
+- 커밋 메시지는 기존 `이모지 타입: 내용` 형식을 유지합니다.
+
 ## 데이터 경계 및 지역 선택 불변식
 
 - **인허가(LOCALDATA)와 소진공 상가DB(SEMAS) 분리**: `frontend/public/data/semas-stores/`는 리포트 전용 스냅샷이며 지도 레이어로 확장하지 않고, 인허가 시계열 수치와 합산하지 않습니다.
