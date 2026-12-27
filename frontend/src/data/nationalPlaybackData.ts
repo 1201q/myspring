@@ -1,3 +1,5 @@
+import { decodePlayback } from "./decodePlayback.ts";
+export { deriveShortTermFlags } from "./decodePlayback.ts";
 import { dataUrl } from "../lib/dataUrl.ts";
 import { fetchJson } from "../lib/fetchJson.ts";
 
@@ -278,51 +280,40 @@ async function downloadAndDecodeBinary(
     throw new IncompleteDownloadError("이벤트 파일이 일부만 도착했습니다. 다시 조회해 주세요.");
   signal.throwIfAborted();
   progress({ stage: "decoding", bytes: total, total });
-  const view = new DataView(bytes.buffer),
-    counts = [0, 0];
-  let hasExactTempFlag = false;
-  for (let p = 0; p < total; p += 16) {
-    const rawKind = view.getUint8(p + 10);
-    if ((rawKind & ~3) !== 0 || view.getUint8(p + 11) >= manifest.categories.length)
-      throw new Error("이벤트 파일 내용이 올바르지 않습니다.");
-    if ((rawKind & 2) !== 0) hasExactTempFlag = true;
-    counts[rawKind & 1]++;
+  const request = { bytes, manifest, tier, loadedMinMonth };
+  if (tier === "recent" || typeof Worker === "undefined") return decodePlayback(request);
+  let worker: Worker;
+  try {
+    worker = new Worker(new URL("./decodePlayback.worker.ts", import.meta.url), { type: "module" });
+  } catch {
+    return decodePlayback(request);
   }
-  const make = (length: number): Points => ({
-    length,
-    pos: new Float64Array(length * 2),
-    month: new Float32Array(length),
-    cat: new Float32Array(length),
-    ids: new Uint32Array(length),
-    temp: new Uint8Array(length),
-  });
-  const points = [make(counts[0]), make(counts[1])],
-    offsets = [0, 0];
-  for (let p = 0; p < total; p += 16) {
-    const rawKind = view.getUint8(p + 10),
-      kind = rawKind & 1,
-      target = points[kind],
-      i = offsets[kind]++;
-    target.pos[i * 2] = view.getFloat32(p, true);
-    target.pos[i * 2 + 1] = view.getFloat32(p + 4, true);
-    target.month[i] = view.getInt16(p + 8, true);
-    target.cat[i] = view.getUint8(p + 11);
-    target.ids[i] = view.getUint32(p + 12, true);
-    target.temp![i] = (rawKind & 2) !== 0 ? 1 : 0;
+  let abort: () => void;
+  try {
+    return await new Promise<Dataset>((resolve, reject) => {
+      let transferred = false;
+      abort = () => reject(signal.reason);
+      signal.addEventListener("abort", abort, { once: true });
+      signal.throwIfAborted();
+      worker.onmessage = ({ data }: MessageEvent<Dataset | null>) => {
+        if (data) return resolve(data);
+        transferred = true;
+        worker.postMessage(request, [bytes.buffer]);
+      };
+      worker.onerror = worker.onmessageerror = () => {
+        if (transferred) return reject(new Error("재생 자료 해석 실패"));
+        // The script never loaded (stale chunk, network, CSP). The bytes are still ours.
+        try {
+          resolve(decodePlayback(request));
+        } catch (error) {
+          reject(error);
+        }
+      };
+    });
+  } finally {
+    signal.removeEventListener("abort", abort!);
+    worker.terminate();
   }
-  // Existing binaries without bit-1 flags derive short-term/same-day events by pairing open & close
-  // months on the same permit ID (0–1 month span: ~98.3% recall, ~98.7% precision vs exact <=45 days).
-  if (!hasExactTempFlag) {
-    deriveShortTermFlags(points[0], points[1]);
-  }
-  return {
-    manifest,
-    open: points[0],
-    close: points[1],
-    tier,
-    loadedMinMonth,
-    hasExactTempFlag,
-  };
 }
 
 export async function upgradeRegionDataset(
@@ -387,31 +378,6 @@ export async function loadRegionDataset(
   }
 
   return upgradeRegionDataset(manifest, signal, progress);
-}
-
-export function deriveShortTermFlags(open: Points, close: Points) {
-  const openTemp = open.temp ?? (open.temp = new Uint8Array(open.length));
-  const closeTemp = close.temp ?? (close.temp = new Uint8Array(close.length));
-  const openMonthById = new Map<number, number>();
-  for (let i = 0; i < open.length; i++) {
-    openMonthById.set(open.ids[i], open.month[i]);
-  }
-  const flaggedIds = new Set<number>();
-  for (let i = 0; i < close.length; i++) {
-    const id = close.ids[i];
-    const openMonth = openMonthById.get(id);
-    if (openMonth === undefined) continue;
-    const span = close.month[i] - openMonth;
-    if (span >= 0 && span <= 1) {
-      closeTemp[i] = 1;
-      flaggedIds.add(id);
-    }
-  }
-  if (flaggedIds.size > 0) {
-    for (let i = 0; i < open.length; i++) {
-      if (flaggedIds.has(open.ids[i])) openTemp[i] = 1;
-    }
-  }
 }
 
 /** Rebuilds monthlyCounts excluding events flagged as temporary/short-term. */
