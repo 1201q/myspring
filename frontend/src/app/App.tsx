@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useReducer, useState } from "react";
+import { playbackView } from "./playbackView";
 import "maplibre-gl/dist/maplibre-gl.css";
 import styles from "./App.module.css";
 import BusinessPopup from "./BusinessPopup";
@@ -69,10 +70,10 @@ export default function App() {
   const showElevation = layers.elevation;
   useMapTheme(mapInstance, theme, showElevation, setMapError);
 
-  const [playbackRegionVersion, setPlaybackRegionVersion] = useState(0);
-  const [playbackRegionId, setPlaybackRegionId] = useState(initialUrl.regionId);
-  const [areaCode, setAreaCode] = useState<string | null>(initialUrl.areaCode);
-  const [playbackMonth, setPlaybackMonth] = useState<number | null>(initialUrl.monthIndex);
+  const [view, updateView] = useReducer(playbackView, {
+    version: 0, regionId: initialUrl.regionId, areaCode: initialUrl.areaCode, month: initialUrl.monthIndex,
+  });
+  const { version: playbackRegionVersion, regionId: playbackRegionId, areaCode, month: playbackMonth } = view;
   const [category, setCategory] = useState(initialUrl.category);
   const activeFillLayer = FILL_KEYS.find((key) => layers[key]) ?? null;
   const [mapLoading, setMapLoading] = useState(false);
@@ -86,11 +87,6 @@ export default function App() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [regionSelectMode]);
-  const onPlaybackRegionChange = useCallback((id: string) => {
-    setAreaCode(null);
-    setPlaybackRegionId(id);
-    setPlaybackRegionVersion((v) => v + 1);
-  }, []);
 
   return (
     <main className={styles.app} data-theme={theme} data-playback="true">
@@ -260,9 +256,8 @@ export default function App() {
                 dongDock={dockPortal("dong")}
                 theme={theme}
                 map={mapInstance}
-                onRegionChange={onPlaybackRegionChange}
-                onAreaCodeChange={setAreaCode}
-                onMonthChange={setPlaybackMonth}
+                onRegionChange={updateView}
+                onViewChange={updateView}
                 zoom={zoom}
                 category={category}
                 categories={DISPLAY_CATEGORIES}
