@@ -20,7 +20,7 @@ import { loadDongBoundaries } from "../data/dongBoundaries";
 import { formatCount } from "../lib/format";
 import { splitHighlightSegments } from "../lib/highlightMatch";
 import { slidingIndicator } from "../lib/slidingIndicator";
-import { useDismiss } from "../lib/useDismiss";
+import { isComposingKey, useDismiss } from "../lib/useDismiss";
 import BottomSheet from "./BottomSheet";
 import BrandLogo from "./BrandLogo";
 import styles from "./FilterCapsule.module.css";
@@ -655,6 +655,7 @@ export default function FilterCapsule({
         setOpen("search");
       }}
       onKeyDown={(e) => {
+        if (isComposingKey(e.nativeEvent)) return;
         if (e.key === "Escape") {
           setSearchQuery("");
           setSearchTab("all");
