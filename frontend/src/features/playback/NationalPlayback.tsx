@@ -21,8 +21,10 @@ import { usePlaybackData } from "./usePlaybackData";
 import { useAreaCounts } from "./useAreaCounts";
 import { useVisibleLocations } from "./useVisibleLocations";
 import { playbackPicking } from "./playbackPicking";
-import { businessLayers, pointOpacityAtZoom } from "./businessLayers";
-import { regionLayers } from "./regionLayers";
+import { businessLayers, pointOpacityAtZoom, selectModePointOpacity } from "./businessLayers";
+import { regionLayers, selectableAreasOf, selectableDongsOf } from "./regionLayers";
+import { regionLabels } from "./regionLabels";
+import { useRegionLabels } from "./useRegionLabels";
 import { placeLayers, type PlaceCard } from "./placeLayers";
 import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
 import { DataFilterExtension } from "@deck.gl/extensions";
@@ -311,7 +313,10 @@ export default function NationalPlayback({
   const showLocationCounts = zoom >= 15;
   // A painted background needs contrast even when another legend tab is selected.
   const boostPoints = showFill || showMarkets;
-  const pointOpacity = pointOpacityAtZoom(zoom, boostPoints, !!activeLayer);
+  const basePointOpacity = pointOpacityAtZoom(zoom, boostPoints, !!activeLayer);
+  const pointOpacity = effectiveRegionSelectMode
+    ? Math.min(basePointOpacity, selectModePointOpacity(zoom))
+    : basePointOpacity;
   const selectableBoundaries = useMemo(
     () =>
       boundaries && {
@@ -846,6 +851,50 @@ export default function NationalPlayback({
       changeDong,
     ],
   );
+  // 호버는 색만 바꾸므로 라벨 목록의 의존성에 넣지 않습니다.
+  const labels = useMemo(
+    () =>
+      effectiveRegionSelectMode
+        ? regionLabels({
+            regions: selectableBoundaries,
+            areas: selectableAreasOf({
+              regionSelectMode: true,
+              regionSheet,
+              sigunguData,
+              areaFeature,
+            }),
+            dongs: selectableDongsOf({
+              regionSelectMode: true,
+              areaFeature,
+              dongBoundaries: reportBoundaries,
+            }),
+            selectedArea: areaCode,
+          })
+        : null,
+    [
+      effectiveRegionSelectMode,
+      selectableBoundaries,
+      regionSheet,
+      sigunguData,
+      areaFeature,
+      reportBoundaries,
+      areaCode,
+    ],
+  );
+  useRegionLabels({
+    map,
+    labels,
+    active: [
+      areaCode,
+      reportDongCode,
+      activeHoveredAreaCode,
+      activeHoveredDongCode,
+      hoveredRegionId,
+      previewArea,
+      previewDong,
+    ],
+    palette,
+  });
   const places = useMemo(
     () =>
       placeLayers({

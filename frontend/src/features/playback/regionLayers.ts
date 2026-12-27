@@ -35,6 +35,40 @@ type Options = {
   changeDong?: (code: string | null) => void;
 };
 
+/** 선택 모드에서 클릭할 수 있는 시군구. 경계와 이름 라벨이 같은 목록을 씁니다. */
+export function selectableAreasOf({
+  regionSelectMode,
+  regionSheet,
+  sigunguData,
+  areaFeature,
+}: Pick<Options, "regionSelectMode" | "regionSheet" | "sigunguData" | "areaFeature">) {
+  if (!sigunguData || !(regionSelectMode || regionSheet.open)) return null;
+  const sheetDrillTarget = regionSheet.drilledCode
+    ? (sigunguData.features.find((f) => f.properties.code === regionSheet.drilledCode)
+        ?.properties ?? null)
+    : null;
+  return selectableAreaFeatures(
+    sigunguData,
+    regionSheet.open ? sheetDrillTarget : (areaFeature?.properties ?? null),
+  );
+}
+
+/** 선택 모드에서 클릭할 수 있는, 고른 시군구 안의 행정동. */
+export function selectableDongsOf({
+  regionSelectMode,
+  areaFeature,
+  dongBoundaries,
+}: Pick<Options, "regionSelectMode" | "areaFeature" | "dongBoundaries">): DongBoundaries | null {
+  if (!regionSelectMode || !areaFeature || areaFeature.properties.kind === "si" || !dongBoundaries)
+    return null;
+  return {
+    type: "FeatureCollection",
+    features: dongBoundaries.features.filter((f) =>
+      dongInArea(f.properties.code, areaFeature.properties),
+    ),
+  };
+}
+
 export function regionLayers({
   map,
   theme,
@@ -90,19 +124,12 @@ export function regionLayers({
         updateTriggers: { getLineColor: [theme] },
       })
     : null;
-  const showAreaGrid = regionSelectMode || regionSheet.open;
-  const sheetDrillTarget =
-    regionSheet.open && regionSheet.drilledCode && sigunguData
-      ? (sigunguData.features.find((f) => f.properties.code === regionSheet.drilledCode)
-          ?.properties ?? null)
-      : null;
-  const selectableAreas =
-    showAreaGrid && sigunguData
-      ? selectableAreaFeatures(
-          sigunguData,
-          regionSheet.open ? sheetDrillTarget : (areaFeature?.properties ?? null),
-        )
-      : null;
+  const selectableAreas = selectableAreasOf({
+    regionSelectMode,
+    regionSheet,
+    sigunguData,
+    areaFeature,
+  });
   const highlightedAreaCode = activeHoveredAreaCode ?? previewArea;
   const previewInSelectable =
     !previewArea || !!selectableAreas?.features.some((f) => f.properties.code === previewArea);
@@ -175,19 +202,9 @@ export function regionLayers({
         },
       })
     : null;
-  const selectableDongs: DongBoundaries | null =
-    regionSelectMode &&
-    areaFeature &&
-    areaFeature.properties.kind !== "si" &&
-    dongBoundaries &&
-    changeDong
-      ? {
-          type: "FeatureCollection",
-          features: dongBoundaries.features.filter((f) =>
-            dongInArea(f.properties.code, areaFeature.properties),
-          ),
-        }
-      : null;
+  const selectableDongs = changeDong
+    ? selectableDongsOf({ regionSelectMode, areaFeature, dongBoundaries })
+    : null;
   const highlightedDongCode = activeHoveredDongCode ?? previewDong;
   const dongSelectLayer =
     selectableDongs && selectableDongs.features.length > 0 && changeDong

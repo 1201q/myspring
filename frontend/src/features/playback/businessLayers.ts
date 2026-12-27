@@ -34,6 +34,12 @@ export function pointOpacityAtZoom(zoom: number, boostPoints: boolean, hasOverla
   const boostedOpacity = zoom < 11 ? 0.6 : 0.9;
   return boostPoints ? boostedOpacity : hasOverlay ? overlayOpacity : 1;
 }
+
+/**
+ * 점은 지역 이름 라벨 위에 그려지므로, 점을 누를 수 없는 지역 선택 모드에서는 흐리게 합니다.
+ * 축소할수록 점이 겹쳐 쌓이므로 더 낮춥니다.
+ */
+export const selectModePointOpacity = (zoom: number) => (zoom < 10 ? 0.02 : 0.15);
 export function businessLayers({
   map,
   points,

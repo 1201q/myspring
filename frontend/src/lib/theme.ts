@@ -32,6 +32,8 @@ export type MapPalette = {
   closeSafe: RGB;
   accent: RGB;
   accentHex: string;
+  /** 강조색 글자. CSS `--accent-ink`와 같은 값. */
+  accentInkHex: string;
   schoolHex: string;
   universityHex: string;
   mapLand: RGB;
@@ -89,6 +91,7 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     closeSafe: [240, 140, 46],
     accent: [49, 130, 246],
     accentHex: "#3182f6",
+    accentInkHex: "#64a8ff",
     schoolHex: "#3b82f6",
     universityHex: "#3b82f6",
     mapLand: [23, 23, 28],
@@ -216,6 +219,7 @@ export const MAP_PALETTE: Record<Theme, MapPalette> = {
     closeSafe: [179, 88, 6],
     accent: [37, 99, 235],
     accentHex: "#2563eb",
+    accentInkHex: "#1b64da",
     schoolHex: "#3b82f6",
     universityHex: "#3b82f6",
     mapLand: [243, 242, 238],
