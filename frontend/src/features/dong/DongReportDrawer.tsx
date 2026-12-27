@@ -131,6 +131,8 @@ export default function DongReportDrawer({
   rankBodyRef,
   semas,
   semasLoading,
+  semasError,
+  onRetrySemas,
   economy,
   economyLoading,
   infra,
@@ -158,6 +160,8 @@ export default function DongReportDrawer({
   rankBodyRef?: (el: HTMLDivElement | null) => void;
   semas: DongSemasSummary | null;
   semasLoading: boolean;
+  semasError: string;
+  onRetrySemas: () => void;
   economy: DongEconomyContext | null;
   economyLoading: boolean;
   infra: DongInfraSummary | null;
@@ -416,6 +420,15 @@ export default function DongReportDrawer({
                   semas={semas}
                   semasLoading={semasLoading}
                 />
+                {semasError && (
+                  <EmptyState
+                    error
+                    title="전체 상가 자료를 불러오지 못했습니다"
+                    description={semasError}
+                    actionLabel="다시 시도"
+                    onAction={onRetrySemas}
+                  />
+                )}
                 <CommercialTab
                   report={report}
                   economy={economy}
@@ -1864,3 +1877,4 @@ function MoreFold({ table, info }: { table: ReactNode; info: string }) {
     </div>
   );
 }
+import { EmptyState } from "../../ui/States";

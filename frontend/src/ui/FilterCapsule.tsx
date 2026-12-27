@@ -16,8 +16,7 @@ import {
   type PlaceSearchItem,
 } from "../data/placeSearch";
 import type { DongBoundaries } from "../features/dong/dongStatistics";
-import { fetchJson } from "../lib/fetchJson";
-import { isFeatureCollection } from "../lib/geo";
+import { loadDongBoundaries } from "../data/dongBoundaries";
 import { formatCount } from "../lib/format";
 import { splitHighlightSegments } from "../lib/highlightMatch";
 import { slidingIndicator } from "../lib/slidingIndicator";
@@ -190,17 +189,9 @@ export default function FilterCapsule({
     if (!drilledDongArea) return;
     if (activeDongs || !regionId) return;
     const controller = new AbortController();
-    fetchJson<DongBoundaries>(`/data/dongs/${regionId}-20261001.geojson`, {
-      signal: controller.signal,
-      timeout: 20000,
-      error: "행정동 경계를 불러오지 못했습니다.",
-    })
+    loadDongBoundaries(regionId, controller.signal)
       .then((loaded) => {
-        if (
-          controller.signal.aborted ||
-          !isFeatureCollection(loaded, ["Polygon", "MultiPolygon"], (p) => !!p?.code && !!p.fullName)
-        )
-          return;
+        if (controller.signal.aborted) return;
         setDongCache((prev) => ({ ...prev, [regionId]: loaded }));
       })
       .catch(() => {
@@ -345,6 +336,7 @@ export default function FilterCapsule({
       open !== "search" ||
       searchTab !== "business" ||
       !canSearchBusiness ||
+      !loadMoreBiz ||
       !bizHasMore ||
       bizCapped
     )
@@ -1052,6 +1044,11 @@ export default function FilterCapsule({
                           <span className="dn-spin" aria-hidden="true" />
                           <span>더 불러오는 중…</span>
                         </p>
+                      )}
+                      {effectiveTab === "business" && bizSearch.retryMore && (
+                        <button className={styles["sb-more-btn"]} type="button" onClick={bizSearch.retryMore}>
+                          추가 검색 실패 · 다시 시도
+                        </button>
                       )}
                       {effectiveTab === "business" && !bizSearch.loadingMore && bizSearch.capped && (
                         <p className="dn-menu-note">
