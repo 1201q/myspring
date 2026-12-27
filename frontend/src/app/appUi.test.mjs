@@ -104,45 +104,98 @@ test("지도 컨트롤은 테마 전환 방향과 GPS 요청 중 비활성 상�
   assert.ok(light.querySelector('button[aria-label="다크 모드로 전환"]'));
 });
 
-test("바텀시트 뒤로가기는 기록을 추가하지 않고 하위 단계부터 복귀한다", { timeout: 5000 }, async (t) => {
+/** Opens a drilled-down sheet on top of two app history entries. */
+async function openSheet(t, startDepth) {
   const dom = new JSDOM('<main id="root"></main>', { url: "https://localhost/" });
   const { window } = dom;
-  Object.assign(globalThis, {
+  const globals = {
     window, document: window.document, HTMLElement: window.HTMLElement,
     MutationObserver: window.MutationObserver,
     ResizeObserver: class { observe() {} disconnect() {} },
     IS_REACT_ACT_ENVIRONMENT: true,
-  });
+  };
+  Object.assign(globalThis, globals);
   const { act } = await import("react");
   const { createRoot } = await import("react-dom/client");
+  // BottomSheet keeps its history bookkeeping per module, like one page load.
+  server.moduleGraph.invalidateAll();
   const { default: Sheet } = await server.ssrLoadModule("/src/ui/BottomSheet.tsx");
   const root = createRoot(document.getElementById("root"));
   t.after(async () => {
     await act(async () => root.unmount());
     window.close();
-    for (const key of ["window", "document", "HTMLElement", "MutationObserver", "ResizeObserver", "IS_REACT_ACT_ENVIRONMENT"])
-      delete globalThis[key];
+    for (const key of Object.keys(globals)) delete globalThis[key];
   });
-  const history = window.history;
-  history.replaceState({ source: "map" }, "", "?area=41111");
+  const { history } = window;
+  // The entry below the map shows whether closing steps back too far and leaves the map.
+  history.replaceState({ source: "before" }, "", "/");
+  history.pushState({ source: "map" }, "", "?area=41111");
   const pushes = t.mock.method(history, "pushState");
-  let depth = 2;
+  const jumps = t.mock.method(history, "go");
+  const sheet = { depth: startDepth, closed: 0 };
   const draw = () => root.render(createElement(Sheet, {
-    title: "리포트", historyDepth: depth,
-    onBack: () => { depth--; draw(); },
-    onClose: () => root.render(null),
+    title: "리포트", historyDepth: sheet.depth,
+    onBack: () => { sheet.depth--; draw(); },
+    onClose: () => { sheet.closed++; root.render(null); },
   }));
   await act(async () => draw());
-  assert.equal(document.querySelectorAll('[role="dialog"]').length, 1);
   const markers = pushes.mock.callCount();
-  for (const expected of [1, 0]) {
-    await act(async () => {
+  assert.equal(markers, startDepth + 1);
+  const wait = (ms) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+  return {
+    sheet, history,
+    dialogs: () => document.querySelectorAll('[role="dialog"]').length,
+    back: () => act(async () => {
       const popped = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
       history.back();
       await popped;
-    });
-    assert.equal(depth, expected);
-    assert.equal(history.state.source, "map");
-    assert.equal(pushes.mock.callCount(), markers);
+    }),
+    pressClose: () => act(async () => document.querySelector('button[aria-label="닫기"]').click()),
+    /** The sheet swallows the pop of its own cleanup, so watch the result instead of the event. */
+    async settle() {
+      for (let tries = 0; tries < 60 && (!sheet.closed || history.state?.__dnSheet); tries++) await wait(25);
+      await wait(50);
+    },
+    jumps: () => jumps.mock.calls.map((call) => call.arguments[0]),
+    assertOnMap() {
+      assert.deepEqual(history.state, { source: "map" });
+      assert.equal(window.location.search, "?area=41111");
+      assert.equal(pushes.mock.callCount(), markers, "여는 때 외에는 기록을 추가하지 않는다");
+    },
+    assertNoPush: () => assert.equal(pushes.mock.callCount(), markers),
+  };
+}
+
+test("바텀시트 뒤로가기는 기록을 추가하지 않고 하위 단계부터 복귀한 뒤 닫힌다", { timeout: 5000 }, async (t) => {
+  const ui = await openSheet(t, 2);
+  assert.equal(ui.dialogs(), 1);
+  for (const expected of [1, 0]) {
+    await ui.back();
+    assert.equal(ui.sheet.depth, expected);
+    assert.equal(ui.history.state.__dnDepth, expected);
+    assert.equal(ui.sheet.closed, 0);
+    ui.assertNoPush();
   }
+  await ui.back();
+  await ui.settle();
+  assert.equal(ui.sheet.closed, 1);
+  assert.equal(ui.dialogs(), 0);
+  assert.deepEqual(ui.jumps(), [], "뒤로가기로 이미 지운 기록을 다시 지우지 않는다");
+  ui.assertOnMap();
 });
+
+for (const [name, backs, jump] of [
+  ["하위 단계에서 바로", 0, -3],
+  ["한 단계 뒤로 간 다음", 1, -2],
+])
+  test(`바텀시트를 ${name} 닫으면 남은 기록만 정리하고 지도에 머문다`, { timeout: 5000 }, async (t) => {
+    const ui = await openSheet(t, 2);
+    for (let i = 0; i < backs; i++) await ui.back();
+    await ui.pressClose();
+    await ui.settle();
+    assert.equal(ui.sheet.closed, 1);
+    assert.equal(ui.dialogs(), 0);
+    assert.equal(ui.sheet.depth, 2 - backs, "기록 정리를 뒤로가기로 처리하지 않는다");
+    assert.deepEqual(ui.jumps(), [jump]);
+    ui.assertOnMap();
+  });
