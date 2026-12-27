@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { searchBusinesses, type Business } from "../../data/business";
+import { searchBusinesses, type Business, type SearchBoundary } from "../../data/business";
 import type { BBox } from "../../data/placeSearch";
 
 const DEBOUNCE_MS = 250;
@@ -11,6 +11,8 @@ type CacheEntry = {
   items: Business[];
   nextCursor: string | null;
   hasMore: boolean;
+  /** The last scan ran out of pages before filling one: only the user may continue. */
+  scanPaused: boolean;
   anchorCenter: [number, number] | null;
 };
 
@@ -39,6 +41,7 @@ type SearchState = {
   items: Business[];
   nextCursor: string | null;
   hasMore: boolean;
+  scanPaused: boolean;
   loading: boolean;
   loadingMore: boolean;
   moreFailed?: boolean;
@@ -51,6 +54,7 @@ const EMPTY_STATE: SearchState = {
   items: [],
   nextCursor: null,
   hasMore: false,
+  scanPaused: false,
   loading: false,
   loadingMore: false,
   error: null,
@@ -62,22 +66,25 @@ export function useBusinessSearch(options: {
   query: string;
   includeClosed: boolean;
   bbox: BBox | null;
+  boundary?: SearchBoundary | null;
   getMapCenter?: () => [number, number] | null;
 }) {
   const { enabled, query, includeClosed, bbox, getMapCenter } = options;
-  const bboxKey = bbox ? bbox.map((v) => v.toFixed(4)).join(",") : "";
+  const bboxKey = JSON.stringify([bbox, options.boundary?.id]);
   const requestKey = enabled ? `${query}|${includeClosed ? "1" : "0"}|${bboxKey}` : "";
 
   const [state, setState] = useState<SearchState>(EMPTY_STATE);
   const [retrySeq, setRetrySeq] = useState(0);
   const bboxRef = useRef<BBox | null>(bbox);
+  const boundaryRef = useRef(options.boundary);
   const getCenterRef = useRef(getMapCenter);
   const loadMoreAbort = useRef<AbortController | null>(null);
   useEffect(() => () => loadMoreAbort.current?.abort(), []);
 
   useEffect(() => {
     bboxRef.current = bbox;
-  }, [bbox]);
+    boundaryRef.current = options.boundary;
+  }, [bbox, options.boundary]);
 
   useEffect(() => {
     getCenterRef.current = getMapCenter;
@@ -100,6 +107,7 @@ export function useBusinessSearch(options: {
           items: cached.items,
           nextCursor: cached.nextCursor,
           hasMore: cached.hasMore,
+          scanPaused: cached.scanPaused,
           loading: false,
           loadingMore: false,
           error: null,
@@ -118,6 +126,7 @@ export function useBusinessSearch(options: {
         items: prev.key === requestKey ? prev.items : [],
         nextCursor: null,
         hasMore: false,
+        scanPaused: false,
         loading: true,
         loadingMore: false,
         error: null,
@@ -127,6 +136,7 @@ export function useBusinessSearch(options: {
         q: query,
         includeClosed,
         bbox: bboxRef.current,
+        boundary: boundaryRef.current,
         lng: anchorCenter?.[0] ?? null,
         lat: anchorCenter?.[1] ?? null,
         limit: PAGE_SIZE,
@@ -138,6 +148,7 @@ export function useBusinessSearch(options: {
             items: res.items,
             nextCursor: res.nextCursor,
             hasMore: res.hasMore,
+            scanPaused: res.hasMore && res.items.length < PAGE_SIZE,
             anchorCenter,
           };
           setState({
@@ -155,6 +166,7 @@ export function useBusinessSearch(options: {
             items: [],
             nextCursor: null,
             hasMore: false,
+            scanPaused: false,
             loading: false,
             loadingMore: false,
             error: err instanceof Error ? err.message : "가게 검색에 실패했습니다.",
@@ -172,13 +184,14 @@ export function useBusinessSearch(options: {
   // Only committed results may change the shared LRU, including appended pages.
   useEffect(() => {
     if (!state.key || state.key !== requestKey || state.loading || state.loadingMore || state.error) return;
-    const { items, nextCursor, hasMore, anchorCenter } = state;
-    setCached(state.key, { items, nextCursor, hasMore, anchorCenter });
+    const { items, nextCursor, hasMore, scanPaused, anchorCenter } = state;
+    setCached(state.key, { items, nextCursor, hasMore, scanPaused, anchorCenter });
   }, [state, requestKey]);
 
   const activeState = requestKey && state.key === requestKey ? state : null;
   const items = activeState?.items ?? [];
   const hasMore = activeState?.hasMore ?? false;
+  const scanPaused = activeState?.scanPaused ?? false;
   const nextCursor = activeState?.nextCursor ?? null;
   const anchorCenter = activeState?.anchorCenter ?? null;
   const loading = Boolean(requestKey && (!activeState || activeState.loading));
@@ -197,6 +210,7 @@ export function useBusinessSearch(options: {
       q: query,
       includeClosed,
       bbox: bboxRef.current,
+      boundary: boundaryRef.current,
       lng: anchorCenter?.[0] ?? null,
       lat: anchorCenter?.[1] ?? null,
       limit: PAGE_SIZE,
@@ -216,6 +230,7 @@ export function useBusinessSearch(options: {
             items: merged,
             nextCursor: res.nextCursor,
             hasMore: res.hasMore,
+            scanPaused: res.hasMore && res.items.length < PAGE_SIZE,
             anchorCenter: prev.anchorCenter,
           };
           return {
@@ -244,6 +259,7 @@ export function useBusinessSearch(options: {
     loading,
     loadingMore,
     hasMore,
+    scanPaused,
     capped,
     error,
     loadMore: activeState?.moreFailed ? undefined : loadMore,

@@ -1907,6 +1907,13 @@ export default function NationalPlayback({
           onSelectPlace={selectPlaceFromSearch}
           searchScopeLabel={searchScopeLabel}
           searchScopeBbox={searchScopeBbox}
+          searchBoundary={
+            reportDongCode
+              ? reportDongFeature && { id: reportDongCode, geometry: reportDongFeature.geometry }
+              : area?.regionId === regionId
+                ? areaFeature && { id: area.code, geometry: areaFeature.geometry }
+                : regionFeature && { id: regionId, geometry: regionFeature.geometry }
+          }
           getMapCenter={getMapCenter}
           onSelectBusiness={selectBusinessFromSearch}
         />
