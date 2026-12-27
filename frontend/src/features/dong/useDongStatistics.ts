@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dataset } from "../../data/nationalPlaybackData";
 import type { DongBoundaries, DongDetail, DongResult } from "./dongStatistics";
-import { fetchJson } from "../../lib/fetchJson";
-import { isFeatureCollection } from "../../lib/geo";
+import { loadDongBoundaries } from "../../data/dongBoundaries";
 
 /** Worker에서 지역의 점을 행정동에 배정합니다. 동별 레이어를 켜거나 시군구를 고르면 동작합니다. */
 export function useDongStatistics(
@@ -50,18 +49,7 @@ export function useDongStatistics(
     let activeWorker: Worker | undefined;
     const fail = (message: string) => setError({ datasetKey, attempt, message });
     async function initialize() {
-      const boundaries = await fetchJson<DongBoundaries>(
-        `/data/dongs/${data!.manifest.regionId}-20261001.geojson`,
-        { signal: controller.signal, timeout: 20000, error: "행정동 경계를 불러오지 못했습니다." },
-      );
-      if (
-        !isFeatureCollection(
-          boundaries,
-          ["Polygon", "MultiPolygon"],
-          (p) => !!p?.code && !!p.fullName,
-        )
-      )
-        throw new Error("행정동 경계 형식이 올바르지 않습니다.");
+      const boundaries = await loadDongBoundaries(data!.manifest.regionId, controller.signal);
       if (controller.signal.aborted) return;
       const source = data!;
       activeWorker = new Worker(new URL("./dongStatistics.worker.ts", import.meta.url), {
