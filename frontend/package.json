@@ -39,6 +39,7 @@
     "@vitejs/plugin-react": "^6.1.2",
     "admdongkor": "^0.5.2",
     "geojson-vt": "^5.0.4",
+    "jsdom": "^31.3.0",
     "oxlint": "^1.89.0",
     "prettier": "^3.10.1",
     "typescript": "~7.0.2",

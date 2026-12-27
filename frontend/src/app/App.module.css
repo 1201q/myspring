@@ -40,3 +40,8 @@
     max-width: none;
   }
 }
+
+/* One row below the other top-center notices, which can fail at the same time. */
+.overlay-errors {
+  margin-top: calc(var(--control-touch) + var(--space-2));
+}

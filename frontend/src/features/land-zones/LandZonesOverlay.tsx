@@ -1,3 +1,4 @@
+import { LAND_ZONES_SOURCE } from "../overlaySources";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScanLine } from "lucide-react";
@@ -16,7 +17,7 @@ import Toast from "../../ui/Toast";
 import { Note, Source, StatHead, When } from "../../ui/StatParts";
 import parts from "../../ui/StatParts.module.css";
 
-export const LAND_ZONES_SOURCE = "national-land-zones";
+
 const FILL_LAYER = "national-land-zones-fill";
 const PMTILES_PATH = "/data/land-zones/korea-20261111/land-zones.pmtiles";
 const OPACITY = {

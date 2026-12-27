@@ -7,6 +7,7 @@ import { holdMobileSlot } from "./mobileSlot";
 import { popupLeft, POPUP_WIDTH, GAP } from "./popupPosition";
 import type { PoiShape } from "./layerStyles";
 import PoiShapeIcon from "./PoiShapeIcon";
+import { useScrollFade } from "./useScrollFade";
 
 export type CardPoint = { x: number; y: number };
 
@@ -43,7 +44,12 @@ export default function MapCard({
   children,
 }: Props) {
   const root = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
+  useScrollFade(bodyRef, [title, sub, pinned]);
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [title, sub]);
   useEffect(() => {
     close.current = onClose;
   }, [onClose]);
@@ -99,19 +105,21 @@ export default function MapCard({
           </button>
         )}
       </div>
-      <h3 className={styles.title}>
-        {swatch &&
-          (swatchShape ? (
-            <span className={styles.swatchShape} aria-hidden="true">
-              <PoiShapeIcon shape={swatchShape} color={swatch} size={12} />
-            </span>
-          ) : (
-            <i aria-hidden="true" className={styles.swatch} style={{ backgroundColor: swatch }} />
-          ))}
-        {title}
-        {sub && <small>{sub}</small>}
-      </h3>
-      {children}
+      <div ref={bodyRef} className={`${styles.body} dn-scroll dn-scroll-fade`}>
+        <h3 className={styles.title}>
+          {swatch &&
+            (swatchShape ? (
+              <span className={styles.swatchShape} aria-hidden="true">
+                <PoiShapeIcon shape={swatchShape} color={swatch} size={12} />
+              </span>
+            ) : (
+              <i aria-hidden="true" className={styles.swatch} style={{ backgroundColor: swatch }} />
+            ))}
+          {title}
+          {sub && <small>{sub}</small>}
+        </h3>
+        {children}
+      </div>
     </article>
   );
 }

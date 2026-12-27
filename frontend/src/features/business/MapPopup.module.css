@@ -12,15 +12,22 @@
   top: 84px;
   right: 60px;
   max-height: calc(100dvh - 330px);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .detail-header {
+  position: relative;
+  z-index: 1;
+  flex: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
+}
+.detail-body {
+  flex: 1 1 auto;
+  margin-top: 0;
 }
 .detail-header > :global(.dn-iconbtn) {
   grid-area: 1 / 2;
@@ -44,7 +51,7 @@
   translate: -0.4px 0;
 }
 .detail h2 {
-  margin: 7px 0 var(--space-1);
+  margin: 3px 0 var(--space-1);
 }
 .detail p {
   margin: 0;

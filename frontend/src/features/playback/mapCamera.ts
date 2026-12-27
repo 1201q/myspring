@@ -1,3 +1,5 @@
+import type { Map as LibreMap, LngLatLike } from "maplibre-gl";
+
 type Selection = { regionId: string; areaCode: string | null };
 type CameraState = Selection & { gpsSeq?: number };
 
@@ -19,3 +21,21 @@ export function planCamera(
 }
 
 export type { CameraState };
+
+/** A new flyTo can synchronously finish the previous animation. Only pin at our destination. */
+export function onSearchArrival(map: LibreMap, target: LngLatLike, arrive: () => void) {
+  const canvas = map.getCanvas();
+  const cancel = () => {
+    map.off("moveend", finish);
+    canvas.removeEventListener("pointerdown", cancel, true);
+    canvas.removeEventListener("wheel", cancel, true);
+  };
+  const finish = () => {
+    cancel();
+    if (map.project(map.getCenter()).dist(map.project(target)) < 2) arrive();
+  };
+  map.on("moveend", finish);
+  canvas.addEventListener("pointerdown", cancel, true);
+  canvas.addEventListener("wheel", cancel, true);
+  return cancel;
+}

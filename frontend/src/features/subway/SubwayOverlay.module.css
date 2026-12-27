@@ -247,14 +247,24 @@
   display: none;
 }
 .station {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   color: var(--ink);
   font-family: var(--font-sans);
 }
 .station-top {
+  position: relative;
+  z-index: 1;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 20px;
+}
+.station-body {
+  flex: 1 1 auto;
+  margin-top: 0;
 }
 .eyebrow {
   font-size: 11px;
@@ -263,7 +273,7 @@
   color: var(--ink-muted);
 }
 .station h3 {
-  margin: var(--space-1) 0;
+  margin: 0 0 var(--space-1);
 }
 .station p {
   margin: 0;
@@ -417,7 +427,6 @@
   .station {
     width: auto;
     max-height: calc(100dvh - 236px);
-    overflow-y: auto;
     border-radius: var(--radius-xl);
   }
   .station-top {

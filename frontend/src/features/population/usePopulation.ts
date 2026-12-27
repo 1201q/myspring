@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DongBoundaries } from "../dong/dongStatistics";
 import { fetchJson } from "../../lib/fetchJson";
-import { isFeatureCollection } from "../../lib/geo";
+import { loadDongBoundaries } from "../../data/dongBoundaries";
 import {
   expandPopulationSummary,
   validPopulationDataset,
@@ -44,22 +44,11 @@ export function usePopulation(
         timeout: 20000,
         error: "인구 자료를 불러오지 못했습니다.",
       }),
-      fetchJson<DongBoundaries>(`/data/dongs/${regionId}-20261001.geojson`, {
-        signal: controller.signal,
-        timeout: 20000,
-        error: "행정동 경계를 불러오지 못했습니다.",
-      }),
+      loadDongBoundaries(regionId, controller.signal),
     ])
       .then(([summary, boundaries]) => {
         if (controller.signal.aborted) return;
-        if (
-          !isFeatureCollection(
-            boundaries,
-            ["Polygon", "MultiPolygon"],
-            (p) => !!p?.code && !!p.fullName,
-          ) ||
-          !validPopulationSummary(summary, regionId, boundaries)
-        ) {
+        if (!validPopulationSummary(summary, regionId, boundaries)) {
           throw new Error("인구 자료와 경계의 형식이 맞지 않습니다.");
         }
         setState({
