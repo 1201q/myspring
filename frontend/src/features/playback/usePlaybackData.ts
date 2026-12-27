@@ -182,6 +182,7 @@ export function usePlaybackData(initial?: {
     min,
     max,
     currentMonth,
+    requestedMonth: month,
     setMonth,
     retry: () => {
       setError("");
