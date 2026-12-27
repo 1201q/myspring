@@ -86,10 +86,14 @@ export function useBusinessSearch(options: {
   useEffect(() => {
     loadMoreAbort.current?.abort();
     loadMoreAbort.current = null;
-    if (!requestKey) return;
+    if (!requestKey) {
+      queueMicrotask(() => setState(EMPTY_STATE));
+      return;
+    }
 
+    const anchorCenter = getCenterRef.current?.() ?? null;
     const cached = getCached(requestKey);
-    if (cached && retrySeq === 0) {
+    if (cached && JSON.stringify(cached.anchorCenter) === JSON.stringify(anchorCenter)) {
       const micro = Promise.resolve().then(() => {
         setState({
           key: requestKey,
@@ -108,7 +112,6 @@ export function useBusinessSearch(options: {
 
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      const anchorCenter = getCenterRef.current?.() ?? null;
       setState((prev) => ({
         ...prev,
         key: requestKey,
@@ -137,7 +140,6 @@ export function useBusinessSearch(options: {
             hasMore: res.hasMore,
             anchorCenter,
           };
-          setCached(requestKey, entry);
           setState({
             key: requestKey,
             ...entry,
@@ -167,14 +169,19 @@ export function useBusinessSearch(options: {
     };
   }, [requestKey, query, includeClosed, retrySeq]);
 
-  const activeState = requestKey && state.key === requestKey ? state : null;
-  const cachedImmediate = requestKey && !activeState ? getCached(requestKey) : undefined;
+  // Only committed results may change the shared LRU, including appended pages.
+  useEffect(() => {
+    if (!state.key || state.key !== requestKey || state.loading || state.loadingMore || state.error) return;
+    const { items, nextCursor, hasMore, anchorCenter } = state;
+    setCached(state.key, { items, nextCursor, hasMore, anchorCenter });
+  }, [state, requestKey]);
 
-  const items = activeState?.items ?? cachedImmediate?.items ?? [];
-  const hasMore = activeState?.hasMore ?? cachedImmediate?.hasMore ?? false;
-  const nextCursor = activeState?.nextCursor ?? cachedImmediate?.nextCursor ?? null;
-  const anchorCenter = activeState?.anchorCenter ?? cachedImmediate?.anchorCenter ?? null;
-  const loading = Boolean(requestKey && !cachedImmediate && (!activeState || activeState.loading));
+  const activeState = requestKey && state.key === requestKey ? state : null;
+  const items = activeState?.items ?? [];
+  const hasMore = activeState?.hasMore ?? false;
+  const nextCursor = activeState?.nextCursor ?? null;
+  const anchorCenter = activeState?.anchorCenter ?? null;
+  const loading = Boolean(requestKey && (!activeState || activeState.loading));
   const loadingMore = Boolean(activeState?.loadingMore);
   const error = activeState?.error ?? null;
   const capped = hasMore && items.length >= MAX_RESULTS;
@@ -211,7 +218,6 @@ export function useBusinessSearch(options: {
             hasMore: res.hasMore,
             anchorCenter: prev.anchorCenter,
           };
-          setCached(requestKey, entry);
           return {
             ...prev,
             ...entry,
