@@ -6,10 +6,12 @@ import {
 } from "../src/features/playback/playbackSeries";
 import { sumRange } from "../src/lib/monthlyCounts";
 import type { DongReportModel } from "../src/features/dong/dongReport";
-import { categories, maxMonth, sampleValue } from "./fixtures";
+import { categories, maxMonth as initialMonth, sampleValue } from "./fixtures";
+import { monthIndex } from "../src/features/playback/playbackSeries";
+const maxMonth = monthIndex(2026, 11);
 
 export function usePlayback(report: DongReportModel, category: string, temporary: boolean) {
-  const [current, setCurrent] = useState(maxMonth);
+  const [current, setCurrent] = useState(initialMonth);
   const [unit, setUnit] = useState(3);
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);

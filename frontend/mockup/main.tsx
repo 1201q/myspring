@@ -49,6 +49,7 @@ import {
 import type { Business } from "../src/data/business";
 import { categories, regions, getRegion, sampleValue } from "./fixtures";
 import { index } from "virtual:sample";
+import MapReport, { reportSamples } from "./MapReport";
 import { usePlayback } from "./playback";
 import MockMap from "./Map";
 import Design from "./Design";
@@ -67,8 +68,14 @@ export function Mockup() {
   const mobile = useIsMobile();
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [regionId, setRegion] = useState("seoul");
-  const [areaCode, setArea] = useState<string | null>(null);
-  const [dongCode, setDong] = useState<string | null>(null);
+  const initialLevel = new URLSearchParams(location.search).get("level");
+  const [initialDong] = useState(() => {
+    if (initialLevel) return index.dongs.some(([id,code])=>id==="seoul" && code===initialLevel) ? initialLevel : null;
+    const code = new URLSearchParams(location.search).get("dong") ?? reportSamples[0];
+    return index.dongs.some(([region,id]) => region==="seoul" && id===code) ? code : null;
+  });
+  const [areaCode, setArea] = useState<string | null>(initialDong?.slice(0,5) ?? (index.areas.some(([id,code])=>id==="seoul" && code===initialLevel) ? initialLevel : null));
+  const [dongCode, setDong] = useState<string | null>(initialDong);
   const [category, setCategory] = useState("");
   const [selecting, setSelecting] = useState(false);
   const [regionSheet, setRegionSheet] = useState(false);
@@ -86,6 +93,15 @@ export function Mockup() {
   const [metric, setMetric] = useState<DongMetric>("net");
   const [popMetric, setPopMetric] = useState<PopulationMetric>("population");
   const panel = usePanelLayout(layers);
+  const reportIndex = reportSamples.indexOf(dongCode ?? areaCode ?? regionId);
+  const showCombined = reportIndex >= 0 && !category;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || (!initialDong && !initialLevel)) return;
+    opened.current = true;
+    if (mobile) panel.setMobileRankOpen(true);
+    else panel.handleRankOpenChange(true);
+  }, [initialDong, initialLevel, mobile, panel]);
   const region = regions.find((r) => r.id === regionId)!;
   const data = getRegion(regionId);
   const area = data.sigunguData.features.find((f) => f.properties.code === areaCode);
@@ -223,6 +239,29 @@ export function Mockup() {
     if (mobile) panel.setMobileRankOpen(true);
     else panel.handleRankOpenChange(true);
   };
+  const explore = ({dong, industry, month, unit, level}: DOMStringMap) => {
+    if (level) {
+      setSelecting(false);
+      if (level.length === 10) changeDong(level, "seoul");
+      else changeArea(level === "seoul" ? null : level, "seoul");
+      return;
+    }
+    if (dong) changeDong(dong, "seoul");
+    if (industry) {
+      const item=categories.find(c=>c.name===industry);
+      if (item) changeCategory(item.id);
+    }
+    if (month) {
+      playback.bar.onUnitChange(unit==="12"?12:1);
+      playback.bar.onSeek(Number(month));
+    }
+    focusMap();
+    if (industry || (dong && !reportSamples.includes(dong))) panel.handleRankOpenChange(false);
+  };
+  useEffect(() => {
+    const args = new URLSearchParams(location.search);
+    if (args.has("explore")) explore(Object.fromEntries(args));
+  }, []);
   const card =
     popup?.code && data.boundaries.features.find((f) => f.properties.code === popup.code);
   const values = card && mapValues.get(card.properties.code)!;
@@ -425,7 +464,7 @@ export function Mockup() {
               onOpenChange={panel.handleRankOpenChange}
               mobileOpen={panel.mobileRankOpen}
               onMobileOpenChange={panel.setMobileRankOpen}
-              detailTrigger={{ title: report.name, value: display(report.summary.active) + "곳" }}
+              detailTrigger={{ title: report.name, value: showCombined ? "상권 리포트" : display(report.summary.active) + "곳" }}
               detailHeader={{
                 title: report.name,
                 onBack: scope ? back : undefined,
@@ -434,6 +473,11 @@ export function Mockup() {
                 actions: <ReportHeaderActions onFocus={focusMap} />,
               }}
               detail={
+                showCombined ? (
+                  <MapReport key={reportIndex} sample={reportIndex} mobile={mobile} theme={theme}
+                    onExplore={explore}
+                    onBack={scope ? back : () => panel.handleRankOpenChange(false)} onFocus={focusMap} onClose={() => panel.handleRankOpenChange(false)} />
+                ) : (
                 <DongReportDrawer
                   report={report}
                   loading={false}
@@ -456,7 +500,7 @@ export function Mockup() {
                   economyLoading={false}
                   infra={null}
                   infraLoading={false}
-                />
+                />)
               }
             />
           )}

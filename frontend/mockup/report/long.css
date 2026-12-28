@@ -1,0 +1,68 @@
+.edition{font-weight:720;color:#1856a5;text-decoration:none;padding:8px}
+.book:not([data-sample]) main{grid-template-columns:repeat(3,312px);max-width:1016px}
+.book header,.book footer{max-width:984px}
+@media(min-width:1016px){.book nav{display:none}}
+.editionPicker,.longform .contents{width:68px;height:30px;background:var(--base);color:var(--fg);border:1px solid var(--line);font-weight:700;padding:0 5px;font-size:12px;box-shadow:none;margin-left:auto}
+.editionPicker+.icons{margin-left:0}
+.longform h2 b{width:39px;background:#275bb2}
+.longform .head strong button{font:inherit}
+.longform .reportTop{padding-top:9px}
+.longform .longTools{display:flex;align-items:center;gap:9px;padding:5px 0 7px;font-size:12px;color:var(--sky);font-weight:650}
+.longform .contents{margin:0;width:58px;height:28px}
+.longform .progress{height:2px;background:var(--line);margin-inline:-5px;opacity:var(--collapse)}
+.longform .progress:after{content:"";display:block;height:100%;background:#438eff;transform:scaleX(var(--read,0));transform-origin:left}
+.longform .scenery{height:276px;background:linear-gradient(var(--top) 62%,var(--base))}
+.longform .map{width:81%;margin-left:auto;mask-image:linear-gradient(black 68%,transparent)}
+.longform .hero{padding-top:68px;padding-bottom:30px}
+.longform .paper{padding-top:14px;box-shadow:none}
+.longform .longFacts{display:flex;text-align:center;margin:16px 0;padding:15px 0;border-block:1px solid var(--line)}
+.longFacts span{flex:1;font-size:11.5px;color:var(--dim)}
+.longFacts span+span{border-left:1px solid var(--line)}
+.longFacts b{display:block;font-size:18px;color:var(--fg)}
+.longform .peek,.longform .guide{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim)}
+.longform .guide{display:block}
+.longform .guide span{float:right}
+.longform .peek{height:32px}
+.longform .goMap,.longform .toTop{color:var(--focus);font-weight:700}
+.longform .fDist svg{cursor:crosshair}
+.longform .hoverDot{fill:var(--focus);r:4px}
+.longform .chapter{margin-top:42px;padding-top:26px;border-top:1px solid var(--line)}
+.longform .chapter>p,.longform .hero p{font-size:13.5px;color:var(--dim);line-height:1.65;margin:8px 0 0}
+.longform p b{color:var(--fg)}
+.longform .chapter small{color:var(--soft);font-size:11.5px}
+.longform .kicker{display:flex;align-items:center;gap:8px;color:var(--dim);font-weight:650;font-size:12px;margin-bottom:12px}
+.longform .kicker b{color:var(--focus);font-size:14px}
+.longform .toTop{display:block;margin:22px auto 0;padding:10px}
+.longform .foldE>summary:after{content:'+';float:right}
+.longform .foldE[open]>summary:after{content:'−'}
+.longform .chapter table{margin-top:16px;font-size:11.5px;letter-spacing:-.04em}
+.longform .chapter th:first-child{text-align:left}
+.longform .chapter .foldE table{font-size:10.5px}
+.longform mark{white-space:normal}
+#H-1 .hero h3,#H-1 .chapter h3{font:800 23px/1.36 'Pretendard Variable','Malgun Gothic',sans-serif;letter-spacing:-.055em;text-wrap:balance}
+#H-1 .kicker b{font:italic 24px Georgia,serif}
+#H-1 .chapter{padding-top:32px;margin-top:48px}
+#H-1 mark{background:none;color:var(--focus)}
+#H-2 h2 b{background:#116e70}
+#H-2 .chapter{border-top:2px solid var(--focus);margin-top:30px;padding-top:14px}
+#H-2 .kicker b{font:700 12px monospace;color:white;background:#216bd7;padding:4px 6px;border-radius:4px}
+#H-2 .kicker{font-size:14px;color:var(--fg)}
+#H-2 .chapter h3{font-size:17px;line-height:1.4}
+#H-2 .hero h3{font-size:26px}
+#H-2 mark{background:none;color:var(--focus)}
+#H-2 .longFacts{margin-top:0;background:var(--line);border-radius:8px;border:0}
+#H-2 section{margin-top:19px}
+#H-3 h2 b{background:#644bad}
+#H-3 .hero h3:before,#H-3 .chapter h3:before{content:'Q.';margin-right:7px;font:bold 22px Georgia;color:var(--focus)}
+#H-3 .hero p,#H-3 .chapter>p{border-left:2px solid var(--focus);padding-left:12px;margin-top:14px}
+#H-3 .kicker b{border-radius:50%;background:var(--line);width:26px;text-align:center;line-height:26px;font-size:12px}
+#H-3 .chapter{border-top:1px dashed var(--soft)}
+.mobileSheet .longform .longTools{padding:4px 0}
+.mobileSheet .longform .contents,.mobileSheet .editionPicker{height:38px}
+@media(hover:hover) and (pointer:fine){.edition:hover,.longform .toTop:hover{text-decoration:underline}}
+.edition:active,.longform .toTop:active{opacity:.65}
+body:not(.mobileSheet) .longform:where(:not(#H-1,.insight)) .reportTop{top:-21px}
+.longform:where(:not(#H-1,.insight)) .head small{opacity:calc(1 - var(--collapse))}
+.longform:where(:not(#H-1,.insight)) .head .icons,.longform:where(:not(#H-1,.insight)) .head .editionPicker{transform:translateY(calc(9px * var(--collapse)))}
+.longform .head strong{white-space:nowrap}
+.longform .head strong button{padding:0}

@@ -1,0 +1,18 @@
+#E h2 b{background:#246dd8}
+nav a:last-child{color:#1459bb;font-weight:780}
+#E .factsE{display:grid;grid-template-columns:repeat(3,1fr);margin-top:22px;text-align:center;color:var(--dim);font-size:11.5px}
+#E .factsE span+span{border-left:1px solid var(--line)}
+#E .factsE b{display:block;color:var(--fg);font-size:17px;margin-top:2px}
+#E .paper>section+section,#E .combinedDetail:not(:empty),#E .around+.combinedDetail+.around{padding-top:20px;border-top:1px solid var(--line);margin-top:22px}
+#E .combinedDetail>section:first-child,#E .around>section:first-child,#E .foldE section:first-of-type,#E .switchE section{margin-top:0}
+#E .guide span{float:right}
+#E section>.switchE{margin-top:13px}
+#E .foldE>summary{padding:4px 0;color:var(--dim)}
+#E .foldE>summary:after{content:'+';float:right}
+#E .foldE[open]>summary:after{content:'−'}
+#E .foldE[open]>summary{margin-bottom:12px}
+#E .poiRow small{font-variant-numeric:tabular-nums}
+#E .around .swarm{margin-top:8px}
+@media(max-width:650px){nav{gap:9px;padding-inline:8px}nav a{font-size:11px}}
+
+#E .switchE p+.industry-chart{margin-top:16px}

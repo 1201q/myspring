@@ -1,0 +1,78 @@
+:is(#F,#G) h2 b{background:#166ddc}
+:is(#F,#G) article{--dim:#bfc1cb;--soft:#aeb1bf}
+.light :is(#F,#G) article{--dim:#485362;--soft:#576373}
+:is(#F,#G) .hero{padding-top:40px;padding-bottom:28px;min-height:155px}
+:is(#F,#G) .map{width:84%;margin-left:auto;mask-image:linear-gradient(black 74%,transparent)}
+:is(#F,#G) .scenery{height:272px;background:linear-gradient(var(--top) 66%,var(--base))}
+:is(#F,#G) .hero h3{font-size:19px;letter-spacing:-.04em}
+:is(#F,#G) .hero p{font-size:13.5px;line-height:20px}
+:is(#F,#G) .caption{font-size:11px;margin-bottom:5px}
+:is(#F,#G) mark{background:linear-gradient(transparent 61%,#3988ff78 61%)}
+:is(#F,#G) .paper{padding-top:15px;box-shadow:none}
+:is(#F,#G) .factsE{display:flex;justify-content:space-between;text-align:center;margin-bottom:16px;color:var(--dim);font-size:12px}
+:is(#F,#G) .factsE span{flex:1}
+:is(#F,#G) .factsE span+span{border-left:1px solid var(--line)}
+:is(#F,#G) .factsE b{display:block;color:var(--fg);font-size:18px;font-weight:730}
+:is(#F,#G) .fMetrics{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);margin-bottom:14px}
+:is(#F,#G) .fMetrics button{font-weight:650;color:var(--dim);padding:8px 4px;border-bottom:2px solid transparent}
+:is(#F,#G) .fMetrics [aria-pressed=true]{color:var(--focus);border-color:var(--focus)}
+:is(#F,#G) .fMetrics select{background:var(--base);color:var(--fg);padding:0 3px;height:30px}
+:is(#F,#G) .swarm{font-size:11px;cursor:crosshair}
+:is(#F,#G) .swarm g{opacity:.57}
+:is(#F,#G) .fDist .swarm>circle{r:5.5px}
+:is(#F,#G) .hoverDot{fill:var(--focus);r:4px}
+:is(#F,#G) .peek{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:12px;min-height:34px}
+:is(#F,#G) .goMap{color:var(--focus);display:inline-block;text-decoration:none;font-weight:680;padding:6px 0}
+:is(#F,#G) .goTime{text-align:center;margin-top:5px}
+:is(#F,#G) .goTime+small{display:block;text-align:center;color:var(--soft);font-size:11.5px}
+:is(#F,#G) .paper section{margin-top:20px}
+:is(#F,#G) .paper section:first-child{margin-top:0}
+:is(#F,#G) .shops span{gap:calc(var(--step)*.22)}
+:is(#F,#G) .shops span i{width:calc(var(--step)*.78);height:calc(var(--step)*.78);border-radius:50%}
+:is(#F,#G) .shops .left i{background:transparent;border:1px solid var(--close)}
+:is(#F,#G) .shops em{font-size:12px}
+:is(#F,#G) .paper h4 small{float:right;font-weight:500;color:var(--dim)}
+:is(#F,#G) .peer{margin:0;padding:0}
+:is(#F,#G) .peer summary{padding:10px 0;font-size:13px;color:var(--fg)}
+:is(#F,#G) .peer summary b{float:right;color:var(--focus)}
+:is(#F,#G) .foldE summary{padding:5px 0}
+:is(#F,#G) .foldE>summary:after{content:'+';float:right}
+:is(#F,#G) .foldE[open]>summary:after{content:'−'}
+:is(#F,#G) .guide span{float:right}
+:is(#F,#G) .combinedDetail:not(:empty),:is(#F,#G) [data-stop]+[data-stop]{border-top:1px solid var(--line);margin-top:22px;padding-top:20px}
+:is(#F,#G) .jumps{position:sticky;top:var(--pinned,104px);background:var(--base);z-index:1}
+:is(#F,#G) .jumps button{flex:1}
+:is(#F,#G) .around .swarm{cursor:default}
+:is(#F,#G) .industry-row summary{font-size:13px}
+:is(#F,#G) .industry-row .goMap{display:block}
+:is(#F,#G) .tabs a{margin-right:12px}
+:is(#F,#G) .ef,.ef{margin-left:auto;display:flex;background:var(--base);border:1px solid var(--line);border-radius:8px;padding:2px;align-self:center}
+.ef button{width:28px;height:24px;color:var(--dim);font-weight:700;border-radius:5px}
+.ef button[aria-pressed=true]{background:#266dd9;color:white}
+body[data-sample] .variant .tabs{align-items:center}
+body[data-sample] .variant .map{top:0;position:absolute;right:0}
+body[data-sample] :is(#F,#G) .hero{padding-top:51px}
+body.mobileSheet :is(#F,#G) .hero{padding-top:91px}
+body.mobileSheet :is(#F,#G) .map{max-width:276px}
+body.mobileSheet :is(#F,#G) .jumps{top:var(--pinned,46px)}
+@media(pointer:coarse),(max-width:550px){
+ :is(#F,#G) .fMetrics button,:is(#F,#G) .shops button,:is(#F,#G) .industry-row summary,:is(#F,#G) .peer summary,:is(#F,#G) .poiRow,:is(#F,#G) .metrics button,:is(#F,#G) .goMap,:is(#F,#G) .foldE summary{min-height:44px}
+ .mobileSheet .ef button{width:44px;height:40px}
+}
+@media(prefers-reduced-motion:no-preference){
+ :is(#F,#G) details[open]>:not(summary){animation:showF .17s ease-out}
+ @keyframes showF{from{opacity:.4;transform:translateY(-3px)}}
+}
+@media(max-width:650px){nav{gap:6px}nav a{font-size:11px}}
+body[data-sample] .head .ef button{width:23px;height:24px}
+body[data-sample] .head .ef{margin-left:auto}
+body[data-sample] .head .ef+.icons{margin-left:2px}
+body[data-sample] .head small{white-space:nowrap}
+body[data-sample].mobileSheet .variant .map{top:10px}
+body.mobileSheet .head .ef{display:none}
+:is(#F,#G) .fMetrics select{border:1px solid var(--line)}
+@media(hover:hover) and (pointer:fine){:is(#F,#G) .goMap:hover{text-decoration:underline}}
+@media(prefers-reduced-motion:no-preference){
+ :is(#F,#G) .scenery .map{translate:0 calc(-7px * var(--collapse));scale:calc(1 - .05 * var(--collapse))}
+}
+body.mobileSheet :is(#F,#G) .map{max-width:248px;top:4px}
