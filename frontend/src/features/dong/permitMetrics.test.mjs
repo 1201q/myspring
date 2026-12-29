@@ -18,6 +18,19 @@ import {
 } from "../../data/business.ts";
 import { MAP_PALETTE } from "../../lib/theme.ts";
 
+test("J-2 comparison cutoffs are inclusive and independent of raw rates", () => {
+  for (const n of [9, 10]) {
+    const s = aggregatePermitMetrics({ 0: [n, 1, 2, 0, 0, n, 0, 0, 0, 0, 0, 5] }, [0]);
+    assert.equal(s.turnoverRate, (3 / n) * 100);
+    assert.equal(s.survival3, 0);
+    assert.equal(s.avgTenureYears, null);
+    assert.equal(dongLedgerMapValue("turnover", s, 500), n === 10 ? 30 : null);
+    assert.equal(dongLedgerMapValue("survival3", s, 500), n === 10 ? 0 : null);
+    assert.equal(dongLedgerMapValue("density", s, 499), null);
+    assert.equal(dongLedgerMapValue("density", s, 500), (n / 500) * 1000);
+  }
+});
+
 const sampleLeaves = [
   {
     code: 0,
