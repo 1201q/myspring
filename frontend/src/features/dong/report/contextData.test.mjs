@@ -24,6 +24,27 @@ test("age cohorts pool people, combine 80+ and use direct parent for age markers
   assert.equal(d.region.ages.shares[8], 1800 / 9267084);
   const city = { ...cityFixture(), areaCode: "41111" };
   assert.equal(demographics(city, ready(city)).parent.name, "수원시");
+  // Single-area region (e.g. Sejong 36110) must not compare itself to an identical parent.
+  const singleArea = {
+    ...fixture(
+      [
+        ["3611051000", "한솔동", [20, 2, 1, 10, 8, 10, 7, 10, 5, 120, 20, 0], 1000],
+        ["3611052000", "도담동", [30, 3, 2, 10, 8, 10, 7, 10, 5, 180, 30, 0], 1500],
+      ],
+      [["36110", "세종시"]],
+    ),
+    regionId: "sejong",
+    regionName: "세종",
+    areaCode: "36110",
+  };
+  singleArea.metrics.regionId = "sejong";
+  singleArea.population.regionId = "sejong";
+  for (const [row] of Object.values(singleArea.population.rows)) {
+    row.ages = [row.population, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    row.households = 100;
+    row.householdSizes = [20, 20, 20, 20, 20];
+  }
+  assert.equal(demographics(singleArea, ready(singleArea)).parent, null);
 });
 test("SGIS excludes population gaps without falling back to registration counts", () => {
   const c = ready({ ...cityFixture(), areaCode: "41110" }).comparison;

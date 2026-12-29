@@ -33,14 +33,16 @@ export default function DistributionChart({
   const scale = (v: number) => (compressed ? Math.asinh((v - q(0.5)) / spread) : v);
   const x = (v: number) =>
     max === min ? 142 : 6 + (272 * (scale(v) - scale(min))) / (scale(max) - scale(min));
+  const sparse = points.length <= 40;
+  const binWidth = sparse ? 6 : 4;
   const bins = new Map<number, number>();
   const dots = points.map((p) => {
-    const col = Math.round((x(p.value) - 6) / 4);
+    const col = Math.round((x(p.value) - 6) / binWidth);
     const row = bins.get(col) ?? 0;
     bins.set(col, row + 1);
-    return { ...p, x: 6 + col * 4, row };
+    return { ...p, x: 6 + col * binWidth, row };
   });
-  const step = Math.min(4, 59 / Math.max(...bins.values()));
+  const step = Math.min(sparse ? 6 : 4, 59 / Math.max(...bins.values()));
   const y = (row: number) => 76 - row * step;
   const text = current.name + " " + current.value.toFixed(1) + unit;
   return (
@@ -99,9 +101,9 @@ export default function DistributionChart({
             key={p.code}
             cx={p.x}
             cy={y(p.row)}
-            r={Math.min(1.55, step * 0.44)}
+            r={Math.min(sparse ? 2.5 : 1.55, step * 0.44)}
             fill="currentColor"
-            opacity=".38"
+            opacity={sparse ? ".55" : ".38"}
           />
         ))}
         {dots

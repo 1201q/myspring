@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assetPath, validAsset } from "./reportAssets.ts";
+import { resolveDataUrl } from "../../../lib/dataUrl.ts";
 import { fixture } from "./fixtures.mjs";
 const i = fixture();
 i.metrics.rulesVersion = "v1";
@@ -36,6 +37,10 @@ test("report assets reject stale geography and incompatible release", () => {
   assert.equal(
     assetPath({ ...i, dongCode: "1111060000" }, false),
     "/data/report/2026-12-09/seoul/dong-1111060000.json",
+  );
+  assert.equal(
+    resolveDataUrl(assetPath(i, true), "https://data.dongne.town"),
+    "https://data.dongne.town/data/report/2026-12-09/benchmarks.json",
   );
   assert.ok(!validAsset(asset, i, true));
 });

@@ -59,11 +59,12 @@ export function demographics(input: ScopeInput, model: ReadyReport) {
           shares: counts.map((v) => (100 * v) / denominator),
         }
       : null;
+  const distinctAgeBase = ageBase && ageBase.codes.length > target.codes.length;
   return {
     current: group(target.codes),
-    parent: ageBase
+    parent: distinctAgeBase
       ? { name: ageBase.name, ...group(ageBase.codes) }
-      : profile
+      : profile && model.comparison.peerCount > 1
         ? {
             name: "전국",
             ages: pooled(profile.ages, profile.agePop, profile.ageCount),

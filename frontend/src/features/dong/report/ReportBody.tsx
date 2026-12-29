@@ -47,10 +47,15 @@ export default function ReportBody(props: Props) {
   );
   if (model.status !== "ready")
     return (
-      <>
-        <button onClick={props.onLegacy}>기존 보기</button>
-        <p role="status">지역 자료를 맞추고 있습니다…</p>
-      </>
+      <div className={s.root}>
+        {props.header && <div className={s.fixed}>{props.header}</div>}
+        <div className={`${s.scroll} dn-scroll`}>
+          <p role="status">지역 자료를 맞추고 있습니다…</p>
+          <button className={s.more} onClick={props.onLegacy}>
+            기존 보기
+          </button>
+        </div>
+      </div>
     );
   return (
     <Ready
@@ -142,7 +147,7 @@ function Ready({
       ),
     },
     { title: "인구·생활", body: <Community model={model} context={context} /> },
-    ...(comparison.base
+    ...(comparison.base && comparison.peerCount > 1
       ? [
           {
             title: "지역 비교",

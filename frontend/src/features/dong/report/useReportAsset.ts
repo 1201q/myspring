@@ -9,8 +9,9 @@ export function useReportAsset<T extends NationalTotals | RegionalAsset>(
   national: boolean,
   enabled: boolean,
 ) {
+  const { metrics, regionId, areaCode, dongCode } = input;
   const path = assetPath(input, national);
-  const key = JSON.stringify([path, input.metrics.rulesVersion, input.metrics.boundaryVersion]);
+  const key = JSON.stringify([path, metrics.rulesVersion, metrics.boundaryVersion]);
   const [attempt, retry] = useState(0);
   const [result, set] = useState<{ key: string; attempt: number; data?: T }>();
   useEffect(() => {
@@ -18,15 +19,18 @@ export function useReportAsset<T extends NationalTotals | RegionalAsset>(
     const controller = new AbortController();
     async function load() {
       try {
+        const cached = cache.get(key);
         const payload =
-          cache.get(key) ??
-          (await fetchJson(new URL(path, location.href), {
+          cached ??
+          (await fetchJson(path, {
             signal: controller.signal,
             timeout: 12000,
             error: "리포트 추가 자료 조회 실패",
           }));
         if (controller.signal.aborted) return;
-        if (!validAsset(payload, input, national)) throw Error("자료 버전 불일치");
+        if (!validAsset(payload, { metrics, regionId, areaCode, dongCode } as ScopeInput, national))
+          throw Error("자료 버전 불일치");
+        cache.delete(key);
         if (cache.size >= 12) cache.delete(cache.keys().next().value!);
         cache.set(key, payload);
         set({ key, attempt, data: payload as T });
@@ -36,7 +40,7 @@ export function useReportAsset<T extends NationalTotals | RegionalAsset>(
     }
     void load();
     return () => controller.abort();
-  }, [path, key, attempt, input, national, enabled]);
+  }, [path, key, attempt, national, enabled, metrics, regionId, areaCode, dongCode]);
   const current = enabled && result?.key === key && result.attempt === attempt ? result : null;
   return {
     data: current?.data,

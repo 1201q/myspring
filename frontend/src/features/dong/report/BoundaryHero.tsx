@@ -62,6 +62,14 @@ export default memo(function BoundaryHero({
     return d;
   }
   const shape = path(target.geometry);
+  const children = dongCode
+    ? []
+    : areaCode
+      ? "kind" in target.properties && target.properties.kind === "si"
+        ? (input.sigunguData?.features.filter((f) => f.properties.parent === areaCode) ?? [])
+        : input.boundaries.features.filter((f) => f.properties.code.startsWith(areaCode))
+      : (input.sigunguData?.features.filter((f) => f.properties.kind !== "gu") ?? []);
+  const childPath = children.length > 1 ? children.map((f) => path(f.geometry)).join("") : "";
   return (
     <svg
       className={s.map}
@@ -84,6 +92,9 @@ export default memo(function BoundaryHero({
           <path key={i} d={shape} transform={`translate(0 ${height - i})`} fill="#215699" />
         ))}
         <path d={shape} fill="#3684f4" stroke="#9acaff" strokeWidth="1.2" />
+        {childPath && (
+          <path d={childPath} fill="none" stroke="#ffffff" opacity=".28" strokeWidth=".55" />
+        )}
       </g>
     </svg>
   );

@@ -1982,7 +1982,7 @@ export default function NationalPlayback({
           showRank={Boolean(data && showRanks)}
           rankOpen={Boolean(mobileRankOpen)}
           rankTopName={rankTop?.name}
-          rankLabel={dongReport ? `${dongReport.name} 리포트` : "리포트"}
+          rankLabel={visibleReport ? `${visibleReport.name} 리포트` : "리포트"}
           onOpenRank={() => {
             onMobileLayerOpenChange?.(false);
             onMobileRankOpenChange?.(true);

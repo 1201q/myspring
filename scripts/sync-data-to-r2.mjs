@@ -54,6 +54,7 @@ const DEFAULT_CC = "public, max-age=3600, s-maxage=86400, stale-while-revalidate
 
 const IMMUTABLE_PATTERNS = [
   /^data\/(land-price\/202601|land-zones\/korea-20261111)\//,
+  /^data\/report\/\d{4}-\d{2}-\d{2}\//,
   /^data\/(dongs|sigungu)\/.*-20261001\.geojson$/,
   /^data\/(regions-20261001\.geojson|place-search-index-20261001\.json|national-commercial-rents-.*\.geojson)$/,
 ];
