@@ -74,6 +74,8 @@
   display: none;
 }
 .nav details > div {
+  max-height: min(55dvh, 340px);
+  overflow-y: auto;
   position: absolute;
   top: 100%;
   padding: 4px;
@@ -189,16 +191,19 @@
   margin: 0 0 12px;
   padding-top: 32px;
 }
-.scroll i {
+.scroll h3 > i {
   font:
     italic 22px Georgia,
     serif;
   color: var(--accent-ink);
 }
-.row {
+.areaRow,
+.columns {
   background: transparent;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px 50px 44px;
+  gap: 3px;
+  text-align: right;
   align-items: center;
   width: calc(100% + 12px);
   margin-inline: -6px;
@@ -209,18 +214,149 @@
   cursor: pointer;
   color: inherit;
 }
-.row span {
+.columns {
+  cursor: default;
+  margin-top: 10px;
+  font-size: 11px;
   color: var(--ink-muted);
 }
+.areaRow > span:first-child,
+.columns > span:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.areaRow {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.scroll [data-chapter] + [data-chapter] {
+  margin-top: 32px;
+  border-top: 1px solid var(--divider);
+}
+.scroll h4 {
+  margin: 24px 0 8px;
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+.scroll [data-chapter]:nth-child(2) {
+  margin-top: 0;
+  border: 0;
+}
+.plus {
+  color: var(--open-ink);
+}
+.minus {
+  color: var(--close-ink);
+}
+.selected {
+  color: var(--accent-ink);
+}
+.stack,
+.track,
+.diverge {
+  display: flex;
+  background: var(--fill-pressed);
+  height: 8px;
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+.stack > span,
+.track > span,
+.diverge > span {
+  background: var(--accent);
+  height: 100%;
+  border-radius: 0;
+}
+.track,
+.diverge {
+  position: relative;
+}
+.track {
+  margin: 1px 0;
+}
+.track b,
+.diverge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--ink);
+}
+.diverge {
+  grid-column: 1/-1;
+  margin: 4px 0 0;
+  height: 6px;
+  background: var(--surface-sub);
+}
+.diverge::after {
+  left: 50%;
+  width: 1px;
+  opacity: 0.5;
+}
+.diverge > span {
+  position: absolute;
+  background: var(--open);
+}
+.group > summary::-webkit-details-marker {
+  display: none;
+}
+.group > summary > span:first-child::after {
+  content: " ＋";
+  color: var(--ink-muted);
+  font-size: 10px;
+}
+.group[open] > summary > span:first-child::after {
+  content: " −";
+}
+.detail {
+  padding: 4px 12px 10px;
+  background: var(--surface-sub);
+  border-radius: var(--radius-md);
+}
+.detail .more {
+  padding-inline: 0;
+  text-align: left;
+}
+.cohort {
+  margin-top: 14px;
+}
+.annual {
+  --annual-touch: pan-y;
+  margin: 26px 0 14px;
+}
+.months :global(.dn-mini .past) {
+  opacity: 0.85;
+}
+.months {
+  position: relative;
+  margin-top: 14px;
+}
+.months > div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.months button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+.months button[aria-pressed="true"] {
+  background: var(--fill-pressed);
+}
 @media (hover: hover) and (pointer: fine) {
-  .row:hover,
+  .areaRow:hover,
   .nav button:hover,
   .nav summary:hover,
   .more:hover {
     background: var(--fill-pressed);
   }
 }
-.row:active,
+.areaRow:active,
 .nav button:active,
 .nav summary:active,
 .more:active {
@@ -237,7 +373,7 @@
   .nav summary {
     min-height: 36px;
   }
-  .row {
+  .areaRow {
     min-height: 44px;
   }
 }

@@ -1,10 +1,12 @@
 # J-2 지역 리포트 전수 감사와 서비스 적용 계획
 
-기준 커밋 `a9f50405` · 작업 브랜치 `redesign` · 3단계 첫 화면 개발용 미리보기 추가. 운영 화면은 유지한다.
+기준 커밋 `a9f50405` · 작업 브랜치 `redesign` · 4단계 기본 본문 개발용 미리보기 추가. 운영 화면은 유지한다.
 
 개발 서버에서 리포트의 **J-2 보기**로 전환한다. **목차 → 기존 보기**로 복귀한다. 초기 URL에 `reportUI=j2`를 넣어도 된다. 기존 `report` 파라미터는 행정동 코드 전용이다. 모바일은 바텀시트의 헤더를 그대로 사용한다.
 
-전국 집계를 연결하기 전에는 시도별 전국 순위와 분포를 비워 둔다. 분포 범위가 사분위 범위의 8배를 초과하면 중앙값 기준으로 가로축에 asinh 변환을 적용하고 ‘축 압축’을 표시한다. 수치와 순위는 원자료를 유지한다. 월별 재생 상세는 4단계 본문 구현 시 연결한다.
+전국 집계를 연결하기 전에는 시도별 전국 순위와 분포를 비워 둔다. 분포 범위가 사분위 범위의 8배를 초과하면 중앙값 기준으로 가로축에 asinh 변환을 적용하고 ‘축 압축’을 표시한다. 수치와 순위는 원자료를 유지한다.
+
+4단계에서 [하위 지역](../frontend/src/features/dong/report/sections/Children.tsx), [상권 변화](../frontend/src/features/dong/report/sections/Flow.tsx), [업종 구성](../frontend/src/features/dong/report/sections/Industry.tsx), [영업 안정성](../frontend/src/features/dong/report/sections/Stability.tsx)을 연결했다. 월별 수치는 재생 월 기준 최대 12개월, 연도별 수치는 전체 이력 로드 후 완결 연도와 마지막 부분 연도를 분리한다. 필터를 바꿔도 업종 구성과 비교 비중의 분모는 전체 업종으로 유지한다. 특화도는 기타와 영업 10곳 미만을 빼고, 한 자리 반올림 시 1.0배로 보이는 값은 대표 문구에서 제외한다. 1·3·5년 생존율은 독립 막대로 표시한다. 동일 집단 생존 곡선과 장기 영업 재고는 6단계 집계 후 연결한다.
 
 2단계에서 [화면 모델](../frontend/src/features/dong/report/reportModel.ts), [비교 집합](../frontend/src/features/dong/report/benchmarks.ts), [대표 문구](../frontend/src/features/dong/report/insights.ts)를 분리했다. 유효 지역 5곳 이상, 동점 중간 순위의 상대 위치가 중앙에서 15%p 초과로 떨어진 지표를 대상으로 삼는 초기 설정이다. 표시 순위는 공동 순위다. 전국 집계가 없거나 대표 지표가 없으면 개폐업 건수를 사용한다. 재생 상세 요청 시점의 reportKey와 월·한시 옵션을 결과에 함께 보관하고 reportPlayback에 전달한다.
 

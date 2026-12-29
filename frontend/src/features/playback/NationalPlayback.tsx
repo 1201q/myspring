@@ -4,6 +4,7 @@ import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
 import { restoreScope } from "./restoreScope";
 import { useInvalidLinkNotice } from "./useInvalidLinkNotice";
 import { buildScopeReport } from "../dong/dongReport";
+import { reportKey } from "../dong/report/reportModel";
 import { buildScopeSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
 import { releaseUrl, syncUrl } from "../../lib/syncUrl";
@@ -2025,6 +2026,21 @@ export default function NationalPlayback({
             <DongReportDrawer
               previewInput={import.meta.env.DEV ? reportInput : null}
               previewRegions={import.meta.env.DEV ? boundaries : null}
+              previewFlow={
+                import.meta.env.DEV && reportInput
+                  ? {
+                      key: reportKey(reportInput),
+                      currentMonth,
+                      includeTemporary,
+                      detail: scopeDetail,
+                      annualFlow: data.tier === "full" ? annualFlow : null,
+                      full: data.tier === "full",
+                      pending: areaPending || historyPending || upgrading || (!!reportDongCode && !dong.detail),
+                      error: error || (hasSubScope ? dong.error : "") || "",
+                      requestHistory: ensureFullHistory,
+                    }
+                  : null
+              }
               report={dongReport}
               loading={!dongReport && !permitMetrics.error}
               error={permitMetrics.error || undefined}

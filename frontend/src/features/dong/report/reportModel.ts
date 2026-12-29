@@ -20,7 +20,7 @@ export function reportKey(input: ScopeInput) {
     input.metrics.sourceAsOf,
   ]);
 }
-type Playback = {
+export type Playback = {
   key: string;
   currentMonth: number;
   includeTemporary: boolean;
@@ -102,6 +102,13 @@ export function buildReportModel(
 }
 
 export type ReportModel = ReturnType<typeof buildReportModel>;
+export type ReadyReport = Extract<ReportModel, { status: "ready" }>;
+export type FlowInput = Playback & {
+  full: boolean;
+  pending: boolean;
+  error: string;
+  requestHistory: () => void;
+};
 
 // Keep cursor changes cheap. Key is captured when the playback detail was requested.
 export function reportPlayback(

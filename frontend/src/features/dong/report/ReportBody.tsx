@@ -2,7 +2,11 @@ import { useMemo, useRef, useState, useLayoutEffect, type ReactNode } from "reac
 import type { ScopeInput } from "./benchmarks";
 import type { RegionBoundaries } from "../../../data/regionBoundaries";
 import type { DongReportModel } from "../dongReport";
-import { buildReportModel, type ReportModel } from "./reportModel";
+import { buildReportModel, type FlowInput, type ReadyReport } from "./reportModel";
+import Children from "./sections/Children";
+import Flow from "./sections/Flow";
+import Industry from "./sections/Industry";
+import Stability from "./sections/Stability";
 import ReportHeader from "./ReportHeader";
 import BoundaryHero from "./BoundaryHero";
 import DistributionChart from "./DistributionChart";
@@ -12,6 +16,9 @@ import s from "./Report.module.css";
 type Props = {
   input: ScopeInput;
   report: DongReportModel;
+  flow?: FlowInput | null;
+  currentMonth: number;
+  onSelectCategory: (id: string) => void;
   regions?: RegionBoundaries | null;
   header: ReactNode;
   onLegacy: () => void;
@@ -33,6 +40,9 @@ export default function ReportBody(props: Props) {
 }
 function Ready({
   model,
+  flow,
+  currentMonth,
+  onSelectCategory,
   input,
   regions,
   header,
@@ -40,20 +50,28 @@ function Ready({
   onRank,
   onPickArea,
   onPickDong,
-}: Props & { model: Extract<ReportModel, { status: "ready" }> }) {
+}: Props & { model: ReadyReport }) {
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
-  const [all, setAll] = useState(false);
+
   const { comparison, snapshot, insight, level, code } = model;
   const { children, distributions, base } = comparison;
   const chart =
     distributions.find((d) => d.metric === insight.metric) ?? distributions.find((d) => d.rank);
-  const sections = ["한눈에 보기", ...(children.length ? ["하위 지역"] : []), "자료 안내"];
   const childPick = level === "region" || children[0]?.code.length === 5 ? onPickArea : onPickDong;
+  const chapters = [
+    ...(children.length
+      ? [{ title: "하위 지역", body: <Children model={model} onPick={childPick} /> }]
+      : []),
+    { title: "상권 변화", body: <Flow model={model} currentMonth={currentMonth} flow={flow} /> },
+    { title: "업종 구성", body: <Industry model={model} onSelect={onSelectCategory} /> },
+    { title: "영업 안정성", body: <Stability model={model} /> },
+  ];
+  const sections = ["한눈에 보기", ...chapters.map((c) => c.title), "자료 안내"];
   const jump = (i: number) => {
     const el = scroll.current!;
-    const target = el.querySelectorAll("section")[i];
+    const target = el.querySelectorAll<HTMLElement>("[data-chapter]")[i];
     el.scrollTop = i === 0 ? 0 : target.offsetTop;
     target.focus({ preventScroll: true });
   };
@@ -64,7 +82,7 @@ function Ready({
       const range = el.scrollHeight - el.clientHeight;
       root.current!.style.setProperty("--fade", String(Math.max(0, 1 - top / 110)));
       root.current!.style.setProperty("--progress", String(range > 0 ? top / range : 0));
-      const blocks = Array.from(el.querySelectorAll("section"));
+      const blocks = Array.from(el.querySelectorAll<HTMLElement>("[data-chapter]"));
       setCurrent(
         range > 0 && top >= range - 1
           ? blocks.length - 1
@@ -95,7 +113,7 @@ function Ready({
       <ReportHeader {...{ header, sections, current, onRank, onLegacy }} onJump={jump} />
       <div className={`${s.scroll} dn-scroll`} ref={scroll}>
         <div>
-          <section tabIndex={-1}>
+          <section data-chapter tabIndex={-1}>
             <div className={s.caption}>{chart ? "높이 = " + label + " 순위" : "행정 경계"}</div>
             <h2>
               {insight.metric ? (
@@ -123,6 +141,11 @@ function Ready({
             <small>
               {snapshot.asOf.replaceAll("-", ".")} 기준 · {model.filter.label}
             </small>
+            {model.filter.id && (
+              <button className={s.more} onClick={() => onSelectCategory("")}>
+                전체 업종으로 돌아가기
+              </button>
+            )}
             {chart && base && (
               <DistributionChart
                 data={chart}
@@ -153,30 +176,22 @@ function Ready({
               </div>
             </dl>
           </section>
-          {children.length > 0 && (
-            <section tabIndex={-1}>
+          {chapters.map(({ title, body }, index) => (
+            <section key={title} data-chapter tabIndex={-1}>
               <h3>
-                <i>01</i> 하위 지역 · {children.length}곳
+                <i>{String(index + 1).padStart(2, "0")}</i>
+                {title}
               </h3>
-              {children.slice(0, all ? undefined : 5).map((row) => (
-                <button key={row.code} className={s.row} onClick={() => childPick?.(row.code)}>
-                  {row.name}
-                  <span>{amount(row.summary.active)} ›</span>
-                </button>
-              ))}
-              {children.length > 5 && (
-                <button className={s.more} onClick={() => setAll(!all)}>
-                  {all ? "접기" : `나머지 ${children.length - 5}곳 보기`}
-                </button>
-              )}
+              {body}
             </section>
-          )}
-          <section tabIndex={-1}>
+          ))}
+          <section data-chapter tabIndex={-1}>
             <h3>
-              <i>{children.length ? "02" : "01"}</i> 자료 안내
+              <i>{String(chapters.length + 1).padStart(2, "0")}</i> 자료 안내
             </h3>
             <p>
-              LOCALDATA 인허가 · 행정동에 배정된 점포 기준입니다. 순증감은 기준일 직전 12개월 개업{" "}
+              LOCALDATA 인허가 · {model.filter.label} · 행정동에 배정된 점포 기준이며 한시 점포는
+              제외합니다. 순증감은 기준일 직전 12개월 개업{" "}
               {snapshot.open12m.toLocaleString("ko-KR")}건에서 폐업{" "}
               {snapshot.close12m.toLocaleString("ko-KR")}건을 뺀 값입니다.
             </p>

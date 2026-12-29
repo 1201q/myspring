@@ -1,5 +1,6 @@
 import { poolSummary, type buildScopeReport } from "../dongReport.ts";
 import { matchingLeafCodes, type PermitTuple } from "../permitMetrics.ts";
+import { DISPLAY_CATEGORIES } from "../../../data/displayCategories.ts";
 import { comparableMetrics, competitionRank, type comparisonScope } from "./reportContract.ts";
 
 export type ScopeInput = Parameters<typeof buildScopeReport>[0];
@@ -75,6 +76,21 @@ export function buildBenchmarks(
           : [];
   let peers = rows.filter((r) => r.codes.length).map((r) => summarize(r));
   const baseRow = scope.base === regionId ? region : areaRows.find((a) => a.code === scope.base);
+  // Industry mix always uses the unfiltered stock, including when a group is selected.
+  function groupShares(keys: string[], cells: typeof metrics.dongs) {
+    const total = poolSummary(
+      cells,
+      keys,
+      metrics.leaves.map((l) => l.code),
+    ).active;
+    return new Map(
+      DISPLAY_CATEGORIES.map((group) => {
+        const count = poolSummary(cells, keys, matchingLeafCodes(metrics.leaves, group.id)).active;
+        return [group.id, total ? (count / total) * 100 : null] as const;
+      }),
+    );
+  }
+  let baseShares = baseRow ? groupShares(baseRow.codes, metrics.dongs) : null;
   let base = baseRow ? summarize(baseRow) : null;
   if (
     scope.peers === "regions" &&
@@ -86,6 +102,7 @@ export function buildBenchmarks(
   ) {
     const all = Object.keys(national.regions);
     const cells = Object.fromEntries(all.map((k) => [k, national.regions[k].cells]));
+    baseShares = groupShares(all, cells);
     const nationalPop = (k: string) =>
       month === national.populationMonth ? national.regions[k].population : null;
     peers = all.map((k) =>
@@ -121,6 +138,6 @@ export function buildBenchmarks(
       validCount: points.length,
     };
   });
-  return { scope, base, children: childRows, distributions, peerCount: peers.length };
+  return { scope, base, baseShares, children: childRows, distributions, peerCount: peers.length };
 }
 export type Benchmarks = ReturnType<typeof buildBenchmarks>;

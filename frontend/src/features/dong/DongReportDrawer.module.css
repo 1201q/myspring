@@ -365,7 +365,7 @@
   padding: 14px 0 4px;
   box-sizing: border-box;
   cursor: crosshair;
-  touch-action: none;
+  touch-action: var(--annual-touch, none);
 }
 
 .annualMax {
