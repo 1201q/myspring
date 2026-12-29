@@ -1,3 +1,7 @@
+import { useReportContext, type Extra } from "./useReportContext";
+import Community from "./sections/Community";
+import Comparison from "./sections/Comparison";
+import Sources, { Stores } from "./sections/Sources";
 import { useMemo, useRef, useState, useLayoutEffect, type ReactNode } from "react";
 import type { ScopeInput } from "./benchmarks";
 import type { RegionBoundaries } from "../../../data/regionBoundaries";
@@ -16,6 +20,7 @@ import s from "./Report.module.css";
 type Props = {
   input: ScopeInput;
   report: DongReportModel;
+  extra: Extra;
   flow?: FlowInput | null;
   currentMonth: number;
   onSelectCategory: (id: string) => void;
@@ -40,6 +45,7 @@ export default function ReportBody(props: Props) {
 }
 function Ready({
   model,
+  extra,
   flow,
   currentMonth,
   onSelectCategory,
@@ -60,13 +66,37 @@ function Ready({
   const chart =
     distributions.find((d) => d.metric === insight.metric) ?? distributions.find((d) => d.rank);
   const childPick = level === "region" || children[0]?.code.length === 5 ? onPickArea : onPickDong;
+  const context = useReportContext(input, model, extra);
   const chapters = [
     ...(children.length
       ? [{ title: "하위 지역", body: <Children model={model} onPick={childPick} /> }]
       : []),
     { title: "상권 변화", body: <Flow model={model} currentMonth={currentMonth} flow={flow} /> },
-    { title: "업종 구성", body: <Industry model={model} onSelect={onSelectCategory} /> },
+    {
+      title: "업종 구성",
+      body: (
+        <>
+          <Industry model={model} onSelect={onSelectCategory} />
+          <Stores extra={extra} />
+        </>
+      ),
+    },
     { title: "영업 안정성", body: <Stability model={model} /> },
+    { title: "인구·생활", body: <Community model={model} context={context} /> },
+    ...(comparison.base
+      ? [
+          {
+            title: "지역 비교",
+            body: (
+              <Comparison
+                context={context}
+                model={model}
+                onPick={level === "dong" ? onPickDong : level === "area" ? onPickArea : undefined}
+              />
+            ),
+          },
+        ]
+      : []),
   ];
   const sections = ["한눈에 보기", ...chapters.map((c) => c.title), "자료 안내"];
   const jump = (i: number) => {
@@ -189,19 +219,7 @@ function Ready({
             <h3>
               <i>{String(chapters.length + 1).padStart(2, "0")}</i> 자료 안내
             </h3>
-            <p>
-              LOCALDATA 인허가 · {model.filter.label} · 행정동에 배정된 점포 기준이며 한시 점포는
-              제외합니다. 순증감은 기준일 직전 12개월 개업{" "}
-              {snapshot.open12m.toLocaleString("ko-KR")}건에서 폐업{" "}
-              {snapshot.close12m.toLocaleString("ko-KR")}건을 뺀 값입니다.
-            </p>
-            <p>
-              3년 생존율은 관찰 대상 {amount(snapshot.denominators.survival3)} 중 3년 이상 영업한
-              비율입니다. 표본이 {model.thresholds.cohort}곳 미만이면 표시하지 않습니다.
-            </p>
-            {snapshot.populationMonth && (
-              <p>주민등록 인구 · {snapshot.populationMonth.replace("-", ".")} 기준</p>
-            )}
+            <Sources model={model} />
           </section>
         </div>
       </div>

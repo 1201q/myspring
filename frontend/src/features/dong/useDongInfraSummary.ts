@@ -4,7 +4,7 @@ import { createPolygonLocator, polygonsOf, ringBounds } from "../../lib/geo";
 import { fetchJson } from "../../lib/fetchJson";
 import type { DongFeature } from "../../ui/FilterCapsule";
 
-type NamedPoint = {
+export type NamedPoint = {
   name: string;
   sub?: string;
   color?: string;
@@ -22,6 +22,7 @@ type InfraCache = {
 };
 
 const cache: InfraCache = {};
+const dates: Partial<Record<keyof InfraCache, string>> = {};
 const inflight: Partial<Record<keyof InfraCache, Promise<NamedPoint[]>>> = {};
 
 function loadPoints(key: keyof InfraCache, url: string, subField?: string): Promise<NamedPoint[]> {
@@ -36,13 +37,17 @@ function loadPoints(key: keyof InfraCache, url: string, subField?: string): Prom
     error: "인프라 자료 조회 실패",
   })
     .then((fc) => {
+      if (!Array.isArray(fc.features)) throw new Error("시설 자료 형식 오류");
+      if ("referenceDate" in fc && typeof fc.referenceDate === "string")
+        dates[key] = fc.referenceDate;
       const list: NamedPoint[] = [];
       for (const f of fc.features ?? []) {
         const coords = f.geometry?.coordinates;
         if (!coords || coords.length < 2) continue;
         const name = String(f.properties?.name ?? "").trim();
         if (!name) continue;
-        const sub = subField && f.properties?.[subField] ? String(f.properties[subField]) : undefined;
+        const sub =
+          subField && f.properties?.[subField] ? String(f.properties[subField]) : undefined;
         const color =
           typeof f.properties?.color === "string" && f.properties.color.startsWith("#")
             ? f.properties.color
@@ -64,6 +69,9 @@ function loadPoints(key: keyof InfraCache, url: string, subField?: string): Prom
 const METRO_REGIONS = new Set(["seoul", "incheon", "gyeonggi", "gangwon", "chungnam"]);
 
 export type DongInfraSummary = {
+  points: Record<"schools" | "markets" | "hospitals" | "culture", NamedPoint[] | null>;
+  stationPoints: NamedPoint[] | null;
+  dates: typeof dates;
   stations: { name: string; lines: string[]; color: string; inDong: boolean }[];
   schools: number;
   schoolNames: string[];
@@ -133,18 +141,24 @@ export function useDongInfraSummary(
       }
 
       const inside = (list: NamedPoint[]) => {
-        const names: string[] = [];
+        const names: NamedPoint[] = [];
         for (const item of list) {
           if (item.lng < west || item.lng > east || item.lat < south || item.lat > north) continue;
-          if (locate(item.lng, item.lat) === 0) names.push(item.name);
+          if (locate(item.lng, item.lat) === 0) names.push(item);
         }
         return names;
       };
 
-      const schoolNames = inside(schools);
-      const hospitalNames = inside(hospitals);
-      const marketNames = inside(markets);
-      const cultureNames = inside(culture);
+      const points = {
+        schools: cache.schools ? inside(schools) : null,
+        hospitals: cache.hospitals ? inside(hospitals) : null,
+        markets: cache.markets ? inside(markets) : null,
+        culture: cache.culture ? inside(culture) : null,
+      };
+      const schoolNames = points.schools?.map((p) => p.name) ?? [];
+      const hospitalNames = points.hospitals?.map((p) => p.name) ?? [];
+      const marketNames = points.markets?.map((p) => p.name) ?? [];
+      const cultureNames = points.culture?.map((p) => p.name) ?? [];
 
       const stationList = [...stationMap.entries()]
         .map(([name, info]) => ({
@@ -158,6 +172,11 @@ export function useDongInfraSummary(
       setState({
         code,
         summary: {
+          points,
+          dates,
+          stationPoints: cache[useMetro ? "metroStations" : "regionalStations"]
+            ? inside(stations)
+            : null,
           stations: stationList,
           schools: schoolNames.length,
           schoolNames: schoolNames.slice(0, 4),

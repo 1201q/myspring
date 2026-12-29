@@ -2026,6 +2026,8 @@ export default function NationalPlayback({
             <DongReportDrawer
               previewInput={import.meta.env.DEV ? reportInput : null}
               previewRegions={import.meta.env.DEV ? boundaries : null}
+              previewMap={import.meta.env.DEV ? map : null}
+              previewFeature={import.meta.env.DEV ? activeScopeFeature : null}
               previewFlow={
                 import.meta.env.DEV && reportInput
                   ? {

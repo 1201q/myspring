@@ -138,6 +138,18 @@ export function buildBenchmarks(
       validCount: points.length,
     };
   });
-  return { scope, base, baseShares, children: childRows, distributions, peerCount: peers.length };
+  const target = selected === regionId ? region : rows.find((r) => r.code === selected);
+  const ageBase =
+    scope.ageBase === regionId ? region : areaRows.find((r) => r.code === scope.ageBase);
+  return {
+    scope,
+    base,
+    baseShares,
+    children: childRows,
+    distributions,
+    peerCount: peers.length,
+    peers,
+    geography: { target, ageBase, region, rows },
+  };
 }
 export type Benchmarks = ReturnType<typeof buildBenchmarks>;

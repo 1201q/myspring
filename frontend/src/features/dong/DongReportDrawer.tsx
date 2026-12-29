@@ -2,6 +2,8 @@ import AnnualFlowChart from "./report/charts/AnnualFlowChart";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { ScopeInput } from "./report/benchmarks";
 import type { FlowInput } from "./report/reportModel";
+import type { Map as LibreMap } from "maplibre-gl";
+import type { DongFeature } from "../../ui/FilterCapsule";
 import type { RegionBoundaries } from "../../data/regionBoundaries";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
@@ -124,6 +126,8 @@ export default function DongReportDrawer({
   previewInput,
   previewRegions,
   previewFlow,
+  previewMap,
+  previewFeature,
   report,
   loading,
   error,
@@ -154,6 +158,8 @@ export default function DongReportDrawer({
   previewInput?: ScopeInput | null;
   previewRegions?: RegionBoundaries | null;
   previewFlow?: FlowInput | null;
+  previewMap?: LibreMap | null;
+  previewFeature?: DongFeature | null;
   report: DongReportModel | null;
   loading: boolean;
   error?: string;
@@ -353,6 +359,10 @@ export default function DongReportDrawer({
             input={previewInput}
             regions={previewRegions}
             flow={previewFlow}
+            extra={{
+              map: previewMap, feature: previewFeature, economy, economyLoading, infra, infraLoading,
+              semas, semasLoading, semasError, onRetrySemas,
+            }}
             currentMonth={currentMonth}
             onSelectCategory={onSelectCategory}
             report={report}
