@@ -2014,6 +2014,7 @@ export default function NationalPlayback({
               ? `${visibleReport.parentLabel}로 돌아가기`
               : undefined,
             historyDepth: reportDepth(requestedArea, reportDongCode, areaFeature?.properties.kind === "gu", navigation.ranking),
+            overlayHeader: navigation.preview && !navigation.ranking && Boolean(visibleReport),
             actions: (
               <ReportHeaderActions
                 onFocus={() => {

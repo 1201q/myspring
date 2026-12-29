@@ -48,7 +48,7 @@ export default function ReportBody(props: Props) {
   if (model.status !== "ready")
     return (
       <div className={s.root}>
-        {props.header && <div className={s.fixed}>{props.header}</div>}
+        <div className={s.fixed}>{props.header}</div>
         <div className={`${s.scroll} dn-scroll`}>
           <p role="status">지역 자료를 맞추고 있습니다…</p>
           <button className={s.more} onClick={props.onLegacy}>
@@ -182,8 +182,12 @@ function Ready({
       }
       const top = el.scrollTop;
       const range = el.scrollHeight - el.clientHeight;
-      root.current!.style.setProperty("--fade", String(Math.max(0, 1 - top / 110)));
+      const fade = String(Math.max(0, 1 - top / 110));
+      root.current!.style.setProperty("--fade", fade);
       root.current!.style.setProperty("--progress", String(range > 0 ? top / range : 0));
+      panel.closest<HTMLElement>("[data-sheet-hero]")?.style.setProperty("--hero-fade", fade);
+      el.classList.toggle("is-scrolled", top > 1);
+      el.classList.toggle("is-scroll-end", top + el.clientHeight >= el.scrollHeight - 1);
       const block = blocks.filter((b) => b.offsetTop <= top + 8).at(-1) ?? blocks[0];
       position.save({
         key: model.key,
@@ -205,6 +209,7 @@ function Ready({
       events.forEach((name) => panel.removeEventListener(name, stop, true));
       observer.disconnect();
       el.removeEventListener("scroll", update);
+      panel.closest<HTMLElement>("[data-sheet-hero]")?.style.removeProperty("--hero-fade");
     };
   }, [model.key, position]);
   const value = chart ? snapshot.comparable[chart.metric] : null;
@@ -219,7 +224,7 @@ function Ready({
         <BoundaryHero input={input} regions={regions} height={height} />
       </div>
       <ReportHeader {...{ header, sections, current, onRank, onLegacy }} onJump={jump} />
-      <div className={`${s.scroll} dn-scroll`} data-preserve-scroll ref={scroll}>
+      <div className={`${s.scroll} dn-scroll dn-scroll-fade`} data-preserve-scroll ref={scroll}>
         <div>
           <section data-chapter="summary" tabIndex={-1}>
             <div className={s.caption}>{chart ? "높이 = " + label + " 순위" : "행정 경계"}</div>

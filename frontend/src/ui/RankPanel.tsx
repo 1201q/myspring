@@ -43,6 +43,7 @@ type Props = {
     backLabel?: string;
     historyDepth?: number;
     actions?: ReactNode;
+    overlayHeader?: boolean;
   };
 };
 
@@ -110,6 +111,7 @@ export default function RankPanel({
           backLabel={detailHeader?.backLabel}
           historyDepth={detailHeader?.historyDepth}
           headerActions={detailHeader?.actions}
+          overlayHeader={detailHeader?.overlayHeader}
           flush
           fixedHeight
           onClose={() => onMobileOpenChange?.(false)}
