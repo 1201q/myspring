@@ -16,6 +16,8 @@
     "lint": "oxlint",
     "test": "node --test \"src/**/*.test.mjs\"",
     "test:report": "node --test \"src/features/dong/report/**/*.test.mjs\"",
+    "test:ui": "node --test \"src/app/appUi.test.mjs\" \"src/app/optionalOverlay.test.mjs\" \"src/ui/businessSearchScan.test.mjs\" \"src/features/dong/report/*.integration.test.mjs\"",
+    "test:bundle": "node --test \"src/app/optionalOverlays.test.mjs\"",
     "test:report-data": "node ../scripts/verify-report-data.mjs",
     "test:e2e": "node --test \"e2e/**/*.e2e.mjs\"",
     "preview": "vite preview",

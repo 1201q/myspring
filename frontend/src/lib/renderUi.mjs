@@ -1,10 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
 
 const noop = () => {};
+let createRootFn;
 
 /**
  * Creates a headless Vite SSR server for loading `.ts`/`.tsx`/CSS-module files
@@ -25,7 +25,10 @@ export function createViteTestServer() {
  * Mounts an isolated JSDOM + React 19 root for a single test and restores all
  * `globalThis` bindings on cleanup. Provides deterministic IntersectionObserver control.
  */
-export function createUiSession(t, { url = "http://localhost/", mobile = false } = {}) {
+export function createUiSession(
+  t,
+  { url = "http://localhost/", mobile = false, autoIntersectMs = null } = {},
+) {
   const dom = new JSDOM('<div id="root"></div>', { url, pretendToBeVisual: true });
   const { window } = dom;
   window.matchMedia = (query) => ({
@@ -39,12 +42,20 @@ export function createUiSession(t, { url = "http://localhost/", mobile = false }
   window.Element.prototype.scrollIntoView = noop;
 
   const intersectionCallbacks = new Set();
+  const intersectionTimers = new Set();
   class ControlledIntersectionObserver {
     constructor(callback) {
       this.callback = callback;
     }
     observe() {
       intersectionCallbacks.add(this.callback);
+      if (autoIntersectMs !== null) {
+        const timer = setTimeout(() => {
+          intersectionTimers.delete(timer);
+          this.callback([{ isIntersecting: true }]);
+        }, autoIntersectMs);
+        intersectionTimers.add(timer);
+      }
     }
     unobserve() {
       intersectionCallbacks.delete(this.callback);
@@ -86,10 +97,12 @@ export function createUiSession(t, { url = "http://localhost/", mobile = false }
   }
 
   const container = window.document.getElementById("root");
-  const root = createRoot(container);
+  let root = null;
 
   t.after(async () => {
-    await act(async () => root.unmount());
+    for (const timer of intersectionTimers) clearTimeout(timer);
+    intersectionTimers.clear();
+    if (root) await act(async () => root.unmount());
     intersectionCallbacks.clear();
     window.close();
     for (const [key, desc] of previous) {
@@ -99,6 +112,11 @@ export function createUiSession(t, { url = "http://localhost/", mobile = false }
   });
 
   async function render(element) {
+    if (!createRootFn) {
+      // Load react-dom/client only after globalThis.window/document exist so React detects DOM input support.
+      ({ createRoot: createRootFn } = await import("react-dom/client"));
+    }
+    if (!root) root = createRootFn(container);
     await act(async () => {
       root.render(element);
     });
