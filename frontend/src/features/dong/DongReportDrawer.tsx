@@ -1,3 +1,4 @@
+import type { ReportNavigation } from "./report/useReportNavigation";
 import AnnualFlowChart from "./report/charts/AnnualFlowChart";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { ScopeInput } from "./report/benchmarks";
@@ -117,12 +118,11 @@ export function ReportHeaderActions({ onFocus }: { onFocus: () => void }) {
 }
 
 const Preview = import.meta.env.DEV ? lazy(() => import("./report/ReportBody")) : null;
-const initialPreview =
-  import.meta.env.DEV &&
-  typeof location !== "undefined" &&
-  new URLSearchParams(location.search).get("reportUI") === "j2";
+
 
 export default function DongReportDrawer({
+  navigation,
+  onPickRegion,
   previewInput,
   previewRegions,
   previewFlow,
@@ -155,6 +155,8 @@ export default function DongReportDrawer({
   infra,
   infraLoading,
 }: {
+  navigation: ReportNavigation;
+  onPickRegion: (id: string) => void;
   previewInput?: ScopeInput | null;
   previewRegions?: RegionBoundaries | null;
   previewFlow?: FlowInput | null;
@@ -193,7 +195,8 @@ export default function DongReportDrawer({
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const mobile = useIsMobile();
   const [tab, setTab] = useState<ReportTab>("report");
-  const [preview, setPreview] = useState(initialPreview);
+  const { preview, ranking } = navigation;
+  const goBack = ranking ? navigation.returnToReport : onBack;
   const [measure, setMeasure] = useState<MeasureKey>("점포");
   const [rankSub, setRankSub] = useState<RankSubTab>("area");
   const [childSort, setChildSort] = useState<ChildSortKey>("점포");
@@ -204,7 +207,9 @@ export default function DongReportDrawer({
 
   const hasChildRank = !!report && (report.childAreas.length > 0 || report.childDongs.length > 0);
   const hasRankTab = hasChildRank || hasStationRank || hasMarketRank;
-  const activeTab: ReportTab = !hasRankTab && tab === "rank" ? "report" : tab;
+  const activeTab: ReportTab = preview
+    ? ranking ? "rank" : "report"
+    : hasRankTab ? tab : "report";
 
   const availableRankSubs = useMemo<RankSubTab[]>(() => {
     const subs: RankSubTab[] = [];
@@ -227,13 +232,13 @@ export default function DongReportDrawer({
   }, [activeTab, activeRankSub, onExternalRankTab]);
 
   useEffect(() => {
-    if (!report?.parentLabel) return;
+    if (mobile || (!ranking && !report?.parentLabel)) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onBack();
+      if (event.key === "Escape") goBack();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onBack, report?.parentLabel]);
+  }, [goBack, mobile, ranking, report?.parentLabel]);
 
   // Hover & focus tooltip for any [data-tip] inside this report (desktop only)
   useEffect(() => {
@@ -303,13 +308,13 @@ export default function DongReportDrawer({
   const header = !mobile && (
     <header className={styles.head}>
       <div className={styles.headLead}>
-        {report?.parentLabel && (
+        {(ranking || report?.parentLabel) && (
           <button
             type="button"
             className={`dn-iconbtn ${styles.backBtn}`}
-            aria-label={`${report.parentLabel}로 돌아가기`}
-            data-tip={`${report.parentLabel}로 돌아가기`}
-            onClick={onBack}
+            aria-label={ranking ? "리포트로 돌아가기" : `${report?.parentLabel}로 돌아가기`}
+            data-tip={ranking ? "리포트로 돌아가기" : `${report?.parentLabel}로 돌아가기`}
+            onClick={goBack}
           >
             <ChevronLeft aria-hidden="true" />
           </button>
@@ -350,38 +355,48 @@ export default function DongReportDrawer({
       </div>
     </header>
   );
-  const showPreview = preview && activeTab === "report" && !error && !loading;
+  const showPreview = !!Preview && !!previewInput && !!report && preview && !error && !loading;
   return (
-    <div ref={rootRef} className={`${styles.root}${mobile ? ` ${styles.isMobile}` : ""}`}>
-      {Preview && previewInput && report && showPreview ? (
-        <Suspense fallback={<div role="status">리포트 준비 중…</div>}>
-          <Preview
-            input={previewInput}
-            regions={previewRegions}
-            flow={previewFlow}
-            extra={{
-              map: previewMap, feature: previewFeature, economy, economyLoading, infra, infraLoading,
-              semas, semasLoading, semasError, onRetrySemas,
-            }}
-            currentMonth={currentMonth}
-            onSelectCategory={onSelectCategory}
-            report={report}
-            header={header}
-            onLegacy={() => setPreview(false)}
-            onRank={hasRankTab ? () => setTab("rank") : undefined}
-            onPickArea={onPickArea}
-            onPickDong={onPickDong}
-          />
-        </Suspense>
-      ) : (
+    <div ref={rootRef} onKeyDown={(e) => {
+      if (mobile && preview && e.key === "Escape" && (ranking || report?.parentLabel)) {
+        e.stopPropagation();
+        goBack();
+      }
+    }} className={`${styles.root}${mobile ? ` ${styles.isMobile}` : ""}`}>
+      {Preview && previewInput && report && showPreview && (
+        <div style={{ display: ranking ? "none" : "contents" }}>
+          <Suspense fallback={<div role="status">리포트 준비 중…</div>}>
+            <Preview
+              input={previewInput}
+              regions={previewRegions}
+              flow={previewFlow}
+              extra={{
+                map: previewMap, feature: previewFeature, economy, economyLoading, infra, infraLoading,
+                semas, semasLoading, semasError, onRetrySemas,
+              }}
+              currentMonth={currentMonth}
+              onSelectCategory={onSelectCategory}
+              report={report}
+              header={ranking ? null : header}
+              position={navigation.position}
+              onPickRegion={onPickRegion}
+              onLegacy={navigation.showLegacy}
+              onRank={hasRankTab ? navigation.showRank : undefined}
+              onPickArea={onPickArea}
+              onPickDong={onPickDong}
+            />
+          </Suspense>
+        </div>
+      )}
+      {(!showPreview || ranking) && (
         <>
           {header}
-          {Preview && previewInput && (
+          {Preview && !preview && previewInput && (
             <button
               type="button"
               className={styles.previewButton}
               onClick={() => {
-                setPreview(true);
+                navigation.showPreview();
                 setTab("report");
               }}
             >
@@ -402,7 +417,10 @@ export default function DongReportDrawer({
                   type="button"
                   role="tab"
                   aria-selected={activeTab === t.id}
-                  onClick={() => setTab(t.id)}
+                  onClick={() => {
+                    if (!preview) setTab(t.id);
+                    else if (t.id === "report") navigation.returnToReport();
+                  }}
                 >
                   {t.label}
                 </button>
@@ -467,10 +485,12 @@ export default function DongReportDrawer({
                       showAll={showAllChildren}
                       onToggleShowAll={() => setShowAllChildren((v) => !v)}
                       onPickArea={(code) => {
+                        navigation.returnToReport();
                         setTab("report");
                         onPickArea?.(code);
                       }}
                       onPickDong={(code) => {
+                        navigation.returnToReport();
                         setTab("report");
                         onPickDong?.(code);
                       }}

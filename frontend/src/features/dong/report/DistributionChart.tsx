@@ -65,8 +65,10 @@ export default function DistributionChart({
         aria-valuenow={points.length - index}
         aria-valuetext={text}
         onKeyDown={(e) => {
-          if (e.key === "Escape") setPeek(null);
-          else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          if (e.key === "Escape" && peek !== null) {
+            e.stopPropagation();
+            setPeek(null);
+          } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
             e.preventDefault();
             setPeek(
               points[

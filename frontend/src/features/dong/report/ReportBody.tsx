@@ -1,3 +1,4 @@
+import type { ReportNavigation } from "./useReportNavigation";
 import { useReportContext, type Extra } from "./useReportContext";
 import { useReportAsset } from "./useReportAsset";
 import type { RegionalAsset } from "./reportAssets";
@@ -32,6 +33,8 @@ type Props = {
   header: ReactNode;
   onLegacy: () => void;
   onRank?: () => void;
+  position: ReportNavigation["position"];
+  onPickRegion: (id: string) => void;
   onPickArea?: (code: string) => void;
   onPickDong?: (code: string) => void;
 };
@@ -70,6 +73,8 @@ function Ready({
   header,
   onLegacy,
   onRank,
+  position,
+  onPickRegion,
   onPickArea,
   onPickDong,
 }: Props & { model: ReadyReport; retryNational?: () => void }) {
@@ -81,6 +86,7 @@ function Ready({
   const { children, distributions, base } = comparison;
   const chart =
     distributions.find((d) => d.metric === insight.metric) ?? distributions.find((d) => d.rank);
+  const pickPeer = level === "dong" ? onPickDong : level === "area" ? onPickArea : onPickRegion;
   const childPick = level === "region" || children[0]?.code.length === 5 ? onPickArea : onPickDong;
   const [near, setNear] = useState(false);
   const historyTarget = useRef<HTMLDivElement>(null);
@@ -140,13 +146,7 @@ function Ready({
       ? [
           {
             title: "지역 비교",
-            body: (
-              <Comparison
-                context={context}
-                model={model}
-                onPick={level === "dong" ? onPickDong : level === "area" ? onPickArea : undefined}
-              />
-            ),
+            body: <Comparison context={context} model={model} onPick={pickPeer} />,
           },
         ]
       : []),
@@ -160,28 +160,48 @@ function Ready({
   };
   useLayoutEffect(() => {
     const el = scroll.current!;
-    const update = () => {
+    const saved = position.read();
+    let restoring = saved?.key === model.key;
+    const stop = () => {
+      restoring = false;
+    };
+    const events = ["wheel", "pointerdown", "keydown", "touchstart"];
+    const panel = root.current!;
+    events.forEach((name) => panel.addEventListener(name, stop, true));
+    const update = (event?: Event) => {
+      if (!el.clientHeight) return;
+      const blocks = Array.from(el.querySelectorAll<HTMLElement>("[data-chapter]"));
+      if (!event && saved && restoring) {
+        const target = blocks.find((b) => b.dataset.chapter === saved.chapter);
+        if (target) el.scrollTop = target.offsetTop + saved.offset;
+      }
       const top = el.scrollTop;
       const range = el.scrollHeight - el.clientHeight;
       root.current!.style.setProperty("--fade", String(Math.max(0, 1 - top / 110)));
       root.current!.style.setProperty("--progress", String(range > 0 ? top / range : 0));
-      const blocks = Array.from(el.querySelectorAll<HTMLElement>("[data-chapter]"));
+      const block = blocks.filter((b) => b.offsetTop <= top + 8).at(-1) ?? blocks[0];
+      position.save({
+        key: model.key,
+        chapter: block.dataset.chapter!,
+        offset: top - block.offsetTop,
+      });
       setCurrent(
         range > 0 && top >= range - 1
           ? blocks.length - 1
           : blocks.filter((b) => b.offsetTop <= top + 8).length - 1,
       );
     };
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(() => update());
     observer.observe(el);
     observer.observe(el.firstElementChild!);
     el.addEventListener("scroll", update);
     update();
     return () => {
+      events.forEach((name) => panel.removeEventListener(name, stop, true));
       observer.disconnect();
       el.removeEventListener("scroll", update);
     };
-  }, []);
+  }, [model.key, position]);
   const value = chart ? snapshot.comparable[chart.metric] : null;
   const [label, , , unit] = metricLabels[chart?.metric ?? "turnover"];
   const height = chart?.rank
@@ -194,9 +214,9 @@ function Ready({
         <BoundaryHero input={input} regions={regions} height={height} />
       </div>
       <ReportHeader {...{ header, sections, current, onRank, onLegacy }} onJump={jump} />
-      <div className={`${s.scroll} dn-scroll`} ref={scroll}>
+      <div className={`${s.scroll} dn-scroll`} data-preserve-scroll ref={scroll}>
         <div>
-          <section data-chapter tabIndex={-1}>
+          <section data-chapter="summary" tabIndex={-1}>
             <div className={s.caption}>{chart ? "높이 = " + label + " 순위" : "행정 경계"}</div>
             <h2>
               {insight.metric ? (
@@ -235,12 +255,7 @@ function Ready({
               </button>
             )}
             {chart && base && (
-              <DistributionChart
-                data={chart}
-                code={code}
-                base={base.name}
-                onPick={level === "dong" ? onPickDong : level === "area" ? onPickArea : undefined}
-              />
+              <DistributionChart data={chart} code={code} base={base.name} onPick={pickPeer} />
             )}
             <dl className={s.kpi}>
               <div>
@@ -265,7 +280,7 @@ function Ready({
             </dl>
           </section>
           {chapters.map(({ title, body }, index) => (
-            <section key={title} data-chapter tabIndex={-1}>
+            <section key={title} data-chapter={title} tabIndex={-1}>
               <h3>
                 <i>{String(index + 1).padStart(2, "0")}</i>
                 {title}
@@ -273,7 +288,7 @@ function Ready({
               {body}
             </section>
           ))}
-          <section data-chapter tabIndex={-1}>
+          <section data-chapter="sources" tabIndex={-1}>
             <h3>
               <i>{String(chapters.length + 1).padStart(2, "0")}</i> 자료 안내
             </h3>

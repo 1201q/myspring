@@ -121,7 +121,7 @@ export default function BottomSheet({
     const body = bodyRef.current;
     if (!body) return;
     body.scrollTop = 0;
-    for (const scroller of body.querySelectorAll<HTMLElement>(".dn-scroll")) {
+    for (const scroller of body.querySelectorAll<HTMLElement>(".dn-scroll:not([data-preserve-scroll])")) {
       scroller.scrollTop = 0;
     }
   }, [title, subtitle, effectiveDepth]);

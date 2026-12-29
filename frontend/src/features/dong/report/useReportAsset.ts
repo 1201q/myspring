@@ -10,15 +10,16 @@ export function useReportAsset<T extends NationalTotals | RegionalAsset>(
   enabled: boolean,
 ) {
   const path = assetPath(input, national);
+  const key = JSON.stringify([path, input.metrics.rulesVersion, input.metrics.boundaryVersion]);
   const [attempt, retry] = useState(0);
-  const [result, set] = useState<{ path: string; attempt: number; data?: T }>();
+  const [result, set] = useState<{ key: string; attempt: number; data?: T }>();
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     async function load() {
       try {
         const payload =
-          cache.get(path) ??
+          cache.get(key) ??
           (await fetchJson(new URL(path, location.href), {
             signal: controller.signal,
             timeout: 12000,
@@ -27,16 +28,16 @@ export function useReportAsset<T extends NationalTotals | RegionalAsset>(
         if (controller.signal.aborted) return;
         if (!validAsset(payload, input, national)) throw Error("자료 버전 불일치");
         if (cache.size >= 12) cache.delete(cache.keys().next().value!);
-        cache.set(path, payload);
-        set({ path, attempt, data: payload as T });
+        cache.set(key, payload);
+        set({ key, attempt, data: payload as T });
       } catch {
-        if (!controller.signal.aborted) set({ path, attempt });
+        if (!controller.signal.aborted) set({ key, attempt });
       }
     }
     void load();
     return () => controller.abort();
-  }, [path, attempt, input, national, enabled]);
-  const current = enabled && result?.path === path && result.attempt === attempt ? result : null;
+  }, [path, key, attempt, input, national, enabled]);
+  const current = enabled && result?.key === key && result.attempt === attempt ? result : null;
   return {
     data: current?.data,
     failed: !!current && !current.data,

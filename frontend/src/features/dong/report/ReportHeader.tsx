@@ -29,7 +29,8 @@ export default function ReportHeader({
             if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
           }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") {
+            if (e.key === "Escape" && e.currentTarget.open) {
+              e.stopPropagation();
               e.currentTarget.open = false;
               e.currentTarget.querySelector("summary")?.focus();
             }
@@ -50,7 +51,16 @@ export default function ReportHeader({
                 {title}
               </button>
             ))}
-            {onRank && <button onClick={onRank}>순위 보기</button>}
+            {onRank && (
+              <button
+                onClick={() => {
+                  menu.current!.open = false;
+                  onRank();
+                }}
+              >
+                순위 보기
+              </button>
+            )}
             <button onClick={onLegacy}>기존 보기</button>
           </div>
         </details>

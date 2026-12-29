@@ -5,6 +5,8 @@ import { restoreScope } from "./restoreScope";
 import { useInvalidLinkNotice } from "./useInvalidLinkNotice";
 import { buildScopeReport } from "../dong/dongReport";
 import { reportKey } from "../dong/report/reportModel";
+import { previewSearch, reportDepth, useReportNavigation } from "../dong/report/useReportNavigation";
+import { useIsMobile } from "../../ui/useIsMobile";
 import { buildScopeSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
 import { releaseUrl, syncUrl } from "../../lib/syncUrl";
@@ -1405,14 +1407,6 @@ export default function NationalPlayback({
     },
     [changeDong, onRankOpenChange, onMobileRankOpenChange],
   );
-  const pickDongForReport = useCallback(
-    (code: string) => {
-      changeDong(code);
-      onRankOpenChange?.(true);
-      onMobileRankOpenChange?.(true);
-    },
-    [changeDong, onRankOpenChange, onMobileRankOpenChange],
-  );
   const focusActiveScope = useCallback(() => {
     if (!map) return;
     if (reportDongFeature) {
@@ -1450,6 +1444,7 @@ export default function NationalPlayback({
       );
     }
   }, [map, reportDongFeature, areaFeature, selectedRegion]);
+  const requestedArea = area?.regionId === regionId ? area.code : null;
   const stepUpScope = useCallback(() => {
     if (reportDongCode) {
       changeDong(null);
@@ -1463,11 +1458,23 @@ export default function NationalPlayback({
       );
       return;
     }
-    if (areaCode) {
+    if (requestedArea) {
       changeArea(null);
     }
-  }, [reportDongCode, areaFeature, areaCode, changeDong, changeArea]);
-  const requestedArea = area?.regionId === regionId ? area.code : null;
+  }, [reportDongCode, areaFeature, requestedArea, changeDong, changeArea]);
+  const mobileReport = useIsMobile();
+  const reportOpen = Boolean(mobileReport ? mobileRankOpen : rankOpen);
+  const navigation = useReportNavigation(
+    () => import.meta.env.DEV && typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("reportUI") === "j2",
+    JSON.stringify([regionId, requestedArea, reportDongCode, category]),
+    reportOpen,
+    Boolean(dongReport?.childAreas.length || dongReport?.childDongs.length ||
+      rankTabs.includes("station") || rankTabs.includes("market")),
+  );
+  const previewPending = navigation.preview && (!data || !sigunguData || !reportBoundaries ||
+    (requestedArea && !areaFeature) || (reportDongCode && !reportDongFeature));
+  const visibleReport = previewPending ? null : dongReport;
   const {
     visible: invalidLink,
     show: showInvalidLink,
@@ -1505,8 +1512,9 @@ export default function NationalPlayback({
       includeTemporary,
       reportDongCode,
     });
-    syncUrl(`${window.location.pathname}${search}${window.location.hash}`);
+    syncUrl(`${window.location.pathname}${previewSearch(search, navigation.preview)}${window.location.hash}`);
   }, [
+    navigation.preview,
     regionId,
     restored.areaCode,
     category,
@@ -1981,7 +1989,7 @@ export default function NationalPlayback({
           }}
         />
       </div>
-      {data && (showRanks || reportDongCode) && (
+      {(data || (navigation.preview && reportOpen)) && (showRanks || reportDongCode) && (
         <RankPanel
           tabs={rankTabs}
           tab={rankTab}
@@ -1994,25 +2002,18 @@ export default function NationalPlayback({
           onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
           detailTrigger={
-            dongReport
-              ? { title: dongReport.name, value: `${formatCount(dongReport.summary.active)}곳` }
+            visibleReport
+              ? { title: visibleReport.name, value: `${formatCount(visibleReport.summary.active)}곳` }
               : { title: areaName }
           }
           detailHeader={{
-            title: dongReport ? dongReport.name : "지역 리포트",
-            onBack: dongReport?.parentLabel ? stepUpScope : undefined,
-            backLabel: dongReport?.parentLabel
-              ? `${dongReport.parentLabel}로 돌아가기`
+            title: visibleReport ? visibleReport.name : "지역 리포트",
+            onBack: navigation.ranking ? navigation.returnToReport :
+              requestedArea || reportDongCode ? stepUpScope : undefined,
+            backLabel: navigation.ranking ? "리포트로 돌아가기" : visibleReport?.parentLabel
+              ? `${visibleReport.parentLabel}로 돌아가기`
               : undefined,
-            historyDepth: reportDongCode
-              ? areaFeature?.properties.kind === "gu"
-                ? 3
-                : 2
-              : areaFeature
-                ? areaFeature.properties.kind === "gu"
-                  ? 2
-                  : 1
-                : 0,
+            historyDepth: reportDepth(requestedArea, reportDongCode, areaFeature?.properties.kind === "gu", navigation.ranking),
             actions: (
               <ReportHeaderActions
                 onFocus={() => {
@@ -2024,12 +2025,18 @@ export default function NationalPlayback({
           }}
           detail={
             <DongReportDrawer
+              navigation={navigation}
+              onPickRegion={(id) => {
+                cancelSearchArrival.current?.();
+                setCard(null);
+                changeRegion(id);
+              }}
               previewInput={import.meta.env.DEV ? reportInput : null}
               previewRegions={import.meta.env.DEV ? boundaries : null}
               previewMap={import.meta.env.DEV ? map : null}
               previewFeature={import.meta.env.DEV ? activeScopeFeature : null}
               previewFlow={
-                import.meta.env.DEV && reportInput
+                import.meta.env.DEV && reportInput && data
                   ? {
                       key: reportKey(reportInput),
                       currentMonth,
@@ -2043,9 +2050,9 @@ export default function NationalPlayback({
                     }
                   : null
               }
-              report={dongReport}
-              loading={!dongReport && !permitMetrics.error}
-              error={permitMetrics.error || undefined}
+              report={visibleReport}
+              loading={!visibleReport && !permitMetrics.error}
+              error={permitMetrics.error || (previewPending && (sigunguError || dong.error || error)) || undefined}
               detail={scopeDetail}
               annualFlow={annualFlow}
               currentMonth={currentMonth}
@@ -2058,8 +2065,15 @@ export default function NationalPlayback({
                 onRankOpenChange?.(false);
                 onMobileRankOpenChange?.(false);
               }}
-              onPickArea={changeArea}
-              onPickDong={pickDongForReport}
+              onPickArea={(code) => {
+                cancelSearchArrival.current?.();
+                setCard(null);
+                changeArea(code);
+              }}
+              onPickDong={(code) => {
+                cancelSearchArrival.current?.();
+                changeDong(code);
+              }}
               hasStationRank={rankTabs.includes("station")}
               hasMarketRank={rankTabs.includes("market")}
               onExternalRankTab={onRankTab}
