@@ -14,6 +14,9 @@
     "build": "tsc -b && vite build",
     "build:check": "tsc -b && vite build --mode check",
     "lint": "oxlint",
+    "test": "node --test \"src/**/*.test.mjs\"",
+    "test:report": "node --test \"src/features/dong/report/**/*.test.mjs\"",
+    "test:e2e": "node --test \"e2e/**/*.e2e.mjs\"",
     "preview": "vite preview",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

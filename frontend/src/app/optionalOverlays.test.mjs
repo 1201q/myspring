@@ -25,4 +25,15 @@ test("선택 레이어는 초기 실행 청크에서 제외하고 독립적으�
     assert.ok(chunk, name);
     assert.ok(!initial.has(chunk), name);
   }
+  assert.equal(
+    chunks.some((chunk) => chunk.moduleIds.some((id) => id.includes("/mockup/"))),
+    false,
+    "목업 코드는 프로덕션 번들에 포함되지 않아야 한다",
+  );
+  const reportChunk = chunks.find((chunk) =>
+    chunk.moduleIds.some((id) => id.endsWith("/features/dong/report/ReportBody.tsx")),
+  );
+  if (reportChunk) {
+    assert.ok(!initial.has(reportChunk), "J-2 리포트 본문은 초기 진입 청크에서 분리되어야 한다");
+  }
 });
