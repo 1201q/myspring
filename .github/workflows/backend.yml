@@ -83,9 +83,56 @@ jobs:
           echo "image=$digest" >> "$GITHUB_OUTPUT"
           docker logout ghcr.io
 
+  postgres-integration:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: corretto
+          java-version: '21'
+          cache: gradle
+      - name: Run PostgreSQL/PostGIS integration tests
+        env:
+          DB_USERNAME: permit_map_app
+          DB_PASSWORD: ci_verify_password
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f dongne-pg-verify >/dev/null 2>&1 || true' EXIT
+          docker run -d --name dongne-pg-verify \
+            -p 127.0.0.1:15432:5432 \
+            -e POSTGRES_DB=permit_map_verify_ci \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD="$DB_PASSWORD" \
+            imresamu/postgis:17-3.5
+          for _ in $(seq 1 30); do
+            if docker exec dongne-pg-verify pg_isready -U postgres -d permit_map_verify_ci >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec -i dongne-pg-verify psql -v ON_ERROR_STOP=1 -U postgres -d permit_map_verify_ci <<SQL
+            CREATE ROLE permit_map_app LOGIN PASSWORD '$DB_PASSWORD';
+            ALTER DATABASE permit_map_verify_ci OWNER TO permit_map_app;
+            ALTER SCHEMA public OWNER TO permit_map_app;
+          SQL
+          # Run Flyway migrations (V1..V6) as permit_map_app before applying PostGIS/search DDL.
+          bash gradlew --no-daemon testNationalPostgres \
+            -Pdatabase=permit_map_verify_ci \
+            --tests com.example.permitmap.PermitMapApplicationTests
+          for sql in ops/postgres/enable-spatial.sql ops/postgres/location-backfill.sql ops/postgres/enable-search.sql; do
+            docker exec -i dongne-pg-verify psql -v ON_ERROR_STOP=1 -U postgres -d permit_map_verify_ci < "$sql"
+          done
+          bash gradlew --no-daemon testNationalPostgres -Pdatabase=permit_map_verify_ci
+
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, postgres-integration]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     environment: production
