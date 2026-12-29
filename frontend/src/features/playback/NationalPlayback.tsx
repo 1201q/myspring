@@ -1309,9 +1309,9 @@ export default function NationalPlayback({
     }
     return reportBoundaries.features.map((f) => f.properties.code);
   }, [reportDongCode, reportBoundaries, areaFeature]);
-  const dongReport = useMemo(() => {
+  const reportInput = useMemo(() => {
     if (!reportBoundaries || !permitMetrics.data) return null;
-    return buildScopeReport({
+    return {
       regionId,
       regionName: name,
       areaCode,
@@ -1321,7 +1321,7 @@ export default function NationalPlayback({
       metrics: permitMetrics.data,
       population: population.data,
       categoryId: category,
-    });
+    };
   }, [
     regionId,
     name,
@@ -1333,6 +1333,7 @@ export default function NationalPlayback({
     population.data,
     category,
   ]);
+  const dongReport = useMemo(() => reportInput && buildScopeReport(reportInput), [reportInput]);
   const dongSemas = useMemo(() => {
     if (!reportBoundaries || !semasStores.data) return null;
     return buildScopeSemasSummary({
@@ -2022,6 +2023,8 @@ export default function NationalPlayback({
           }}
           detail={
             <DongReportDrawer
+              previewInput={import.meta.env.DEV ? reportInput : null}
+              previewRegions={import.meta.env.DEV ? boundaries : null}
               report={dongReport}
               loading={!dongReport && !permitMetrics.error}
               error={permitMetrics.error || undefined}

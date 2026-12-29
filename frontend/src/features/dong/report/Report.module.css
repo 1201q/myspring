@@ -1,0 +1,243 @@
+.root {
+  position: relative;
+  isolation: isolate;
+  background: var(--surface);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  --scroll-pad: 14px;
+  padding-inline: var(--scroll-pad);
+  word-break: keep-all;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.root button {
+  border: none;
+}
+.art {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 205px;
+  pointer-events: none;
+  opacity: var(--fade, 1);
+  background: linear-gradient(155deg, var(--surface-sub), var(--surface-raised));
+  mask-image: linear-gradient(black 60%, transparent);
+  z-index: -1;
+}
+.map {
+  width: 100%;
+  height: 180px;
+  display: block;
+}
+.fixed {
+  position: relative;
+  flex: none;
+  z-index: 2;
+}
+.fixed > header {
+  margin-inline: -14px;
+  border: 0;
+  padding-top: 12px;
+  padding-bottom: 5px;
+}
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.nav > span {
+  color: var(--accent-ink);
+}
+.nav details {
+  position: relative;
+}
+.nav summary,
+.nav button,
+.more,
+.distribution button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+  background: var(--surface-sub);
+}
+.nav summary::-webkit-details-marker {
+  display: none;
+}
+.nav details > div {
+  position: absolute;
+  top: 100%;
+  padding: 4px;
+  background: var(--surface-raised);
+  border: 1px solid var(--divider);
+  box-shadow: 0 6px 18px #0003;
+  width: 118px;
+  border-radius: 10px;
+}
+.nav details button {
+  width: 100%;
+  background: none;
+  padding: 10px;
+}
+.progress {
+  height: 2px;
+  background: var(--accent-ink);
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+}
+.scroll {
+  position: relative;
+  flex: 1;
+  margin-block: 0;
+  padding-block: 0 calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.scroll section {
+  outline: none;
+}
+.caption {
+  text-align: right;
+  padding: 62px 0 9px;
+  color: var(--ink-muted);
+  font-size: 10px;
+}
+.scroll h2 {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.32;
+  letter-spacing: -0.045em;
+  margin: 0;
+  text-wrap: balance;
+}
+.scroll em {
+  font-style: normal;
+  color: var(--accent-ink);
+  background: linear-gradient(transparent 65%, #3684f433 0);
+}
+.scroll p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-muted);
+  margin: 9px 0 4px;
+}
+.scroll strong {
+  color: var(--ink);
+}
+.scroll small {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.distribution {
+  margin: 18px 0;
+  color: var(--ink-muted);
+}
+.distribution svg {
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  height: 30px;
+}
+.legend strong {
+  font-size: 13px;
+}
+.distribution button,
+.more {
+  color: var(--accent-ink);
+  background: none;
+}
+.kpi {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  margin: 18px 0 0;
+  padding: 18px 0;
+  border-block: 1px solid var(--divider);
+}
+.kpi div + div {
+  border-left: 1px solid var(--divider);
+}
+.kpi dt {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.kpi dd {
+  font-weight: 780;
+  letter-spacing: -0.045em;
+  margin: 4px 0 0;
+  font-size: 17px;
+}
+.scroll h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-muted);
+  margin: 0 0 12px;
+  padding-top: 32px;
+}
+.scroll i {
+  font:
+    italic 22px Georgia,
+    serif;
+  color: var(--accent-ink);
+}
+.row {
+  background: transparent;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: calc(100% + 12px);
+  margin-inline: -6px;
+  padding: 10px 6px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: inherit;
+}
+.row span {
+  color: var(--ink-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:hover,
+  .nav button:hover,
+  .nav summary:hover,
+  .more:hover {
+    background: var(--fill-pressed);
+  }
+}
+.row:active,
+.nav button:active,
+.nav summary:active,
+.more:active {
+  background: var(--fill-pressed);
+}
+@media (max-width: 760px) {
+  .caption {
+    padding-top: 105px;
+  }
+  .nav {
+    height: 46px;
+  }
+  .nav button,
+  .nav summary {
+    min-height: 36px;
+  }
+  .row {
+    min-height: 44px;
+  }
+}

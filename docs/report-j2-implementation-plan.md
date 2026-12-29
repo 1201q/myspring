@@ -1,8 +1,12 @@
 # J-2 지역 리포트 전수 감사와 서비스 적용 계획
 
-기준 커밋 `a9f50405` · 작업 브랜치 `redesign` · 2단계 모델 분리 완료. 기존 화면은 유지한다.
+기준 커밋 `a9f50405` · 작업 브랜치 `redesign` · 3단계 첫 화면 개발용 미리보기 추가. 운영 화면은 유지한다.
 
-2단계에서 [화면 모델](../frontend/src/features/dong/report/reportModel.ts), [비교 집합](../frontend/src/features/dong/report/benchmarks.ts), [대표 문구](../frontend/src/features/dong/report/insights.ts)를 분리했다. 유효 지역 5곳 이상, 동점 중간 순위의 상대 위치가 중앙에서 15%p 초과로 떨어진 지표를 대상으로 삼는 초기 설정이다. 표시 순위는 공동 순위다. 전국 집계가 없거나 대표 지표가 없으면 개폐업 건수를 사용한다. 3단계에서 재생 상세 요청 시점의 reportKey와 월·한시 옵션을 결과에 함께 보관하고 reportPlayback에 전달한다.
+개발 서버에서 리포트의 **J-2 보기**로 전환한다. **목차 → 기존 보기**로 복귀한다. 초기 URL에 `reportUI=j2`를 넣어도 된다. 기존 `report` 파라미터는 행정동 코드 전용이다. 모바일은 바텀시트의 헤더를 그대로 사용한다.
+
+전국 집계를 연결하기 전에는 시도별 전국 순위와 분포를 비워 둔다. 분포 범위가 사분위 범위의 8배를 초과하면 중앙값 기준으로 가로축에 asinh 변환을 적용하고 ‘축 압축’을 표시한다. 수치와 순위는 원자료를 유지한다. 월별 재생 상세는 4단계 본문 구현 시 연결한다.
+
+2단계에서 [화면 모델](../frontend/src/features/dong/report/reportModel.ts), [비교 집합](../frontend/src/features/dong/report/benchmarks.ts), [대표 문구](../frontend/src/features/dong/report/insights.ts)를 분리했다. 유효 지역 5곳 이상, 동점 중간 순위의 상대 위치가 중앙에서 15%p 초과로 떨어진 지표를 대상으로 삼는 초기 설정이다. 표시 순위는 공동 순위다. 전국 집계가 없거나 대표 지표가 없으면 개폐업 건수를 사용한다. 재생 상세 요청 시점의 reportKey와 월·한시 옵션을 결과에 함께 보관하고 reportPlayback에 전달한다.
 
 1단계에서 [요약 계약](../frontend/src/features/dong/report/reportContract.ts)과 [독립 테스트](../frontend/src/features/dong/report/reportModel.test.mjs)를 추가했다. 기준일 직전 12개월의 순증률은 (개업 − 폐업) ÷ 영업 × 100이며 영업 10곳부터 비교한다. 인구 월은 YYYY-MM으로 보존한다. 전국 파일 없이 검증하기 위해 서울·종로구 잔여분을 가상 행으로 압축했다. 이 행은 순위나 분포 검증에 사용하지 않는다. 2단계에서 실제 비교 집합 생성과 선택 지역 일치 검사를 연결한다.
 

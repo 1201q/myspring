@@ -1,7 +1,7 @@
 import type { Benchmarks, Metric } from "./benchmarks.ts";
 import type { snapshotSummary } from "./reportContract.ts";
 
-const labels: Record<Metric, [string, string, string, string]> = {
+export const metricLabels: Record<Metric, [string, string, string, string]> = {
   turnover: ["회전율", "높습니다", "낮습니다", "%"],
   tenure: ["평균 업력", "깁니다", "짧습니다", "년"],
   survival3: ["3년 생존율", "높습니다", "낮습니다", "%"],
@@ -37,7 +37,7 @@ export function buildInsight(snapshot: ReturnType<typeof snapshotSummary>, compa
     const distance = Math.abs(2 * (rank.at - 1) + tied - 1 - (rank.of - 1)) / (2 * (rank.of - 1));
     if (distance <= max) continue;
     max = distance;
-    const [label, high, low, unit] = labels[metric];
+    const [label, high, low, unit] = metricLabels[metric];
     const difference = Number((Number(value.toFixed(1)) - Number(baseline.toFixed(1))).toFixed(1));
     const deltaUnit = unit === "%" ? "%p" : unit;
     const delta =
