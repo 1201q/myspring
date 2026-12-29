@@ -46,7 +46,28 @@ export default function Facilities({
   return (
     <>
       <h4>경계 안의 주요 시설</h4>
-      {requestInfra ? (
+      {requestInfra && context.asset ? (
+        <>
+          {context.asset.places.map((p, i) => (
+            <details className={s.fold} key={i}>
+              <summary>
+                {Object.values(labels)[i]} {formatCount(p.count)}곳
+              </summary>
+              <small>{p.date} · 좌표가 확인된 시설 중 최대 3곳</small>
+              {list(
+                p.items.map((item) => ({
+                  name: item.name,
+                  lng: item.coordinates[0],
+                  lat: item.coordinates[1],
+                })),
+              )}
+            </details>
+          ))}
+          <button className={s.link} onClick={requestInfra}>
+            도시철도 역·노선 전체 확인
+          </button>
+        </>
+      ) : requestInfra ? (
         <button className={s.link} onClick={requestInfra}>
           이 지역 시설 집계하기
         </button>

@@ -67,7 +67,7 @@ export default function Comparison({
       ) : (
         <p>비교 가능한 표본이 부족합니다.</p>
       )}
-      {model.level !== "region" && (
+      {(model.level !== "region" || context.adjacent.length > 0) && (
         <>
           <h4>경계를 맞댄 지역</h4>
           <small>같은 비교 범위 · {metricLabels[metric][0]}</small>

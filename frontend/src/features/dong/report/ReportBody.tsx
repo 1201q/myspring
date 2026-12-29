@@ -1,4 +1,8 @@
 import { useReportContext, type Extra } from "./useReportContext";
+import { useReportAsset } from "./useReportAsset";
+import type { RegionalAsset } from "./reportAssets";
+import type { NationalTotals } from "./benchmarks";
+import History from "./sections/History";
 import Community from "./sections/Community";
 import Comparison from "./sections/Comparison";
 import Sources, { Stores } from "./sections/Sources";
@@ -33,7 +37,11 @@ type Props = {
 };
 export default function ReportBody(props: Props) {
   const { input, report } = props;
-  const model = useMemo(() => buildReportModel(input, report), [input, report]);
+  const national = useReportAsset<NationalTotals>(input, true, report.scopeLevel === "region");
+  const model = useMemo(
+    () => buildReportModel(input, report, national.data),
+    [input, report, national.data],
+  );
   if (model.status !== "ready")
     return (
       <>
@@ -41,10 +49,18 @@ export default function ReportBody(props: Props) {
         <p role="status">지역 자료를 맞추고 있습니다…</p>
       </>
     );
-  return <Ready key={model.key} {...props} model={model} />;
+  return (
+    <Ready
+      key={model.key}
+      {...props}
+      model={model}
+      retryNational={national.failed ? national.retry : undefined}
+    />
+  );
 }
 function Ready({
   model,
+  retryNational,
   extra,
   flow,
   currentMonth,
@@ -56,7 +72,7 @@ function Ready({
   onRank,
   onPickArea,
   onPickDong,
-}: Props & { model: ReadyReport }) {
+}: Props & { model: ReadyReport; retryNational?: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
@@ -66,12 +82,41 @@ function Ready({
   const chart =
     distributions.find((d) => d.metric === insight.metric) ?? distributions.find((d) => d.rank);
   const childPick = level === "region" || children[0]?.code.length === 5 ? onPickArea : onPickDong;
-  const context = useReportContext(input, model, extra);
+  const [near, setNear] = useState(false);
+  const historyTarget = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNear(true);
+          observer.disconnect();
+        }
+      },
+      { root: scroll.current, rootMargin: "450px 0px" },
+    );
+    observer.observe(historyTarget.current!);
+    return () => observer.disconnect();
+  }, []);
+  const asset = useReportAsset<RegionalAsset>(input, false, near || current > 0);
+  const context = useReportContext(input, model, extra, asset.data);
   const chapters = [
     ...(children.length
       ? [{ title: "하위 지역", body: <Children model={model} onPick={childPick} /> }]
       : []),
-    { title: "상권 변화", body: <Flow model={model} currentMonth={currentMonth} flow={flow} /> },
+    {
+      title: "상권 변화",
+      body: (
+        <div ref={historyTarget}>
+          <Flow model={model} currentMonth={currentMonth} flow={flow} />
+          {asset.data && <History asset={asset.data} filter={model.filter.id} stock />}
+          {asset.failed && (
+            <button className={s.more} onClick={asset.retry}>
+              추가 집계 자료 다시 시도
+            </button>
+          )}
+        </div>
+      ),
+    },
     {
       title: "업종 구성",
       body: (
@@ -81,7 +126,15 @@ function Ready({
         </>
       ),
     },
-    { title: "영업 안정성", body: <Stability model={model} /> },
+    {
+      title: "영업 안정성",
+      body: (
+        <>
+          <Stability model={model} />
+          {asset.data && <History asset={asset.data} filter={model.filter.id} />}
+        </>
+      ),
+    },
     { title: "인구·생활", body: <Community model={model} context={context} /> },
     ...(comparison.base
       ? [
@@ -171,6 +224,11 @@ function Ready({
             <small>
               {snapshot.asOf.replaceAll("-", ".")} 기준 · {model.filter.label}
             </small>
+            {retryNational && (
+              <button className={s.more} onClick={retryNational}>
+                전국 비교 자료 다시 시도
+              </button>
+            )}
             {model.filter.id && (
               <button className={s.more} onClick={() => onSelectCategory("")}>
                 전체 업종으로 돌아가기

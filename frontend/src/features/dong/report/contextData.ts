@@ -47,9 +47,29 @@ export function demographics(input: ScopeInput, model: ReadyReport) {
     ages: totals(codes, "ages"),
     sizes: totals(codes, "householdSizes"),
   });
+  const national = model.comparison.national;
+  const profile = national?.populationMonth === month ? national.profile : null;
+  const pooled = (counts: number[], denominator: number, coverage: number) =>
+    denominator > 0
+      ? {
+          counts,
+          denominator,
+          coverage,
+          total: profile!.total,
+          shares: counts.map((v) => (100 * v) / denominator),
+        }
+      : null;
   return {
     current: group(target.codes),
-    parent: ageBase ? { name: ageBase.name, ...group(ageBase.codes) } : null,
+    parent: ageBase
+      ? { name: ageBase.name, ...group(ageBase.codes) }
+      : profile
+        ? {
+            name: "전국",
+            ages: pooled(profile.ages, profile.agePop, profile.ageCount),
+            sizes: pooled(profile.sizes, profile.households, profile.sizeCount),
+          }
+        : null,
     region: model.level === "dong" ? { name: region.name, ...group(region.codes) } : null,
   };
 }
@@ -76,12 +96,19 @@ export function jobs(comparison: Benchmarks, source?: SgisDongEconomyFile | null
   };
   const current = pool(target.codes);
   if (!current) return null;
-  const points = rows
-    .flatMap((r) => {
-      const stats = pool(r.codes);
-      return stats ? [{ code: r.code, name: r.name, value: stats.ratio }] : [];
-    })
-    .sort((a, b) => b.value - a.value || a.code.localeCompare(b.code));
+  const national = comparison.national;
+  const points = (
+    national?.sgisYear === source.year
+      ? Object.entries(national.regions).flatMap(([code, row]) =>
+          row.work && row.work[2] > 0
+            ? [{ code, name: row.name, value: (100 * row.work[1]) / row.work[2] }]
+            : [],
+        )
+      : rows.flatMap((r) => {
+          const stats = pool(r.codes);
+          return stats ? [{ code: r.code, name: r.name, value: stats.ratio }] : [];
+        })
+  ).sort((a, b) => b.value - a.value || a.code.localeCompare(b.code));
   const n = points.length;
   const median =
     n > 1 ? (points[Math.floor(n / 2)].value + points[Math.floor((n - 1) / 2)].value) / 2 : null;

@@ -11,13 +11,24 @@ type Row = { code: string; name: string; codes: string[] };
 
 // Optional nationwide rollup, keyed by region, using the same leaf dictionary.
 export type NationalTotals = {
+  profile?: {
+    ages: number[];
+    sizes: number[];
+    agePop: number;
+    households: number;
+    ageCount: number;
+    sizeCount: number;
+    total: number;
+  };
+  neighbors?: Record<string, string[]>;
+  sgisYear?: number;
   asOf: string;
   boundaryVersion: string;
   populationMonth: string | null;
   leafIds: Record<number, string>;
   regions: Record<
     string,
-    { name: string; cells: Record<string, PermitTuple>; population: number | null }
+    { name: string; cells: Record<string, PermitTuple>; population: number | null; work?: number[] }
   >;
 };
 
@@ -148,6 +159,7 @@ export function buildBenchmarks(
     children: childRows,
     distributions,
     peerCount: peers.length,
+    national: base?.code === "national" ? national : undefined,
     peers,
     geography: { target, ageBase, region, rows },
   };

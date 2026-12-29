@@ -3,6 +3,7 @@ import { formatCount, formatDelta } from "../../../../lib/format";
 import type { ReportContext } from "../useReportContext";
 import type { ReadyReport } from "../reportModel";
 import Facilities from "./Facilities";
+import { Rail } from "./History";
 import s from "../Community.module.css";
 
 type Group = NonNullable<NonNullable<ReportContext["people"]>["current"]["ages"]>;
@@ -224,6 +225,7 @@ export default function Community({
         <p>주민등록 자료 없음</p>
       )}
       <Employment context={context} model={model} />
+      {context.asset && <Rail asset={context.asset} />}
       <Facilities context={context} model={model} />
     </>
   );

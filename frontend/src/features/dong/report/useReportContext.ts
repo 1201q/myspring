@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { RegionalAsset } from "./reportAssets";
 import type { Map as LibreMap } from "maplibre-gl";
 import type { DongFeature } from "../../../ui/FilterCapsule";
 import type { DongEconomyContext } from "../useDongEconomyContext";
@@ -21,7 +22,12 @@ export type Extra = {
   onRetrySemas: () => void;
 };
 
-export function useReportContext(input: ScopeInput, model: ReadyReport, extra: Extra) {
+export function useReportContext(
+  input: ScopeInput,
+  model: ReadyReport,
+  extra: Extra,
+  asset?: RegionalAsset,
+) {
   const [requested, setRequested] = useState(false);
   const matches = extra.feature?.properties.code === model.code;
   const region = model.level === "region";
@@ -33,8 +39,14 @@ export function useReportContext(input: ScopeInput, model: ReadyReport, extra: E
   const economy = matches ? extra.economy : null;
   const employment = useMemo(() => jobs(model.comparison, economy?.source), [model, economy]);
   const similar = useMemo(() => similarRegions(model.comparison, model.code), [model]);
-  const adjacent = useMemo(() => adjacentRegions(input, model), [input, model]);
+  const adjacent = useMemo(() => {
+    const codes = region ? model.comparison.national?.neighbors?.[model.code] : asset?.neighbors;
+    return codes
+      ? model.comparison.peers.filter((p) => codes.includes(p.code))
+      : adjacentRegions(input, model);
+  }, [input, model, region, asset]);
   return {
+    asset,
     people,
     employment,
     similar,

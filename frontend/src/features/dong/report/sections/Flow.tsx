@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { formatCount, formatDelta } from "../../../../lib/format";
 import { formatMonth } from "../../../playback/playbackSeries";
 import { MiniBars } from "../../../../ui/parts";
@@ -17,9 +17,6 @@ export default function Flow({
 }) {
   const request = flow?.requestHistory;
   const full = flow?.full;
-  useEffect(() => {
-    if (!full) request?.();
-  }, [request, full]);
   const data = flow ? reportPlayback(model, currentMonth, flow.includeTemporary, flow) : null;
   const monthly = data?.monthly;
   const [picked, setPicked] = useState<number | null>(null);
@@ -28,7 +25,7 @@ export default function Flow({
   const point = monthly?.months[index];
   const missing = flow?.error
     ? "자료를 불러오지 못했습니다."
-    : flow && (!data || flow.pending || !full)
+    : flow && (!data || flow.pending)
       ? "자료를 불러오는 중…"
       : "표시할 자료가 없습니다.";
   return (
@@ -91,7 +88,11 @@ export default function Flow({
       ) : (
         <p>월별 개폐업 · {missing}</p>
       )}
-      {full && data?.annualFlow && data.annualFlow.years.length >= 2 ? (
+      {!full && request && !flow?.pending && !flow?.error ? (
+        <button className={s.more} onClick={request}>
+          연도별 개폐업 불러오기
+        </button>
+      ) : full && data?.annualFlow && data.annualFlow.years.length >= 2 ? (
         <div className={s.annual}>
           <AnnualFlowChart series={data.annualFlow} />
         </div>
