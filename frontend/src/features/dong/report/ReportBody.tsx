@@ -213,21 +213,17 @@ function Ready({
     };
   }, [model.key, position]);
   const value = chart ? snapshot.comparable[chart.metric] : null;
-  const [label, , , unit] = metricLabels[chart?.metric ?? "turnover"];
-  const height = chart?.rank
-    ? Math.round(6 + (16 * (chart.rank.of - chart.rank.at)) / (chart.rank.of - 1))
-    : 8;
+  const [, , , unit] = metricLabels[chart?.metric ?? "turnover"];
   const amount = (v: number) => v.toLocaleString("ko-KR") + "곳";
   return (
     <div className={s.root} ref={root}>
       <div className={s.art}>
-        <BoundaryHero input={input} regions={regions} height={height} />
+        <BoundaryHero input={input} regions={regions} />
       </div>
       <ReportHeader {...{ header, sections, current, onRank, onLegacy }} onJump={jump} />
       <div className={`${s.scroll} dn-scroll dn-scroll-fade`} data-preserve-scroll ref={scroll}>
         <div>
           <section data-chapter="summary" tabIndex={-1}>
-            <div className={s.caption}>{chart ? "높이 = " + label + " 순위" : "행정 경계"}</div>
             <h2>
               {insight.metric ? (
                 <>
