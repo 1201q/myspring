@@ -110,6 +110,44 @@ export type FlowInput = Playback & {
   requestHistory: () => void;
 };
 
+/**
+ * Builds the playback flow input for the active report scope, suppressing
+ * detail/annual series whenever the playback dataset belongs to another region
+ * or sub-scope aggregation is still pending.
+ */
+export function buildPreviewFlow(params: {
+  input: ScopeInput;
+  datasetRegionId: string;
+  tier: "recent" | "full";
+  currentMonth: number;
+  includeTemporary: boolean;
+  detail: DongDetail | null;
+  annualFlow: AnnualFlowSeries | null;
+  areaPending: boolean;
+  historyPending: boolean;
+  upgrading: boolean;
+  dongError: string;
+  datasetError: string;
+  requestHistory: () => void;
+}): FlowInput | null {
+  const { input, datasetRegionId, tier, areaPending, historyPending, upgrading } = params;
+  if (datasetRegionId !== input.regionId) return null;
+  const hasSubScope = Boolean(input.areaCode || input.dongCode);
+  const scopePending = areaPending || historyPending || (Boolean(input.dongCode) && !params.detail);
+  const full = tier === "full";
+  return {
+    key: reportKey(input),
+    currentMonth: params.currentMonth,
+    includeTemporary: params.includeTemporary,
+    detail: scopePending ? null : params.detail,
+    annualFlow: full && !scopePending ? params.annualFlow : null,
+    full,
+    pending: scopePending || upgrading,
+    error: params.datasetError || (hasSubScope ? params.dongError : "") || "",
+    requestHistory: params.requestHistory,
+  };
+}
+
 // Keep cursor changes cheap. Key is captured when the playback detail was requested.
 export function reportPlayback(
   model: ReportModel,

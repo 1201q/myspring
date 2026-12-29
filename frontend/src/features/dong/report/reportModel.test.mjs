@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { buildScopeReport } from "../dongReport.ts";
 import { fixture, cityFixture } from "./fixtures.mjs";
 import { snapshotSummary, comparisonScope, competitionRank } from "./reportContract.ts";
+import { buildPreviewFlow } from "./reportModel.ts";
 
 for (const [level, areaCode, dongCode, active, open, close, s3, c3, months, count, pop] of [
   ["region", null, null, 239557, 20138, 21150, 83126, 124253, 34177245, 239548, 9267084],
@@ -100,4 +101,42 @@ test("rank uses unrounded values, shared places and valid peers only", () => {
     ),
     null,
   );
+});
+
+test("buildPreviewFlow drops stale region datasets and suppresses detail/annual while scope is pending", () => {
+  const input = { ...fixture(), areaCode: "11110", dongCode: "1111060000" };
+  const detail = { months: [[3, 1]] };
+  const annualFlow = { years: [{ year: 2024, open: 10, close: 5 }], partial: null, maxValue: 10 };
+  const base = {
+    input,
+    datasetRegionId: "seoul",
+    tier: "full",
+    currentMonth: 442,
+    includeTemporary: false,
+    detail,
+    annualFlow,
+    areaPending: false,
+    historyPending: false,
+    upgrading: false,
+    dongError: "",
+    datasetError: "",
+    requestHistory: () => {},
+  };
+
+  assert.equal(buildPreviewFlow({ ...base, datasetRegionId: "busan" }), null);
+
+  const pendingArea = buildPreviewFlow({ ...base, areaPending: true });
+  assert.equal(pendingArea.pending, true);
+  assert.equal(pendingArea.detail, null);
+  assert.equal(pendingArea.annualFlow, null);
+
+  const recent = buildPreviewFlow({ ...base, tier: "recent" });
+  assert.equal(recent.full, false);
+  assert.deepEqual(recent.detail, detail);
+  assert.equal(recent.annualFlow, null);
+
+  const ready = buildPreviewFlow(base);
+  assert.equal(ready.pending, false);
+  assert.deepEqual(ready.detail, detail);
+  assert.deepEqual(ready.annualFlow, annualFlow);
 });

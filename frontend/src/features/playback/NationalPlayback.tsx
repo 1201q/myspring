@@ -4,7 +4,7 @@ import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
 import { restoreScope } from "./restoreScope";
 import { useInvalidLinkNotice } from "./useInvalidLinkNotice";
 import { buildScopeReport } from "../dong/dongReport";
-import { reportKey } from "../dong/report/reportModel";
+import { buildPreviewFlow } from "../dong/report/reportModel";
 import { previewSearch, reportDepth, useReportNavigation } from "../dong/report/useReportNavigation";
 import { useIsMobile } from "../../ui/useIsMobile";
 import { buildScopeSemasSummary } from "../dong/semasStores";
@@ -2037,17 +2037,21 @@ export default function NationalPlayback({
               previewFeature={import.meta.env.DEV ? activeScopeFeature : null}
               previewFlow={
                 import.meta.env.DEV && reportInput && data
-                  ? {
-                      key: reportKey(reportInput),
+                  ? buildPreviewFlow({
+                      input: reportInput,
+                      datasetRegionId: data.manifest.regionId,
+                      tier: data.tier,
                       currentMonth,
                       includeTemporary,
                       detail: scopeDetail,
-                      annualFlow: data.tier === "full" ? annualFlow : null,
-                      full: data.tier === "full",
-                      pending: areaPending || historyPending || upgrading || (!!reportDongCode && !dong.detail),
-                      error: error || (hasSubScope ? dong.error : "") || "",
+                      annualFlow,
+                      areaPending,
+                      historyPending,
+                      upgrading,
+                      dongError: dong.error,
+                      datasetError: error,
                       requestHistory: ensureFullHistory,
-                    }
+                    })
                   : null
               }
               report={visibleReport}

@@ -16,6 +16,7 @@
     "lint": "oxlint",
     "test": "node --test \"src/**/*.test.mjs\"",
     "test:report": "node --test \"src/features/dong/report/**/*.test.mjs\"",
+    "test:report-data": "node ../scripts/verify-report-data.mjs",
     "test:e2e": "node --test \"e2e/**/*.e2e.mjs\"",
     "preview": "vite preview",
     "format": "prettier --write .",
