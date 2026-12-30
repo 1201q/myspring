@@ -2,6 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { buildDongReport, buildScopeReport } from "./dongReport.ts";
+import { cityFixture } from "./report/fixtures.mjs";
+
+test("J-2 city pools its own gu once and excludes outside siblings", () => {
+  const input = cityFixture();
+  const city = buildScopeReport({ ...input, areaCode: "41110" });
+  const gu = buildScopeReport({ ...input, areaCode: "41111" });
+  assert.equal(city.region.active, 100);
+  assert.equal(city.summary.active, 30);
+  assert.deepEqual(city.childAreas.map(row => row.code).sort(), ["41111", "41113"]);
+  assert.equal(gu.summary.active, 10);
+  assert.equal(gu.parentLabel, "수원시");
+});
 
 test("buildDongReport computes pooled district/region benchmarks, 25 categories, and demographics on real Seoul data", async () => {
   const [boundaries, metrics, population] = await Promise.all([

@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { JSDOM } from "jsdom";
+import { after, before, test } from "node:test";
 import { act, createElement } from "react";
-import { createServer } from "vite";
+import { createUiSession, createViteTestServer } from "../lib/renderUi.mjs";
 
 const noop = () => {};
 const wait = (ms) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -13,28 +11,19 @@ const geometry = {
   coordinates: [[[126.9, 36.9], [127.1, 36.9], [127.1, 37.1], [126.9, 37.1], [126.9, 36.9]]],
 };
 
+let server;
+before(async () => {
+  server = await createViteTestServer();
+});
+after(async () => {
+  await server?.close();
+});
+
 /** Opens the real search UI. The list never fills, so the sentinel is always in view. */
 async function openSearch(t, respond) {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
-  const { window } = dom;
-  window.matchMedia = () => ({ matches: false, addEventListener: noop, removeEventListener: noop });
-  window.Element.prototype.scrollIntoView = noop;
-  const globals = {
-    window,
-    document: window.document,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle,
-    ResizeObserver: class { observe() {} disconnect() {} },
-    IntersectionObserver: class {
-      constructor(callback) { this.callback = callback; }
-      observe() { this.timer = setTimeout(() => this.callback([{ isIntersecting: true }]), 1); }
-      disconnect() { clearTimeout(this.timer); }
-    },
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  Object.assign(globalThis, globals);
+  const ui = createUiSession(t, { url: "http://localhost/", autoIntersectMs: 1 });
+  server.moduleGraph.invalidateAll();
+  const { default: FilterCapsule } = await server.ssrLoadModule("/src/ui/FilterCapsule.tsx");
   const requests = [];
   t.mock.method(globalThis, "fetch", async (url) => {
     if (!String(url).includes("businesses/search?"))
@@ -42,31 +31,16 @@ async function openSearch(t, respond) {
     requests.push(new URL(url, "http://localhost").searchParams);
     return Response.json(respond(requests.length));
   });
-  const server = await createServer({
-    root: fileURLToPath(new URL("../../", import.meta.url)),
-    configFile: false,
-    appType: "custom",
-    logLevel: "error",
-    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  });
-  const { default: FilterCapsule } = await server.ssrLoadModule("/src/ui/FilterCapsule.tsx");
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(document.getElementById("root"));
+
   /** Waits until at least `min` requests were sent and no more follow on their own. */
   async function settle(min) {
-    for (let tries = 0; requests.length < min && tries < 100; tries++) await wait(50);
+    await ui.waitFor(() => requests.length >= min, { timeout: 5000, label: `${min} search requests` });
     for (let seen = -1; seen !== requests.length; ) {
       seen = requests.length;
-      await wait(300);
+      await wait(80);
     }
   }
-  t.after(async () => {
-    await act(async () => root.unmount());
-    await server.close();
-    window.close();
-    for (const key of Object.keys(globals)) delete globalThis[key];
-  });
+
   const props = {
     regions: [{ id: "seoul", name: "서울", bbox }],
     regionId: "seoul", regionName: "서울", onRegionChange: noop,
@@ -76,19 +50,24 @@ async function openSearch(t, respond) {
     searchScopeLabel: "서울", searchScopeBbox: bbox, searchBoundary: { id: "seoul", geometry },
     getMapCenter: () => [127, 37], onSelectBusiness: noop, onSelectPlace: noop,
   };
-  await act(async () => root.render(createElement(FilterCapsule, props)));
-  const input = document.querySelector("input[type=search]");
+  await ui.render(createElement(FilterCapsule, props));
+  const input = ui.document.querySelector("input[type=search]");
   await act(async () => {
     input.focus();
-    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(input, "가게");
-    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(ui.window.HTMLInputElement.prototype, "value").set.call(input, "가게");
+    input.dispatchEvent(new ui.window.Event("input", { bubbles: true }));
   });
   await settle(1);
   const button = (text) =>
-    [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === text);
-  await act(async () => button("상호명").click());
+    [...ui.document.querySelectorAll("button")].find((el) => el.textContent.trim() === text);
+  await ui.click(button("상호명"));
   await settle(1);
-  return { requests, button, settle, rows: () => document.querySelectorAll(".dn-menu-item[role=option]").length };
+  return {
+    requests,
+    button,
+    settle,
+    rows: () => ui.document.querySelectorAll('[role="option"]').length,
+  };
 }
 
 let id = 0;

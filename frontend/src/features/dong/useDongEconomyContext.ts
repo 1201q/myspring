@@ -4,7 +4,7 @@ import { createPolygonLocator, polygonsOf, ringBounds } from "../../lib/geo";
 import { fetchJson } from "../../lib/fetchJson";
 import type { DongFeature } from "../../ui/FilterCapsule";
 
-type SgisDongEconomyFile = {
+export type SgisDongEconomyFile = {
   version: number;
   year: number;
   dongs: Record<string, [number, number, number]>;
@@ -36,6 +36,8 @@ export type DongCommercialRentItem = {
 };
 
 export type DongEconomyContext = {
+  source?: SgisDongEconomyFile | null;
+  rentFailed?: boolean;
   sgis: DongSgisEconomy | null;
   rents: DongCommercialRentItem[];
 };
@@ -134,7 +136,7 @@ export function useDongEconomyContext(
   includeRents = true,
 ): { context: DongEconomyContext | null; loading: boolean } {
   const code = feature?.properties.code ?? null;
-  const codesKey = targetCodes ? `${code}:${targetCodes.length}` : code;
+  const codesKey = code ? JSON.stringify([code, targetCodes, includeRents]) : null;
   const [state, setState] = useState<{ key: string; context: DongEconomyContext } | null>(null);
 
   useEffect(() => {
@@ -192,7 +194,10 @@ export function useDongEconomyContext(
           }
         }
 
-        setState({ key: codesKey, context: { sgis, rents } });
+        setState({
+          key: codesKey,
+          context: { sgis, rents, source: sgisFile, rentFailed: includeRents && !rentFeatures },
+        });
       },
     );
 

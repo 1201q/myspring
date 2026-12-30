@@ -141,7 +141,7 @@ export type DongReportModel = {
   childDongs: ChildRankItem[];
 };
 
-function poolSummary(
+export function poolSummary(
   dongs: Record<string, Record<string, PermitTuple>>,
   codes: string[],
   leafCodes: number[],

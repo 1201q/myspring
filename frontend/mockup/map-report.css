@@ -1,0 +1,48 @@
+html,body,main,:is(#E,#F,#G,.longform){height:100%;width:100%;margin:0;overflow:hidden}
+header,nav,footer,:is(#E,#F,#G,.longform) h2{display:none}
+main{display:block;padding:0}
+:is(#E,#F,#G,.longform){--scroll-pad:14px;--scroll-edge:0px;padding-inline:var(--scroll-pad);background:#24252c}
+body.light :is(#E,#F,#G,.longform){background:#fff}
+:is(#E,#F,#G,.longform) article.dn-scroll{
+  --panel-height:100%;height:100%;border-radius:0;box-shadow:none;
+  scrollbar-width:auto;background:transparent;
+}
+:is(#E,#F,#G,.longform) .reportTop,:is(#E,#F,#G,.longform) .paper,:is(#E,#F,#G,.longform) .hero{
+  margin-inline-start:calc(-1 * var(--scroll-pad));
+  margin-inline-end:calc(var(--scrollbar-w) - var(--scroll-pad));
+  padding-inline-start:var(--scroll-pad);
+  padding-inline-end:calc(var(--scroll-pad) - var(--scrollbar-w));
+}
+:is(#E,#F,#G,.longform) .icons{gap:4px}
+:is(#E,#F,#G,.longform) .icons button{display:grid;place-items:center;width:26px;height:28px;border-radius:6px}
+:is(#E,#F,#G,.longform) .head{gap:4px}
+
+:is(#E,#F,#G,.longform) .tabs a{min-width:28px;text-align:center;margin-right:11px}
+body.mobileSheet :is(#E,#F,#G,.longform) .head{display:none}
+body.mobileSheet :is(#E,#F,#G,.longform) .tabs{margin:0}
+body.mobileSheet :is(#E,#F,#G,.longform) .tabs a{padding-block:10px;min-height:44px}
+body.mobileSheet :is(#E,#F,#G,.longform) .map{max-width:312px;left:auto;right:0;position:absolute}
+body.mobileSheet :is(#E,#F,#G,.longform) .hero{padding-top:120px}
+body.mobileSheet :is(#E,#F,#G,.longform) .reportTop{padding-top:2px}
+body.mobileSheet :is(#E,#F,#G,.longform) article{scroll-padding-top:54px}
+body.mobileSheet :is(#E,#F,#G,.longform) .paper{min-height:calc(100% - 46px)}
+
+
+:is(#E,#F,#G,.longform) .reportTop .tabs a:last-child{margin-right:0}
+:is(#E,#F,#G,.longform) .paper{box-shadow:none}
+/* Anchor the backdrop to the frame so the native gutter doesn't clip it. */
+:is(#E,#F,#G,.longform) .scenery{
+  position:fixed;
+  box-shadow:none;border-radius:0;
+  background:linear-gradient(var(--top) 58%,var(--base) 90%);
+}
+:is(#E,#F,#G,.longform) .map{mask-image:linear-gradient(black 72%,transparent)}
+
+@supports not selector(::-webkit-scrollbar){
+  :is(#E,#F,#G,.longform) article.dn-scroll{scrollbar-width:thin}
+}
+
+:is(#E,#F,#G,.longform) .dn-scroll::-webkit-scrollbar-thumb:not(:hover):not(:active){
+  background:color-mix(in srgb,var(--ink-subtle) 42%,transparent) padding-box;
+}
+body[data-sample] :is(#E,#F,#G,.longform) .head{gap:2px}

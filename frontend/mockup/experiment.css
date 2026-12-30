@@ -1,0 +1,16 @@
+/* 이 파일을 저장한 뒤 preview.html을 새로고침하면 바로 반영됩니다.
+   개발 화면에서는 저장할 때마다 자동 반영됩니다. */
+
+/* 예시. 아래 주석을 해제해서 둥근 패널과 강조색을 비교해 보세요.
+html[data-theme="dark"] {
+  --surface: #16233a;
+  --surface-raised: #1c2c46;
+  --accent: #a78bfa;
+  --accent-ink: #c4b5fd;
+  --radius-md: 12px;
+  --radius-xl: 20px;
+}
+#rank-panel .dn-item {
+  padding-block: 12px;
+}
+*/

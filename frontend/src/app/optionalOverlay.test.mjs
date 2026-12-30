@@ -1,33 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
-import { createServer } from "vite";
+import { createViteLoader, mountDom } from "../lib/testHarness.mjs";
 
 async function setup(t) {
-  const { window } = new JSDOM('<div id="root"></div><div id="errors"></div>', { url: "http://localhost/" });
-  const globals = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
-  Object.assign(globalThis, globals);
+  const { document, root } = await mountDom(t, {
+    html: '<div id="root"></div><div id="errors"></div>',
+  });
   // React reports every caught render error; the failures here are the point of the test.
   t.mock.method(console, "error", () => {});
-  const server = await createServer({
-    root: fileURLToPath(new URL("../../", import.meta.url)),
-    configFile: false,
-    appType: "custom",
-    logLevel: "error",
-    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  });
-  const { default: OptionalOverlay } = await server.ssrLoadModule("/src/app/OptionalOverlay.tsx");
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(document.getElementById("root"));
-  t.after(async () => {
-    await act(async () => root.unmount());
-    await server.close();
-    window.close();
-    for (const key of Object.keys(globals)) delete globalThis[key];
-  });
+  const vite = await createViteLoader(t);
+  const { default: OptionalOverlay } = await vite.load("/src/app/OptionalOverlay.tsx");
   const errors = document.getElementById("errors");
   return {
     errors,

@@ -1,0 +1,24 @@
+.changePaper .period button{width:46px}
+.changePaper .guide{color:var(--dim);font-size:11.5px;margin:8px 0 12px}
+.changePlot{position:relative}
+.changePlot svg{display:block;font-size:10px;color:var(--soft);overflow:visible}
+.changePlot>div{position:absolute;inset:0 0 0 var(--plot-offset,8.45%);display:flex}
+.changePlot button{flex:1;border-radius:5px}
+.changePlot button[aria-pressed=true]{background:#4188ff1c;box-shadow:inset 0 -2px #438fff}
+.changePaper output{display:block;text-align:center;font-size:12.5px;font-weight:650;margin-top:13px;font-variant-numeric:tabular-nums}
+.changePaper section+section{border-top:1px solid var(--line);padding-top:17px;margin-top:20px}
+.changePaper section+section h4{margin-bottom:10px}
+.delta{display:grid;grid-template-columns:78px 1fr 32px;align-items:center;gap:6px;font-size:12px;font-variant-numeric:tabular-nums;line-height:24px}
+.delta span{color:var(--dim)}
+.delta b{text-align:right}
+.delta div{position:relative;height:7px}
+.delta div:after{content:'';position:absolute;top:-6px;bottom:-6px;left:50%;width:1px;background:var(--soft)}
+.delta i{position:absolute;top:0;height:100%;border-radius:2px}
+.gain{left:50%;background:var(--open)}
+.loss{right:50%;background:var(--close)}
+.changeSplit{display:flex;gap:2px;height:15px;border-radius:4px;overflow:hidden;margin:12px 0 7px}
+.changeSplit span:first-child{background:var(--open)}
+.changeSplit span:last-child{background:var(--close)}
+.changeSplit+.row{font-size:12px}
+@media(pointer:coarse){.changePaper .period button{height:38px}}
+.changePaper .guide .open{background:var(--open)} .changePaper .guide .close{background:transparent}

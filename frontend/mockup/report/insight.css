@@ -1,0 +1,43 @@
+.pairLink{color:#174d99;font-weight:720;text-decoration:none;padding:7px 10px;background:#dce8fb;border-radius:8px}
+.paired:not([data-sample]) main{grid-template-columns:repeat(2,312px);max-width:680px;scroll-padding-inline:16px}
+.paired nav{display:none}
+:is(#I,.insight) h2 b{background:#1765cc}
+:is(#I,.insight) .reportTop{background:transparent}
+:is(#I,.insight) .longTools{justify-content:flex-start}
+:is(#I,.insight) .iMenu{position:relative;margin:0;padding:0;border:0}
+:is(#I,.insight) .iMenu summary{background:var(--base);border:1px solid var(--line);padding:5px 10px;border-radius:7px;color:var(--fg)}
+:is(#I,.insight) .iMenu>div{position:absolute;top:34px;left:-64px;width:180px;padding:6px;background:var(--base);border-radius:10px;box-shadow:0 8px 30px #0005;border:1px solid var(--line);max-height:calc(var(--panel-height) - 125px);overflow:auto}
+body[data-sample] :is(#I,.insight) .iMenu>div{max-height:calc(100vh - 120px)}
+:is(#I,.insight) .iMenu button{display:block;width:100%;text-align:left;padding:9px;color:var(--dim);border-radius:6px}
+:is(#I,.insight) .iMenu [aria-current=true],:is(#I,.insight) .iMenu button:active{background:#3887ff22;color:var(--focus)}
+:is(#I,.insight) h3{font-size:22px;line-height:1.36;text-wrap:balance;letter-spacing:-.045em}
+:is(#I,.insight) mark{color:var(--focus);background:none}
+:is(#I,.insight) .hero{padding-bottom:24px}
+:is(#I,.insight) .iStat{display:flex;justify-content:space-between;align-items:end;font-weight:620;color:var(--dim);margin:4px 0 18px}
+.iStat strong{display:block;color:var(--fg);font-size:30px;line-height:1.15;letter-spacing:-.05em}
+.iStat div+div{text-align:right;font-size:12px}
+.iStat b{display:block;font-size:14px;color:var(--focus)}
+:is(#I,.insight) .longFacts{margin:8px 0 4px;border-bottom:0;padding-bottom:6px}
+:is(#I,.insight) .kicker b{font:italic 24px Georgia,serif}
+:is(#I,.insight) .chapter{margin-top:40px;padding-top:24px}
+:is(#I,.insight) .chapter>h4{margin-top:24px;margin-bottom:4px}
+:is(#I,.insight) .paper small{color:var(--dim);font-size:11.5px;display:block}
+.iLine{width:100%;display:block;margin-top:10px;fill:var(--fg);text-anchor:middle;font-size:12px;font-weight:700}
+.iLine .axis{fill:var(--dim);font-size:11px;font-weight:500}
+:is(#I,.insight) .chapter .iCaption{color:var(--sky);font-size:12px;margin:12px 0;padding-left:9px;border-left:2px solid var(--blue)}
+:is(#I,.insight) .iYears{display:flex;justify-content:space-between;color:var(--dim);font-size:12px;text-align:center}
+.iYears b{display:block;color:var(--fg);font-size:16px}
+.iRow,.iPeer{display:grid;grid-template-columns:84px 1fr 44px;align-items:center;gap:6px;font-size:12.5px;min-height:34px}
+.iRow div{height:8px;background:var(--line);position:relative}
+.iRow i{display:block;height:100%;background:var(--blue);border-radius:2px}
+.iSpecial .iRow div:after{content:'';position:absolute;top:-3px;left:var(--ref);height:14px;border-left:1px solid var(--fg)}
+.iRow b,.iPeer b,.iPeer span{text-align:right;font-variant-numeric:tabular-nums}
+.iPeer{grid-template-columns:1fr 54px 66px;border-bottom:1px solid var(--line);min-height:41px}
+.iPeer span{color:var(--dim)}
+:is(#I,.insight) .goMap{text-decoration:none;text-align:left}
+:is(#I,.insight) .foldE>summary{padding:6px 0;color:var(--focus)}
+:is(#I,.insight) .foldE table{font-size:12px}
+:is(#I,.insight) .industry-row summary{min-height:36px}
+@media(hover:hover) and (pointer:fine){:is(#I,.insight) .iMenu button:hover{background:var(--line)}:is(#I,.insight) .goMap:hover{text-decoration:underline}}
+@media(pointer:coarse){:is(#I,.insight) .iMenu button,:is(#I,.insight) .industry-row summary,:is(#I,.insight) .goMap{min-height:44px}}
+@media(min-width:2360px){.paired:not([data-sample]) main{max-width:648px}}

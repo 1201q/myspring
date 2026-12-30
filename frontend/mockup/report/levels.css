@@ -1,0 +1,40 @@
+.levels .levelLink,.levels #places,.levels #metric{display:none}
+.levels:not([data-sample]) main{max-width:1016px;grid-template-columns:repeat(3,312px)}
+@media(min-width:1016px){.levels:not([data-sample]) nav{display:none}}
+.levelCard .reportTop{top:0!important}
+.levelCard .head small{opacity:1!important}
+.levelCard .head .icons{transform:none!important}
+.levelCard .iStat{margin-bottom:11px}
+.levelCard .longFacts span:nth-child(2) b,.levelCard .gainText{color:var(--open)}
+.levelCard .longFacts span:nth-child(3) b,.levelCard .lossText{color:var(--close)}
+.levelCard .levelPlot{position:relative;margin-bottom:10px}
+.levelPlot .swarm{cursor:crosshair}
+.levelPlot output:not(:empty){position:absolute;bottom:100%;right:0;background:var(--base);border:1px solid var(--line);padding:6px 10px;border-radius:7px;pointer-events:none}
+.levelPlot .picked{fill:var(--focus);opacity:1;r:4px}
+.levelPath{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding:6px 10px;border-block:1px solid var(--line);color:var(--dim)}
+.levelPath strong{color:var(--fg)}
+.levelLinkBtn{color:var(--focus);font-weight:680;text-decoration:none;padding:7px 0;display:block}
+.chapter>.levelLinkBtn{margin-top:14px}
+.levelBand{display:flex;background:var(--line);height:9px;border-radius:3px;overflow:hidden;margin:17px 0 11px}
+.levelBand>i{display:block;flex:none;height:100%;border-radius:0;background:var(--blue)}
+.levelBand i+i{opacity:.7}
+.levelBand i+i+i{opacity:.4}
+.flow i{background:var(--open)}
+.flow i+i{background:var(--close);opacity:1}
+.childRow{display:grid;grid-template-columns:1fr 58px 52px 46px;font-size:12px;align-items:center;min-height:31px;text-align:right}
+.childRow span:first-child{text-align:left}
+.levelCard .iRow{grid-template-columns:102px 1fr 48px}
+.levelCard .head .icons:last-child{margin-left:auto}
+.levelCard .levelLinkBtn:active{opacity:.6}
+@media(hover:hover) and (pointer:fine){.levelCard .levelLinkBtn:hover{text-decoration:underline}}
+@media(pointer:coarse){.levelCard .levelLinkBtn{min-height:44px}}
+#L0 .combinedDetail .life{grid-template-columns:72px 1fr 64px}
+.levelCard .industry-row summary{grid-template-columns:98px 1fr 48px}
+.levelCard .chapter .foldE table{font-size:12px}
+.levelCard .around .poiRow span{min-width:0;overflow-wrap:anywhere}
+.levelCard .around .poiRow small{margin-left:auto}
+.levelCard .ageBars+output{line-height:1.6;min-height:38px;text-wrap:balance}
+.levelCard .iPeer .levelLinkBtn{text-align:left;overflow-wrap:anywhere}
+.levelCard .around .swarm{cursor:default}
+.levelCard .combinedDetail output{font-size:12px}
+.levelCard .changePaper output{font-size:11.5px}

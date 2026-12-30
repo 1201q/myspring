@@ -1,0 +1,22 @@
+#G h2 b{background:#116e70}
+#G .readingTitle{display:inline-flex;position:relative;align-items:center;margin-bottom:10px}
+#G .readingTitle select{appearance:none;background:var(--base);color:var(--fg);box-shadow:none;padding:0 22px 0 0;font-size:16px;font-weight:750;height:38px;field-sizing:content}
+#G .readingTitle:after{content:"";pointer-events:none;position:absolute;right:5px;width:6px;height:6px;border:solid var(--focus);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#G .readingTitle:active select{color:var(--focus)}
+#G .readingValue{display:flex;align-items:baseline;justify-content:space-between;margin:-9px 0 8px;color:var(--dim);font-size:12px}
+#G .readingValue strong{font-size:27px;line-height:1.2;color:var(--fg);letter-spacing:-.045em}
+#G .readingValue b{color:var(--focus)}
+#G .factsE{border-block:1px solid var(--line);padding:16px 0;margin:12px 0 22px}
+#G .industry-row summary{grid-template-columns:85px 1fr 44px 10px;min-height:40px}
+#G .industry-row summary:after{content:"";width:5px;height:5px;border:solid var(--dim);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+#G .industry-row[open] summary:after{transform:rotate(225deg)}
+#G .industry-row[open] summary{color:var(--focus)}
+#G .industry-row>div{background:var(--line);padding:10px 12px 4px;border:0;border-radius:8px}
+#G .readingSection{font-size:17px;display:flex;align-items:center;gap:8px;letter-spacing:-.04em}
+#G .readingSection span{font-size:12px;color:var(--focus);font-variant-numeric:tabular-nums}
+#G .readingSection+section{margin-top:12px}
+@media(hover:hover) and (pointer:fine){#G .readingTitle:hover select{color:var(--focus)}}
+@media(pointer:coarse){#G .readingTitle select,#G .industry-row summary{min-height:44px}}
+body[data-sample] :is(#E,#F,#G) .head .icons button{width:24px}
+body[data-sample] :is(#E,#F,#G) .head .icons{gap:2px}
+body.mobileSheet .variant .tabs .ef button{width:clamp(30px,10vw,44px)}

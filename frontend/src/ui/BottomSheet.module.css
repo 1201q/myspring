@@ -154,6 +154,19 @@
   margin-inline: -14px;
   margin-bottom: calc(-1 * (var(--space-4) + env(safe-area-inset-bottom, 0px)));
 }
+.sheet.isOverlayHeader .head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  padding: 16px 16px 10px;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: transparent;
+}
+.sheet.isOverlayHeader .bodyFlush {
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+}
 @keyframes rise {
   from {
     transform: translate3d(0, 100%, 0);

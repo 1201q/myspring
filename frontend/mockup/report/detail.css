@@ -1,0 +1,27 @@
+:is(#D,.combinedDetail) .paper small{display:block;color:var(--dim);font-size:11.5px;margin:5px 0 12px}
+:is(#D,.combinedDetail) section+section{border-top:1px solid var(--line);padding-top:20px;margin-top:22px}
+:is(#D,.combinedDetail) .matches button{display:flex;width:calc(100% + 12px);margin-inline:-6px;align-items:center;gap:12px;padding:10px 6px;border-radius:6px;font-weight:650}
+:is(#D,.combinedDetail) .matches span{color:var(--soft);font-size:11px}
+:is(#D,.combinedDetail) .matches b{margin-left:auto}
+:is(#D,.combinedDetail) .matches [aria-pressed=true]{color:var(--focus);background:#3887ff16}
+:is(#D,.combinedDetail) .pair{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:13px 0 5px}
+:is(#D,.combinedDetail) .pair b{white-space:nowrap}
+:is(#D,.combinedDetail) .meter{height:6px;background:var(--line);border-radius:3px}
+:is(#D,.combinedDetail) .meter i{display:block;background:#3887ff;height:100%;border-radius:3px}
+:is(#D,.combinedDetail) table{margin-top:16px}
+:is(#D,.combinedDetail) .shift,:is(#D,.combinedDetail) .life{display:grid;grid-template-columns:84px 1fr 42px;gap:9px;align-items:center;min-height:30px;font-size:12.5px}
+:is(#D,.combinedDetail) .shift b,:is(#D,.combinedDetail) .life b{text-align:right;font-variant-numeric:tabular-nums}
+:is(#D,.combinedDetail) .shift div{height:2px;background:var(--line);position:relative}
+:is(#D,.combinedDetail) .shift u{position:absolute;background:var(--focus);height:2px}
+:is(#D,.combinedDetail) .shift i{position:absolute;top:1px;transform:translate(-50%,-50%);height:8px;width:8px;border:1.5px solid var(--soft);background:var(--base)}
+:is(#D,.combinedDetail) .shift i:last-child{background:#3887ff;border-color:#3887ff}
+:is(#D,.combinedDetail) .sky{color:var(--focus)}
+:is(#D,.combinedDetail) .duration{color:var(--dim);margin-bottom:8px}
+:is(#D,.combinedDetail) .duration strong{font-size:21px;color:var(--fg);padding-left:6px}
+:is(#D,.combinedDetail) .railBars{display:flex;gap:3px;height:116px}
+:is(#D,.combinedDetail) .railBars button{flex:1;display:flex;align-items:end}
+:is(#D,.combinedDetail) .railBars i{width:100%;background:#3887ff80;border-radius:3px 3px 0 0}
+:is(#D,.combinedDetail) .railBars [aria-pressed=true] i{background:#3887ff}
+:is(#D,.combinedDetail) output{display:block;text-align:center;font-weight:650}
+@media(max-width:2359px){main{scroll-padding-inline:16px}.variant{scroll-snap-align:start}nav{flex-wrap:wrap}}
+@media(max-width:343px){main{scroll-padding-inline:4px}}

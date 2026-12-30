@@ -1,16 +1,15 @@
 import { indexPoiCards } from "../poi/poiInteraction";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
+import type { MultiPolygon, Polygon } from "geojson";
 import { ShoppingBasket } from "lucide-react";
 import type { Map as LibreMap } from "maplibre-gl";
-import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
-import { createPolygonLocator } from "../../lib/geo";
 import type { Theme } from "../../lib/theme";
 import { DEFAULT_LAYER_STYLES, type PoiStyle } from "../../ui/layerStyles";
 import { POI_LAYERS } from "../poi/poiLayers";
 import { usePoiMapLayer } from "../poi/usePoiMapLayer";
+import { useRegionalPoiData, type PoiFeatureCollection } from "../poi/useRegionalPoiData";
 import MapCard from "../../ui/MapCard";
 import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
@@ -35,8 +34,7 @@ type TraditionalMarketProperties = {
   dedicatedParking?: boolean;
 };
 
-type TraditionalMarketData = FeatureCollection<Point, TraditionalMarketProperties> & {
-  referenceDate: string;
+type TraditionalMarketData = PoiFeatureCollection<TraditionalMarketProperties> & {
   totalCount?: number;
   excludedWithoutCoordinates?: number;
 };
@@ -77,7 +75,7 @@ type Props = {
   poiStyle?: PoiStyle;
 };
 
-export default function TraditionalMarketOverlay({
+function TraditionalMarketOverlay({
   muted,
   enabled,
   menuSlot,
@@ -87,25 +85,17 @@ export default function TraditionalMarketOverlay({
   areaName,
   poiStyle = DEFAULT_LAYER_STYLES.markets,
 }: Props) {
-  const [data, setData] = useState<TraditionalMarketData | null>(null);
-  const [failed, setFailed] = useState(false);
   const [category, setCategory] = useState<CategoryFilter>("전체");
-
-  const locate = useMemo(
-    () => (enabled && boundary ? createPolygonLocator([boundary]) : null),
-    [boundary, enabled],
-  );
-
-  const regionalMarkets = useMemo(() => {
-    if (!data || !locate) return null;
-    return data.features.filter(
-      ({
-        geometry: {
-          coordinates: [lng, lat],
-        },
-      }) => locate(lng, lat) >= 0,
-    );
-  }, [data, locate]);
+  const { data, failed, retry, regionalFeatures: regionalMarkets } = useRegionalPoiData<
+    TraditionalMarketProperties,
+    TraditionalMarketData
+  >({
+    url: "/data/traditional-markets.geojson",
+    enabled,
+    boundary,
+    loadError: "전통시장 위치를 불러오지 못했습니다.",
+    formatError: "전통시장 데이터 형식이 올바르지 않습니다.",
+  });
 
   const visibleMarkets = useMemo(() => {
     if (!regionalMarkets) return null;
@@ -125,32 +115,6 @@ export default function TraditionalMarketOverlay({
   );
 
   const hasData = data !== null;
-
-  useEffect(() => {
-    if (!enabled || data || failed) return;
-    const controller = new AbortController();
-    fetchJson<TraditionalMarketData>("/data/traditional-markets.geojson", {
-      signal: controller.signal,
-      timeout: 30000,
-      error: "전통시장 위치를 불러오지 못했습니다.",
-    })
-      .then((snapshot) => {
-        if (controller.signal.aborted) return;
-        if (
-          snapshot.type !== "FeatureCollection" ||
-          !Array.isArray(snapshot.features) ||
-          !snapshot.features.length ||
-          !snapshot.referenceDate
-        ) {
-          throw new Error("전통시장 데이터 형식이 올바르지 않습니다.");
-        }
-        setData(snapshot);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [enabled, data, failed]);
 
   const { selection, closeSelection, fill } = usePoiMapLayer<TraditionalMarketProperties>({
     map,
@@ -268,7 +232,7 @@ export default function TraditionalMarketOverlay({
             {failed ? (
               <LayerInlineError
                 message="전통시장 자료를 불러오지 못했습니다."
-                onRetry={() => setFailed(false)}
+                onRetry={retry}
               />
             ) : (
               <p className="dn-menu-note dn-num">
@@ -284,3 +248,5 @@ export default function TraditionalMarketOverlay({
     </>
   );
 }
+
+export default memo(TraditionalMarketOverlay);

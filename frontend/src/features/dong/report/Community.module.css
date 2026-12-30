@@ -1,0 +1,192 @@
+.bars {
+  display: flex;
+  gap: 2px;
+  margin-top: 24px;
+}
+.bars button {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--ink-muted);
+  font-size: 10px;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.bars button:focus:not(:focus-visible) {
+  outline: none;
+}
+.bars button[aria-pressed="true"] {
+  color: var(--accent-ink);
+  font-weight: 750;
+}
+.bars button > span {
+  position: relative;
+  height: 80px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  border-bottom: 1px solid var(--divider);
+}
+.bars b {
+  background: var(--accent);
+  opacity: 0.55;
+  width: 70%;
+  max-width: 32px;
+  border-radius: 3px 3px 0 0;
+}
+.bars button[aria-pressed="true"] b {
+  opacity: 1;
+}
+.bars i {
+  position: absolute;
+  left: 6%;
+  width: 88%;
+  height: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+.pair,
+.table > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--divider);
+  padding: 9px 0;
+}
+.table > div {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.table > div > span:first-child {
+  text-align: left;
+}
+.plot {
+  display: block;
+  width: 100%;
+  color: var(--ink-muted);
+  margin-top: 14px;
+}
+.plot:focus,
+.plot:focus-visible {
+  outline: none;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.fold {
+  margin-top: 9px;
+  border-top: 1px solid var(--divider);
+  interpolate-size: allow-keywords;
+}
+.fold::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow-x: visible;
+  overflow-y: clip;
+  contain: layout;
+}
+.fold[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fold::details-content {
+    transition:
+      block-size 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.18s ease,
+      content-visibility 0.24s allow-discrete,
+      display 0.24s allow-discrete;
+  }
+}
+.fold summary,
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 42px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 9px 6px;
+  margin-inline: -6px;
+  width: calc(100% + 12px);
+  border-radius: var(--radius-md);
+  transition: background 0.12s ease;
+}
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+.fold summary::after {
+  content: "+";
+  flex: none;
+  width: 18px;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 500;
+  color: var(--accent-ink);
+}
+.fold[open] > summary::after {
+  content: "−";
+}
+.link {
+  color: var(--accent-ink);
+}
+.link:disabled {
+  cursor: default;
+  color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .link:enabled:hover,
+  .fold summary:hover,
+  .bars button:hover {
+    background: var(--fill-hover);
+  }
+}
+.link:enabled:active,
+.fold summary:active,
+.bars button:active {
+  background: var(--fill-pressed);
+}
+@media (max-width: 760px) {
+  .bars button {
+    font-size: 11.5px;
+    gap: 9px;
+  }
+  .bars button > span {
+    height: 92px;
+  }
+  .pair,
+  .table > div {
+    font-size: 14px;
+    padding: 11px 0;
+  }
+  .fold summary,
+  .link {
+    font-size: 15px;
+    min-height: 48px;
+    padding: 11px 6px;
+  }
+  .axis {
+    font-size: 12.5px;
+  }
+}

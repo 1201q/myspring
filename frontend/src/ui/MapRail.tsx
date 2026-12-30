@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import type { Map as LibreMap } from "maplibre-gl";
 import { LocateFixed, Minus, Moon, MousePointerClick, Plus, Sun } from "lucide-react";
 import type { Theme } from "../lib/theme";
@@ -17,7 +17,7 @@ type Props = {
 };
 
 /** Bottom-right map controls (design system v2 c3: MapControls). */
-export default function MapRail({
+function MapRail({
   map,
   theme,
   onToggleTheme,
@@ -156,3 +156,5 @@ export default function MapRail({
     </div>
   );
 }
+
+export default memo(MapRail);

@@ -1,0 +1,120 @@
+.mock-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.mock-legend {
+  font: var(--text-caption);
+}
+.mock-legend button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: var(--text-label);
+}
+.mock-strip {
+  display: flex;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+}
+.mock-strip i {
+  width: 22px;
+  height: 7px;
+}
+.design-tools {
+  position: absolute;
+  top: var(--edge);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: calc(var(--z-chrome) + 3);
+  font: var(--text-label);
+}
+.design-trigger {
+  height: var(--control-lg);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 12px;
+  border-radius: var(--radius-md);
+}
+.design-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(300px, 94vw);
+  max-height: calc(100dvh - 90px);
+  border-radius: var(--radius-xl);
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  gap: 8px;
+}
+.design-panel header,
+.design-panel footer,
+.design-fields label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.design-fields label {
+  min-height: var(--control-md);
+}
+.design-fields input[type="color"] {
+  cursor: pointer;
+  width: 52px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.design-fields input[type="range"] {
+  width: 110px;
+  margin-left: auto;
+  accent-color: var(--accent);
+}
+.design-fields output {
+  width: 34px;
+  text-align: right;
+}
+.design-fields textarea {
+  width: 100%;
+  height: 100px;
+  margin-top: 8px;
+  background: var(--surface-well);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 8px;
+  resize: vertical;
+  font: 11px/1.5 monospace;
+}
+@media (max-width: 1000px) {
+  .design-tools {
+    top: 66px;
+    right: var(--edge);
+    left: auto;
+    transform: none;
+  }
+  .design-panel {
+    left: auto;
+    right: 0;
+    transform: none;
+    max-height: calc(100dvh - 130px);
+  }
+}
+@media (max-width: 760px) {
+  .design-tools {
+    top: 60px;
+    right: var(--edge-mobile);
+  }
+  .design-trigger {
+    font-size: 0;
+    padding: 0 12px;
+    gap: 0;
+    border-radius: var(--radius-pill);
+  }
+}

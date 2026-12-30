@@ -1,29 +1,23 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { createUiSession } from "../lib/renderUi.mjs";
+import { createViteLoader } from "../lib/testHarness.mjs";
 import { initialLayers, layerReducer, legendTabs } from "./panelState.ts";
 import { cloneDefaultStyles } from "../ui/layerStyles.ts";
 
-let server;
+let vite;
 before(async () => {
-  server = await createServer({
-    root: fileURLToPath(new URL("../../", import.meta.url)),
-    configFile: false,
-    appType: "custom",
-    server: { middlewareMode: true, hmr: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  });
+  vite = await createViteLoader();
 });
 after(async () => {
-  await server?.close();
+  await vite?.close();
 });
 
 async function render(path, props) {
-  const { default: Component } = await server.ssrLoadModule(path);
+  const { default: Component } = await vite.load(path);
   return JSDOM.fragment(renderToStaticMarkup(createElement(Component, props)));
 }
 
@@ -106,26 +100,11 @@ test("지도 컨트롤은 테마 전환 방향과 GPS 요청 중 비활성 상�
 
 /** Opens a drilled-down sheet on top of two app history entries. */
 async function openSheet(t, startDepth) {
-  const dom = new JSDOM('<main id="root"></main>', { url: "https://localhost/" });
-  const { window } = dom;
-  const globals = {
-    window, document: window.document, HTMLElement: window.HTMLElement,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: class { observe() {} disconnect() {} },
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  Object.assign(globalThis, globals);
-  const { act } = await import("react");
-  const { createRoot } = await import("react-dom/client");
+  const ui = createUiSession(t, { url: "https://localhost/" });
+  const { window, document } = ui;
   // BottomSheet keeps its history bookkeeping per module, like one page load.
-  server.moduleGraph.invalidateAll();
-  const { default: Sheet } = await server.ssrLoadModule("/src/ui/BottomSheet.tsx");
-  const root = createRoot(document.getElementById("root"));
-  t.after(async () => {
-    await act(async () => root.unmount());
-    window.close();
-    for (const key of Object.keys(globals)) delete globalThis[key];
-  });
+  vite.invalidate();
+  const { default: Sheet } = await vite.load("/src/ui/BottomSheet.tsx");
   const { history } = window;
   // The entry below the map shows whether closing steps back too far and leaves the map.
   history.replaceState({ source: "before" }, "", "/");
@@ -133,28 +112,43 @@ async function openSheet(t, startDepth) {
   const pushes = t.mock.method(history, "pushState");
   const jumps = t.mock.method(history, "go");
   const sheet = { depth: startDepth, closed: 0 };
-  const draw = () => root.render(createElement(Sheet, {
-    title: "리포트", historyDepth: sheet.depth,
-    onBack: () => { sheet.depth--; draw(); },
-    onClose: () => { sheet.closed++; root.render(null); },
-  }));
-  await act(async () => draw());
+  const draw = () =>
+    ui.render(
+      createElement(Sheet, {
+        title: "리포트",
+        historyDepth: sheet.depth,
+        onBack: () => {
+          sheet.depth--;
+          void draw();
+        },
+        onClose: () => {
+          sheet.closed++;
+          void ui.render(null);
+        },
+      }),
+    );
+  await draw();
   const markers = pushes.mock.callCount();
   assert.equal(markers, startDepth + 1);
-  const wait = (ms) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
   return {
-    sheet, history,
+    sheet,
+    history,
     dialogs: () => document.querySelectorAll('[role="dialog"]').length,
-    back: () => act(async () => {
-      const popped = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
-      history.back();
-      await popped;
-    }),
-    pressClose: () => act(async () => document.querySelector('button[aria-label="닫기"]').click()),
+    back: () =>
+      act(async () => {
+        const popped = new Promise((resolve) =>
+          window.addEventListener("popstate", resolve, { once: true }),
+        );
+        history.back();
+        await popped;
+      }),
+    pressClose: () => ui.click(document.querySelector('button[aria-label="닫기"]')),
     /** The sheet swallows the pop of its own cleanup, so watch the result instead of the event. */
     async settle() {
-      for (let tries = 0; tries < 60 && (!sheet.closed || history.state?.__dnSheet); tries++) await wait(25);
-      await wait(50);
+      await ui.waitFor(() => sheet.closed > 0 && !history.state?.__dnSheet, {
+        timeout: 2000,
+        label: "sheet history cleanup",
+      });
     },
     jumps: () => jumps.mock.calls.map((call) => call.arguments[0]),
     assertOnMap(search = "?area=41111") {
@@ -206,7 +200,7 @@ for (const [name, close] of [
 ])
   test(`시트에서 지역을 바꾸고 ${name} 닫아도 주소는 바꾼 지역을 유지한다`, { timeout: 5000 }, async (t) => {
     const ui = await openSheet(t, 2);
-    const { syncUrl, releaseUrl } = await server.ssrLoadModule("/src/lib/syncUrl.ts");
+    const { syncUrl, releaseUrl } = await vite.load("/src/lib/syncUrl.ts");
     t.after(releaseUrl);
     syncUrl("/?area=30140");
     assert.equal(ui.history.state.__dnDepth, 2, "시트 단계 표시를 보존한다");

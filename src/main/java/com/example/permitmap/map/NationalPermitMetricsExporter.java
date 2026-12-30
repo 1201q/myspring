@@ -83,7 +83,7 @@ public final class NationalPermitMetricsExporter {
     try {
       var futures = new ArrayList<Future<CategoryScanResult>>();
       for (var category : categories) {
-        futures.add(pool.submit(() -> scanCategoryCsv(category.id(), csvDir, locators, asOf, leafCount)));
+        futures.add(pool.submit(() -> scanCategoryCsv(category.id(), csvDir, locators, asOf, leafCount, null)));
       }
       var merged = new LinkedHashMap<String, PermitMetricsAccumulator>();
       for (var region : NationalPlaybackService.REGIONS) {
@@ -214,7 +214,7 @@ public final class NationalPermitMetricsExporter {
         new GlobalAudit(globalAudit[0], globalAudit[1], globalAudit[2]));
   }
 
-  private static Map<String, DongPolygonLocator> loadLocators(Path dongDir) throws IOException {
+  static Map<String, DongPolygonLocator> loadLocators(Path dongDir) throws IOException {
     var result = new LinkedHashMap<String, DongPolygonLocator>();
     for (var region : NationalPlaybackService.REGIONS) {
       Path file = dongDir.resolve(region.id() + "-20261001.geojson");
@@ -223,7 +223,7 @@ public final class NationalPermitMetricsExporter {
     return result;
   }
 
-  private static LocalDate resolveCsvAsOf(Path csvDir) throws IOException {
+  static LocalDate resolveCsvAsOf(Path csvDir) throws IOException {
     LocalDate earliest = null;
     for (var category : MapQueryService.CATEGORIES) {
       Path meta = csvDir.resolve(category.id() + ".download.json");
@@ -238,12 +238,17 @@ public final class NationalPermitMetricsExporter {
     return earliest != null ? earliest : LocalDate.now(ZoneId.of("Asia/Seoul"));
   }
 
-  private static CategoryScanResult scanCategoryCsv(
+  interface ReportSink {
+    void accept(String region, String dong, int leaf, LocalDate open, LocalDate close,
+        String status, String name, String road, String id);
+  }
+
+  static CategoryScanResult scanCategoryCsv(
       String categoryId,
       Path csvDir,
       Map<String, DongPolygonLocator> locators,
       LocalDate asOf,
-      int leafCount)
+      int leafCount, ReportSink sink)
       throws IOException {
     var transform = createNational5174Transform();
     var srcCoord = new ProjCoordinate();
@@ -251,9 +256,11 @@ public final class NationalPermitMetricsExporter {
     var accumulators = new LinkedHashMap<String, PermitMetricsAccumulator>();
     var bboxes = new HashMap<String, double[]>();
     for (var region : NationalPlaybackService.REGIONS) {
-      accumulators.put(
-          region.id(),
-          new PermitMetricsAccumulator(asOf, locators.get(region.id()).dongs().size(), leafCount));
+      if (sink == null) {
+        accumulators.put(
+            region.id(),
+            new PermitMetricsAccumulator(asOf, locators.get(region.id()).dongs().size(), leafCount));
+      }
       bboxes.put(region.id(), region.bbox());
     }
 
@@ -268,6 +275,7 @@ public final class NationalPermitMetricsExporter {
         var parser = CSVParser.builder().setReader(reader).setFormat(format).get()) {
       var headers = parser.getHeaderMap();
       int idxName = headerIndex(headers, "사업장명");
+      int idxId = headerIndex(headers, "관리번호");
       int idxPermitted = headerIndex(headers, "인허가일자");
       int idxClosed = headerIndex(headers, "폐업일자");
       int idxStatus = headerIndex(headers, "영업상태명");
@@ -331,6 +339,13 @@ public final class NationalPermitMetricsExporter {
               }
             }
           }
+        }
+        if (sink != null) {
+          if (dongIndex >= 0) {
+            sink.accept(regionId, locators.get(regionId).dongs().get(dongIndex).code(),
+                resolution.leaf().code(), permittedOn, closedOn, status, name, road, getCell(record, idxId));
+          }
+          continue;
         }
         accumulators
             .get(regionId)
@@ -504,7 +519,7 @@ public final class NationalPermitMetricsExporter {
     return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
   }
 
-  private record CategoryScanResult(
+  record CategoryScanResult(
       Map<String, PermitMetricsAccumulator> accumulators,
       long unknownAddress,
       long missingCoord,

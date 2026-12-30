@@ -35,6 +35,28 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      {
+        name: "j2-local-preview",
+        apply: "serve",
+        configureServer(server) {
+          // Expose only the packaged, anonymous JSON. Never serve the CSV staging directory.
+          server.middlewares.use("/data/report", (req, res, next) => {
+            const url = req.url?.split("?")[0];
+            if (
+              !url ||
+              !/^\/\d{4}-\d{2}-\d{2}\/(?:benchmarks|[a-z]+\/(?:region|area|dong)-[a-z0-9]+)\.json$/.test(
+                url,
+              )
+            )
+              return next();
+            const file = path.join(rootDir, "../build/j2-preview", url);
+            if (!fs.existsSync(file)) return next();
+            res.setHeader("Content-Type", "application/json; charset=utf-8");
+            res.setHeader("Cache-Control", "no-store");
+            fs.createReadStream(file).on("error", next).pipe(res);
+          });
+        },
+      },
       react(),
       ...(skipPublicData ? [copyPublicWithoutData(publicDir, outDir)] : []),
     ],
