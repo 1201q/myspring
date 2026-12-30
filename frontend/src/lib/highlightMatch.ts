@@ -1,23 +1,9 @@
+import { charToChoseong, isChoseongToken } from "./hangul.ts";
+
 export type HighlightSegment = {
   text: string;
   match: boolean;
 };
-
-const CHOSEONG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
-const JAMO_RE = /[ㄱ-ㅎ]/;
-const SYLLABLE_RE = /[가-힣]/;
-
-function charToChoseong(ch: string): string {
-  const code = ch.charCodeAt(0);
-  if (code >= 0xac00 && code <= 0xd7a3) {
-    return CHOSEONG[Math.floor((code - 0xac00) / 588)]!;
-  }
-  return ch.toLowerCase();
-}
-
-function isChoseongToken(token: string): boolean {
-  return JAMO_RE.test(token) && !SYLLABLE_RE.test(token);
-}
 
 /**
  * Splits `text` into matched/unmatched segments for `query`.

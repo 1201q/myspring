@@ -1,16 +1,15 @@
 import { indexPoiCards } from "../poi/poiInteraction";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
+import type { MultiPolygon, Polygon } from "geojson";
 import { Hospital } from "lucide-react";
 import type { Map as LibreMap } from "maplibre-gl";
-import { fetchJson } from "../../lib/fetchJson";
-import { formatAddress, formatCount, formatDate } from "../../lib/format";
-import { createPolygonLocator } from "../../lib/geo";
+import { formatAddress, formatCount, formatDate, formatHomepageHost } from "../../lib/format";
 import type { Theme } from "../../lib/theme";
 import { DEFAULT_LAYER_STYLES, type PoiStyle } from "../../ui/layerStyles";
 import { POI_LAYERS } from "../poi/poiLayers";
 import { usePoiMapLayer } from "../poi/usePoiMapLayer";
+import { useRegionalPoiData } from "../poi/useRegionalPoiData";
 import MapCard from "../../ui/MapCard";
 import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
@@ -29,20 +28,8 @@ type HospitalProperties = {
   homepage?: string;
 };
 
-type HospitalData = FeatureCollection<Point, HospitalProperties> & {
-  referenceDate: string;
-};
-
 const GRADES = ["전체", "상급종합", "종합병원"] as const;
 type GradeFilter = (typeof GRADES)[number];
-
-function formatHomepageHost(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  }
-}
 
 function formatReferenceMonth(value: string | null) {
   if (!value) return null;
@@ -72,25 +59,15 @@ function HospitalOverlay({
   areaName,
   poiStyle = DEFAULT_LAYER_STYLES.hospitals,
 }: Props) {
-  const [data, setData] = useState<HospitalData | null>(null);
-  const [failed, setFailed] = useState(false);
   const [grade, setGrade] = useState<GradeFilter>("전체");
-
-  const locate = useMemo(
-    () => (enabled && boundary ? createPolygonLocator([boundary]) : null),
-    [boundary, enabled],
-  );
-
-  const regionalHospitals = useMemo(() => {
-    if (!data || !locate) return null;
-    return data.features.filter(
-      ({
-        geometry: {
-          coordinates: [lng, lat],
-        },
-      }) => locate(lng, lat) >= 0,
-    );
-  }, [data, locate]);
+  const { data, failed, retry, regionalFeatures: regionalHospitals } =
+    useRegionalPoiData<HospitalProperties>({
+      url: "/data/hospitals.geojson",
+      enabled,
+      boundary,
+      loadError: "종합병원 위치를 불러오지 못했습니다.",
+      formatError: "종합병원 데이터 형식이 올바르지 않습니다.",
+    });
 
   const visibleHospitals = useMemo(() => {
     if (!regionalHospitals) return null;
@@ -105,32 +82,6 @@ function HospitalOverlay({
   );
 
   const hasData = data !== null;
-
-  useEffect(() => {
-    if (!enabled || data || failed) return;
-    const controller = new AbortController();
-    fetchJson<HospitalData>("/data/hospitals.geojson", {
-      signal: controller.signal,
-      timeout: 30000,
-      error: "종합병원 위치를 불러오지 못했습니다.",
-    })
-      .then((snapshot) => {
-        if (controller.signal.aborted) return;
-        if (
-          snapshot.type !== "FeatureCollection" ||
-          !Array.isArray(snapshot.features) ||
-          !snapshot.features.length ||
-          !snapshot.referenceDate
-        ) {
-          throw new Error("종합병원 데이터 형식이 올바르지 않습니다.");
-        }
-        setData(snapshot);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [enabled, data, failed]);
 
   const { selection, closeSelection, fill } = usePoiMapLayer<HospitalProperties>({
     map,
@@ -271,7 +222,7 @@ function HospitalOverlay({
             {failed ? (
               <LayerInlineError
                 message="병원 자료를 불러오지 못했습니다."
-                onRetry={() => setFailed(false)}
+                onRetry={retry}
               />
             ) : (
               <p className="dn-menu-note dn-num">

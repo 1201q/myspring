@@ -1,15 +1,14 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
+import type { Feature, MultiPolygon, Point, Polygon } from "geojson";
 import { GraduationCap } from "lucide-react";
 import type { Map as LibreMap } from "maplibre-gl";
-import { fetchJson } from "../../lib/fetchJson";
-import { formatAddress, formatCount, formatDate } from "../../lib/format";
-import { createPolygonLocator } from "../../lib/geo";
+import { formatAddress, formatCount, formatDate, formatHomepageHost } from "../../lib/format";
 import type { Theme } from "../../lib/theme";
 import { DEFAULT_LAYER_STYLES, type PoiStyle } from "../../ui/layerStyles";
 import { POI_LAYERS } from "../poi/poiLayers";
 import { usePoiMapLayer } from "../poi/usePoiMapLayer";
+import { useRegionalPoiData, type PoiFeatureCollection } from "../poi/useRegionalPoiData";
 import MapCard from "../../ui/MapCard";
 import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
@@ -33,8 +32,7 @@ type K12Properties = {
   teachers?: number;
 };
 
-type SchoolData = FeatureCollection<Point, K12Properties> & {
-  referenceDate: string;
+type SchoolData = PoiFeatureCollection<K12Properties> & {
   statsYear?: number;
 };
 
@@ -63,14 +61,6 @@ function formatRatio(numerator: number, denominator: number) {
   return (numerator / denominator).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
 }
 
-function formatHomepageHost(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  }
-}
-
 type Props = {
   muted: boolean;
   enabled: boolean;
@@ -92,26 +82,20 @@ function SchoolOverlay({
   areaName,
   poiStyle = DEFAULT_LAYER_STYLES.schools,
 }: Props) {
-  const [data, setData] = useState<SchoolData | null>(null);
-  const [failed, setFailed] = useState(false);
   const [level, setLevel] = useState<Level>("전체");
   const showSchools = level !== "대학";
   const showUniversities = level === "전체" || level === "대학";
-  const locate = useMemo(
-    () => (enabled && boundary ? createPolygonLocator([boundary]) : null),
-    [boundary, enabled],
-  );
+  const { data, failed, retry, locate, regionalFeatures: regionalSchools } = useRegionalPoiData<
+    K12Properties,
+    SchoolData
+  >({
+    url: "/data/schools.geojson",
+    enabled,
+    boundary,
+    loadError: "학교 위치를 불러오지 못했습니다.",
+    formatError: "학교 위치 데이터 형식이 올바르지 않습니다.",
+  });
   const universities = useUniversityLocations(enabled, locate);
-  const regionalSchools = useMemo(() => {
-    if (!data || !locate) return null;
-    return data.features.filter(
-      ({
-        geometry: {
-          coordinates: [lng, lat],
-        },
-      }) => locate(lng, lat) >= 0,
-    );
-  }, [data, locate]);
   const visibleSchools = useMemo(() => {
     if (!regionalSchools || level === "대학") return null;
     return level === "전체"
@@ -148,32 +132,6 @@ function SchoolOverlay({
   }, [visibleSchools, universities.points, universities.byKey, showUniversities]);
 
   const hasData = data !== null || universities.referenceDate !== null;
-
-  useEffect(() => {
-    if (!enabled || data || failed) return;
-    const controller = new AbortController();
-    fetchJson<SchoolData>("/data/schools.geojson", {
-      signal: controller.signal,
-      timeout: 30000,
-      error: "학교 위치를 불러오지 못했습니다.",
-    })
-      .then((schools) => {
-        if (controller.signal.aborted) return;
-        if (
-          schools.type !== "FeatureCollection" ||
-          !Array.isArray(schools.features) ||
-          !schools.features.length ||
-          !schools.referenceDate
-        ) {
-          throw new Error("학교 위치 데이터 형식이 올바르지 않습니다.");
-        }
-        setData(schools);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [enabled, data, failed]);
 
   const { selection, closeSelection, fill } = usePoiMapLayer<SchoolCardItem>({
     map,
@@ -358,7 +316,7 @@ function SchoolOverlay({
               <LayerInlineError
                 message="일부 학교 자료를 불러오지 못했습니다."
                 onRetry={() => {
-                  if (failed) setFailed(false);
+                  if (failed) retry();
                   if (universities.error) universities.retry();
                 }}
               />

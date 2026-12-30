@@ -1,15 +1,14 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
+import type { MultiPolygon, Polygon } from "geojson";
 import { Landmark } from "lucide-react";
 import type { Map as LibreMap } from "maplibre-gl";
-import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount, formatDate } from "../../lib/format";
-import { createPolygonLocator } from "../../lib/geo";
 import type { Theme } from "../../lib/theme";
 import { DEFAULT_LAYER_STYLES, type PoiStyle } from "../../ui/layerStyles";
 import { POI_LAYERS } from "../poi/poiLayers";
 import { usePoiMapLayer } from "../poi/usePoiMapLayer";
+import { useRegionalPoiData } from "../poi/useRegionalPoiData";
 import MapCard from "../../ui/MapCard";
 import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
@@ -24,7 +23,6 @@ type Facility = {
   visitors?: number;
   index?: number;
 };
-type CultureData = FeatureCollection<Point, Facility> & { referenceDate: string };
 
 type Props = {
   muted: boolean;
@@ -45,8 +43,13 @@ function CultureOverlay({
   areaName,
   poiStyle = DEFAULT_LAYER_STYLES.culture,
 }: Props) {
-  const [data, setData] = useState<CultureData | null>(null);
   const [category, setCategory] = useState("");
+  const { data, failed, retry, regionalFeatures } = useRegionalPoiData<Facility>({
+    url: "/data/culture-facilities.geojson",
+    boundary,
+    loadError: "문화시설 자료를 불러오지 못했습니다.",
+    formatError: "문화시설 자료 형식이 올바르지 않습니다.",
+  });
   const categories = useMemo(
     () => [
       "",
@@ -54,50 +57,15 @@ function CultureOverlay({
     ],
     [data],
   );
-  const [failed, setFailed] = useState(false);
-  const visible = useMemo(() => {
-    if (!data || !boundary) return null;
-    const locate = createPolygonLocator([boundary]);
-    return {
-      ...data,
-      features: data.features.filter(
-        ({
-          geometry: {
-            coordinates: [lng, lat],
-          },
-        }) => locate(lng, lat) >= 0,
-      ),
-    };
-  }, [data, boundary]);
+  const visible = useMemo(
+    () => (data && regionalFeatures ? { ...data, features: regionalFeatures } : null),
+    [data, regionalFeatures],
+  );
   const count = useMemo(() => {
     if (!visible) return 0;
     if (!category) return visible.features.length;
     return visible.features.filter(({ properties }) => properties.category === category).length;
   }, [visible, category]);
-
-  useEffect(() => {
-    if (data || failed) return;
-    const controller = new AbortController();
-    fetchJson<CultureData>("/data/culture-facilities.geojson", {
-      signal: controller.signal,
-      timeout: 30000,
-      error: "문화시설 자료를 불러오지 못했습니다.",
-    })
-      .then((snapshot) => {
-        if (
-          snapshot.type !== "FeatureCollection" ||
-          !snapshot.features?.length ||
-          !snapshot.referenceDate
-        ) {
-          throw new Error("문화시설 자료 형식이 올바르지 않습니다.");
-        }
-        if (!controller.signal.aborted) setData(snapshot);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [data, failed]);
 
   const { selection, closeSelection, fill } = usePoiMapLayer<Facility>({
     map,
@@ -188,7 +156,7 @@ function CultureOverlay({
             {failed ? (
               <LayerInlineError
                 message="문화시설 자료를 불러오지 못했습니다."
-                onRetry={() => setFailed(false)}
+                onRetry={retry}
               />
             ) : (
               <p className="dn-menu-note dn-num">
