@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { DockKey } from "./layers";
 import { DOCK_LABEL, LEGEND_TAB_LABEL } from "./layers";
 import { LegendMenuContext } from "./legendMenu";
@@ -21,7 +22,7 @@ type Props = {
  * Renders halo-stroked text directly on the map with pointer-events passthrough except for
  * tabs, title trigger, info popover, and zoom hint button.
  */
-export default function InfoDock({
+function InfoDock({
   tabs,
   active,
   onTab,
@@ -65,3 +66,5 @@ export default function InfoDock({
     </section>
   );
 }
+
+export default memo(InfoDock);

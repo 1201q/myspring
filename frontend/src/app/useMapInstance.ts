@@ -5,6 +5,7 @@ import { ELEVATION_SOURCE, LAND_PRICE_SOURCES, LAND_ZONES_SOURCE } from "../feat
 import { SGIS_SOURCES } from "../features/sgis/sgisGrid";
 import { ensurePmtilesProtocol } from "../lib/pmtilesProtocol";
 import type { Theme } from "../lib/theme";
+import { quantizeZoom } from "./zoomBucket";
 
 maplibregl.setWorkerUrl(mapWorkerUrl);
 ensurePmtilesProtocol();
@@ -72,7 +73,7 @@ export function useMapInstance(theme: Theme, allowRotate: boolean) {
         }
       });
       instance.on("zoom", () => {
-        if (!disposed) setZoom(instance.getZoom());
+        if (!disposed) setZoom(quantizeZoom(instance.getZoom()));
       });
       instance.on("error", (event) => {
         if (

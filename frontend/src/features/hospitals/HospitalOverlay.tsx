@@ -1,5 +1,5 @@
 import { indexPoiCards } from "../poi/poiInteraction";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
 import { Hospital } from "lucide-react";
@@ -62,7 +62,7 @@ type Props = {
   poiStyle?: PoiStyle;
 };
 
-export default function HospitalOverlay({
+function HospitalOverlay({
   muted,
   enabled,
   menuSlot,
@@ -285,3 +285,5 @@ export default function HospitalOverlay({
     </>
   );
 }
+
+export default memo(HospitalOverlay);

@@ -1,5 +1,5 @@
 import { indexPoiCards } from "../poi/poiInteraction";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
 import { ShoppingBasket } from "lucide-react";
@@ -77,7 +77,7 @@ type Props = {
   poiStyle?: PoiStyle;
 };
 
-export default function TraditionalMarketOverlay({
+function TraditionalMarketOverlay({
   muted,
   enabled,
   menuSlot,
@@ -284,3 +284,5 @@ export default function TraditionalMarketOverlay({
     </>
   );
 }
+
+export default memo(TraditionalMarketOverlay);
