@@ -5,6 +5,7 @@ import type { DongFeature } from "../../ui/FilterCapsule";
 import type { ScopeInput } from "./report/benchmarks";
 import AnnualFlowChart from "./report/charts/AnnualFlowChart";
 import type { FlowInput } from "./report/reportModel";
+import ReportSkeleton from "./report/ReportSkeleton";
 import type { ReportNavigation } from "./report/useReportNavigation";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
@@ -355,6 +356,7 @@ function DongReportDrawer({
     </header>
   );
   const showPreview = !!previewInput && !!report && preview && !error && !loading;
+  const showPreviewLoading = preview && !ranking && !error && (loading || !report || !previewInput);
   return (
     <div ref={rootRef} onKeyDown={(e) => {
       if (mobile && preview && e.key === "Escape" && (ranking || report?.parentLabel)) {
@@ -362,9 +364,10 @@ function DongReportDrawer({
         goBack();
       }
     }} className={`${styles.root}${mobile ? ` ${styles.isMobile}` : ""}`}>
+      {showPreviewLoading && <ReportSkeleton header={header} status="리포트 불러오는 중…" />}
       {previewInput && report && showPreview && (
         <div style={{ display: ranking ? "none" : "contents" }}>
-          <Suspense fallback={<div role="status">리포트 준비 중…</div>}>
+          <Suspense fallback={<ReportSkeleton header={ranking ? null : header} status="리포트 준비 중…" />}>
             <ReportBody
               input={previewInput}
               regions={previewRegions}
@@ -386,7 +389,7 @@ function DongReportDrawer({
           </Suspense>
         </div>
       )}
-      {(!showPreview || ranking) && (
+      {((!showPreview && !showPreviewLoading) || ranking) && (
         <>
           {header}
           {/* 2 Tabs: 리포트 | 순위 */}

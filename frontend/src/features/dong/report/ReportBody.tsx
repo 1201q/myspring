@@ -17,6 +17,7 @@ import Flow from "./sections/Flow";
 import Industry from "./sections/Industry";
 import Stability from "./sections/Stability";
 import ReportHeader from "./ReportHeader";
+import ReportSkeleton from "./ReportSkeleton";
 import BoundaryHero from "./BoundaryHero";
 import DistributionChart from "./DistributionChart";
 import { metricLabels } from "./insights";
@@ -45,14 +46,7 @@ export default function ReportBody(props: Props) {
     [input, report, national.data],
   );
   if (model.status !== "ready")
-    return (
-      <div className={s.root}>
-        <div className={s.fixed}>{props.header}</div>
-        <div className={`${s.scroll} dn-scroll`}>
-          <p role="status">지역 자료를 맞추고 있습니다…</p>
-        </div>
-      </div>
-    );
+    return <ReportSkeleton header={props.header} status="지역 자료를 맞추고 있습니다…" />;
   return (
     <Ready
       key={model.key}

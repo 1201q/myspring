@@ -197,7 +197,7 @@
 }
 .scroll h3 {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
   font-size: 13px;
   color: var(--ink-muted);
@@ -206,7 +206,7 @@
 }
 .scroll h3 > i {
   font:
-    italic 22px Georgia,
+    italic 22px/1 Georgia,
     serif;
   color: var(--accent-ink);
 }
