@@ -10,7 +10,7 @@ import { releaseUrl, syncUrl } from "../../lib/syncUrl";
 import { useDongEconomyContext } from "../dong/useDongEconomyContext";
 import { useDongInfraSummary } from "../dong/useDongInfraSummary";
 import DongReportDrawer, { ReportHeaderActions } from "../dong/DongReportDrawer";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   usePlaybackOverlays,
   AREA_HIGHLIGHTS,
@@ -34,7 +34,7 @@ import type { Business } from "../../data/business";
 import type { LocationGroup } from "../business/locationGroups";
 import { useDongStatistics } from "../dong/useDongStatistics";
 import { dongClass, dongColor } from "../dong/dongStatistics";
-import { DongCard, DongLegend, DongMetricMenu, DongRank } from "../dong/DongParts";
+import { DongCard, DongLegend, DongMetricMenu } from "../dong/DongParts";
 import type { DongRow } from "../dong/DongParts";
 import { usePermitMetrics } from "../dong/usePermitMetrics";
 import { usePopulation } from "../population/usePopulation";
@@ -54,7 +54,7 @@ import RankPanel from "../../ui/RankPanel";
 import type { RankTab } from "../../ui/RankPanel";
 import { MobileQuickActions } from "../../ui/LayerPanel";
 import { usePlaybackScope } from "./usePlaybackScope";
-import BizRank from "./BizRank";
+import PlaybackRankContent from "./PlaybackRankContent";
 import MapCard from "../../ui/MapCard";
 import type { PlaybackView } from "../../app/playbackView";
 import cardStyles from "../../ui/MapCard.module.css";
@@ -83,7 +83,7 @@ import { areaBounds, dongInArea, areaOptions } from "../../data/sigungu";
 import PlaybackBar, { PlaybackBarLoading } from "./PlaybackBar";
 import { activitySeries, buildAnnualFlowSeries, formatMonth, monthYear } from "./playbackSeries";
 import Toast from "../../ui/Toast";
-import { MapNote, RankSkeleton } from "../../ui/States";
+import { MapNote } from "../../ui/States";
 import { sumRange } from "../../lib/monthlyCounts";
 import { formatCount, formatDelta } from "../../lib/format";
 import { slidingIndicator } from "../../lib/slidingIndicator";
@@ -182,7 +182,7 @@ function progressLabel(value: LoadProgress, name: string): { text: string; perce
     percent: value.total ? Math.round((value.bytes / value.total) * 100) : 100,
   };
 }
-export default function NationalPlayback({
+function NationalPlayback({
   initialUrl,
   activeFillLayer = null,
   activeLayer,
@@ -308,6 +308,19 @@ export default function NationalPlayback({
   }, [effectiveRegionSelectMode, onClearSelection]);
   const camera = useRef<CameraState | null>(null);
   const { overlay } = usePlaybackOverlays(map);
+  const [mapMoving, setMapMoving] = useState(false);
+  useEffect(() => {
+    if (!map) return;
+    const onMoveStart = () => setMapMoving(true);
+    const onMoveEnd = () => setMapMoving(false);
+    map.on("movestart", onMoveStart);
+    map.on("moveend", onMoveEnd);
+    return () => {
+      map.off("movestart", onMoveStart);
+      map.off("moveend", onMoveEnd);
+      setMapMoving(false);
+    };
+  }, [map]);
   const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
   const name = selectedRegion?.name ?? "서울";
   const showLocationCounts = zoom >= 15;
@@ -364,16 +377,13 @@ export default function NationalPlayback({
     () => resolveManifestCodes(data?.manifest.categories ?? [], category),
     [data, category],
   );
-  const subCategoryFallbackNote = useMemo(() => {
-    if (!category || !data) return undefined;
-    const group = displayCategoryById(category);
-    if (!group) return undefined;
-    const leafSet = new Set(group.leafIds);
-    const exactMatch = data.manifest.categories.some((c) => leafSet.has(c.id));
-    return exactMatch
-      ? undefined
-      : "세부 업태는 원장 지표(영업 점포·회전율·생존율)에 반영됩니다. 재생 점과 순증은 대분류 기준입니다.";
-  }, [category, data]);
+  const categoryGroup = category ? displayCategoryById(category) : undefined;
+  const subCategoryFallbackNote =
+    categoryGroup &&
+    data &&
+    !data.manifest.categories.some((c) => categoryGroup.leafIds.includes(c.id))
+      ? "세부 업태는 원장 지표(영업 점포·회전율·생존율)에 반영됩니다. 재생 점과 순증은 대분류 기준입니다."
+      : undefined;
   const areaFeature =
     (area?.regionId === regionId &&
       sigunguData?.features.find((feature) => feature.properties.code === area.code)) ||
@@ -414,10 +424,7 @@ export default function NationalPlayback({
     regionId,
     dong.boundaries,
   );
-  const scopeLabel = useMemo(() => {
-    if (!category) return "전체 업종";
-    return displayCategoryById(category)?.name ?? category;
-  }, [category]);
+  const scopeLabel = category ? (categoryGroup?.name ?? category) : "전체 업종";
   const populationMonth = formatMonth(currentMonth).replace(".", "-");
   const requestedPopulationMonth =
     displayedMonth !== null ? formatMonth(displayedMonth).replace(".", "-") : null;
@@ -925,6 +932,7 @@ export default function NationalPlayback({
         points,
         regionId,
         regionSelectMode: effectiveRegionSelectMode,
+        mapMoving,
         extensions,
         showElevation,
         showMarkets,
@@ -943,6 +951,7 @@ export default function NationalPlayback({
       points,
       regionId,
       effectiveRegionSelectMode,
+      mapMoving,
       extensions,
       showElevation,
       showMarkets,
@@ -1098,7 +1107,7 @@ export default function NationalPlayback({
     }
     return [...grouped.values()].sort((a, b) => b.open - a.open);
   }, [leafRows]);
-  const rows = useMemo(() => leafRows.filter((row) => codes.includes(row.code)), [leafRows, codes]);
+  const rows = leafRows.filter((row) => codes.includes(row.code));
   const opens = rows.reduce((sum, row) => sum + row.open, 0),
     closes = rows.reduce((sum, row) => sum + row.close, 0);
   const period =
@@ -1144,13 +1153,10 @@ export default function NationalPlayback({
     return ranks;
   }, [dongRows, dongMetric]);
   const rankScopeName = areaFeature ? areaFeature.properties.name : name;
-  const dongMatched = useMemo(
-    () =>
-      dongMetric === "net"
-        ? dongRows.filter((r) => r.open + r.close > 0).length
-        : dongRows.filter((r) => r.metricValue !== null).length,
-    [dongRows, dongMetric],
-  );
+  const dongMatched =
+    dongMetric === "net"
+      ? dongRows.filter((r) => r.open + r.close > 0).length
+      : dongRows.filter((r) => r.metricValue !== null).length;
   const dongClasses = useMemo(() => {
     const classes = [0, 0, 0, 0, 0, 0, 0];
     let empty = 0;
@@ -1197,68 +1203,7 @@ export default function NationalPlayback({
     },
     [onCategoryChange],
   );
-  const rankContent = useMemo(() => {
-    if (!periodReady && (rankTab === "biz" || rankTab === "dong")) {
-      const failure = historyPending ? error : dong.error;
-      return failure ? <p role="alert">{failure}</p> : <RankSkeleton />;
-    }
-    if (rankTab === "biz")
-      return (
-        <BizRank
-          regionName={areaName}
-          note={areaCode ? "행정동 경계 밖(미배정) 기록은 시군구 집계에서 빠집니다." : undefined}
-          period={period}
-          opens={opens}
-          closes={closes}
-          rows={allRows}
-          category={category}
-          onCategoryChange={changeCategory}
-          cumulative={unit === 0}
-          unit={unit}
-          onExpandUnit={() => setUnit(12)}
-        />
-      );
-    if (rankTab === "dong")
-      return (
-        <DongRank
-          rows={dongRows}
-          metric={dongMetric}
-          includeTemporary={includeTemporary}
-          period={period}
-          asOf={permitMetrics.data?.sourceAsOf ?? null}
-          scopeLabel={scopeLabel}
-          selected={pinnedDong}
-          onPick={pickDong}
-          ready={dongMetric === "net" ? !!dong.result : !!dong.result && !!permitMetrics.data}
-          barColor={rgb(palette.stat[3])}
-        />
-      );
-    return undefined;
-  }, [
-    rankTab,
-    periodReady,
-    historyPending,
-    error,
-    dong.error,
-    areaName,
-    areaCode,
-    period,
-    opens,
-    closes,
-    allRows,
-    category,
-    changeCategory,
-    unit,
-    dongRows,
-    dongMetric,
-    includeTemporary,
-    permitMetrics.data,
-    scopeLabel,
-    pinnedDong,
-    pickDong,
-    dong.result,
-    palette,
-  ]);
+  const expandUnit = useCallback(() => setUnit(12), []);
   const topRankedDong =
     dongMetric === "net" ? dongRows[0] : dongRows.find((r) => r.metricValue !== null);
   const rankTop =
@@ -1518,7 +1463,7 @@ export default function NationalPlayback({
     reportDongCode,
   ]);
   useEffect(() => releaseUrl, []);
-  const statColors = palette.stat.map(rgb);
+  const statColors = useMemo(() => palette.stat.map(rgb), [palette]);
   const placeCard =
     card?.kind === "dong" && dongSelection && showDongs ? (
       <DongCard
@@ -1718,6 +1663,13 @@ export default function NationalPlayback({
     const c = map.getCenter();
     return [c.lng, c.lat];
   }, [map]);
+  const regionLocator = useMemo(
+    () =>
+      boundaries?.features.length
+        ? createPolygonLocator(boundaries.features.map((f) => f.geometry))
+        : null,
+    [boundaries],
+  );
   // Phase 2 (v2): searchCameraTarget으로 타 시도 전환 이중 이동 억제 + moveend 이후 pinLocation으로 movestart 팝업 닫힘 방지
   const selectBusinessFromSearch = useCallback(
     (business: Business) => {
@@ -1731,9 +1683,8 @@ export default function NationalPlayback({
       if (business.longitude == null || business.latitude == null) return;
       const lng = business.longitude;
       const lat = business.latitude;
-      if (boundaries?.features.length) {
-        const locate = createPolygonLocator(boundaries.features.map((f) => f.geometry));
-        const targetId = boundaries.features[locate(lng, lat)]?.properties.id;
+      if (regionLocator && boundaries) {
+        const targetId = boundaries.features[regionLocator(lng, lat)]?.properties.id;
         if (targetId && targetId !== regionId) {
           changeRegion(targetId, { areaCode: null, dongCode: null });
         }
@@ -1759,7 +1710,7 @@ export default function NationalPlayback({
       });
       map.flyTo({ center: [lng, lat], zoom: targetZoom, duration: 600 });
     },
-    [boundaries, regionId, changeRegion, onClearSelection, map, onSelectLocation],
+    [regionLocator, boundaries, regionId, changeRegion, onClearSelection, map, onSelectLocation],
   );
   const step = (direction: number) => {
     setPlaying(false);
@@ -2056,7 +2007,30 @@ export default function NationalPlayback({
             />
           }
         >
-          {rankContent}
+          <PlaybackRankContent
+            rankTab={rankTab}
+            periodReady={periodReady}
+            failure={historyPending ? error : dong.error}
+            areaName={areaName}
+            areaNote={areaCode ? "행정동 경계 밖(미배정) 기록은 시군구 집계에서 빠집니다." : undefined}
+            period={period}
+            opens={opens}
+            closes={closes}
+            allRows={allRows}
+            category={category}
+            onCategoryChange={changeCategory}
+            unit={unit}
+            onExpandUnit={expandUnit}
+            dongRows={dongRows}
+            dongMetric={dongMetric}
+            includeTemporary={includeTemporary}
+            asOf={permitMetrics.data?.sourceAsOf ?? null}
+            scopeLabel={scopeLabel}
+            pinnedDong={pinnedDong}
+            onPickDong={pickDong}
+            dongReady={dongMetric === "net" ? !!dong.result : !!dong.result && !!permitMetrics.data}
+            barColor={statColors[3]}
+          />
         </RankPanel>
       )}
       {data && areaPending && !historyPending ? (
@@ -2247,3 +2221,5 @@ export default function NationalPlayback({
     </>
   );
 }
+
+export default memo(NationalPlayback);

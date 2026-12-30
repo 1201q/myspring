@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act } from "react";
-import { createServer } from "vite";
 import { mountHook } from "../../lib/mountHook.mjs";
+import { createViteLoader } from "../../lib/testHarness.mjs";
 
 test("재시도 후에도 캐시를 사용하고 지도 이동 후 새 검색만 거리 기준을 바꾼다", async (t) => {
-  const server = await createServer({
-    configFile: false,
-    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  });
-  t.after(() => server.close());
-  const { useBusinessSearch } = await server.ssrLoadModule("/src/features/business/useBusinessSearch.ts");
+  const vite = await createViteLoader(t);
+  const { useBusinessSearch } = await vite.load("/src/features/business/useBusinessSearch.ts");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const calls = [];
   t.mock.method(globalThis, "fetch", async (url) => {
     calls.push(new URL(url, "http://localhost").searchParams.get("lng"));
@@ -21,7 +17,7 @@ test("재시도 후에도 캐시를 사용하고 지도 이동 후 새 검색만
   let lng = 127;
   const render = mountHook(t, ({ enabled = true }) =>
     useBusinessSearch({ enabled, query: "카페", bbox: null, includeClosed: false, getMapCenter: () => [lng, 37] }));
-  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
+  const settle = () => act(async () => { t.mock.timers.tick(300); });
   await render();
   await settle();
   const failed = await render();

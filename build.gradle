@@ -105,11 +105,15 @@ tasks.register('importNationalPermits', JavaExec) {
 
 tasks.register('testNationalPostgres', Test) {
 	group = 'verification'
-	description = 'Run national importer integration tests only against an explicitly named disposable PostgreSQL database.'
+	description = 'Run PostgreSQL integration tests only against an explicitly named disposable PostgreSQL database.'
 	testClassesDirs = sourceSets.test.output.classesDirs
 	classpath = sourceSets.test.runtimeClasspath
 	useJUnitPlatform()
-	filter { includeTestsMatching '*NationalPermitBatchImporterTests' }
+	filter {
+		includeTestsMatching '*PermitMapApplicationTests'
+		includeTestsMatching '*NationalPermitBatchImporterTests'
+		includeTestsMatching '*MapQueryServicePostgresTests'
+	}
 	outputs.upToDateWhen { false }
 	doFirst {
 		def database = project.findProperty('database')?.toString() ?: ''
@@ -117,12 +121,17 @@ tasks.register('testNationalPostgres', Test) {
 			throw new GradleException('Tests require an explicit permit_map_verify_... database; live databases are refused.')
 		}
 		def secrets = new Properties()
-		file('.env.postgres').withReader('UTF-8') { secrets.load(it) }
-		if (!secrets.getProperty('DB_PASSWORD')) throw new GradleException('Missing DB_PASSWORD')
-		environment 'DB_PASSWORD', secrets.getProperty('DB_PASSWORD')
+		def envFile = file('.env.postgres')
+		if (envFile.exists()) {
+			envFile.withReader('UTF-8') { secrets.load(it) }
+		}
+		def password = secrets.getProperty('DB_PASSWORD') ?: System.getenv('DB_PASSWORD')
+		if (!password) throw new GradleException('Missing DB_PASSWORD')
+		def username = secrets.getProperty('DB_USERNAME') ?: System.getenv('DB_USERNAME') ?: 'permit_map_app'
+		environment 'DB_PASSWORD', password
 		systemProperty 'spring.profiles.active', 'postgres'
 		systemProperty 'spring.datasource.url', "jdbc:postgresql://127.0.0.1:15432/${database}"
-		systemProperty 'spring.datasource.username', secrets.getProperty('DB_USERNAME', 'permit_map_app')
+		systemProperty 'spring.datasource.username', username
 		systemProperty 'spring.datasource.driver-class-name', 'org.postgresql.Driver'
 		systemProperty 'spring.datasource.hikari.maximum-pool-size', '3'
 		systemProperty 'spring.datasource.hikari.data-source-properties.reWriteBatchedInserts', 'true'

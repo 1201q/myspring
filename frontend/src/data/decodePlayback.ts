@@ -46,7 +46,7 @@ export function decodePlayback({ bytes, manifest, tier, loadedMinMonth }: Decode
   if (!hasExactTempFlag) {
     deriveShortTermFlags(points[0], points[1]);
   }
-  const uniquePosCount = assignUniquePosIds(points[0], points[1]);
+  const { samePosNext, uniquePosCount } = buildPosIndices(points[0], points[1]);
   return {
     manifest,
     open: points[0],
@@ -55,6 +55,7 @@ export function decodePlayback({ bytes, manifest, tier, loadedMinMonth }: Decode
     loadedMinMonth,
     hasExactTempFlag,
     uniquePosCount,
+    samePosNext,
   };
 }
 
@@ -69,17 +70,22 @@ function hashFloat32Pair(a: number, b: number): number {
 }
 
 /**
- * Assigns a dense unique-coordinate ID (`0..uniquePosCount-1`) to every point across
- * `open` and `close` using a pure TypedArray open-addressing table (zero string/Map GC).
+ * Single-pass pure-TypedArray open-addressing hash over `Float32` coordinate bits that builds:
+ * 1. `open.posId` / `close.posId` dense unique-coordinate IDs (`0..uniquePosCount-1`) for CPU dedupe
+ * 2. `samePosNext` circular linked list across `open` and `close` for O(k) hover/click lookups.
  */
-export function assignUniquePosIds(open: Points, close: Points): number {
+export function buildPosIndices(
+  open: Points,
+  close: Points,
+): { samePosNext: Uint32Array; uniquePosCount: number } {
   const openLen = open.length;
   const total = openLen + close.length;
   const openPosId = new Uint32Array(openLen);
   const closePosId = new Uint32Array(close.length);
+  const samePosNext = new Uint32Array(total);
   open.posId = openPosId;
   close.posId = closePosId;
-  if (total === 0) return 0;
+  if (total === 0) return { samePosNext, uniquePosCount: 0 };
 
   let cap = 16;
   const minCap = Math.ceil(total * 1.5);
@@ -101,6 +107,7 @@ export function assignUniquePosIds(open: Points, close: Points): number {
       if (head === -1) {
         const pid = uniquePosCount++;
         buckets[slot] = u;
+        samePosNext[u] = u;
         if (u < openLen) openPosId[u] = pid;
         else closePosId[u - openLen] = pid;
         break;
@@ -112,6 +119,8 @@ export function assignUniquePosIds(open: Points, close: Points): number {
         head < openLen ? openBits[head * 2 + 1] : closeBits[(head - openLen) * 2 + 1],
       );
       if (h0 === k0 && h1 === k1) {
+        samePosNext[u] = samePosNext[head];
+        samePosNext[head] = u;
         const pid = head < openLen ? openPosId[head] : closePosId[head - openLen];
         if (u < openLen) openPosId[u] = pid;
         else closePosId[u - openLen] = pid;
@@ -121,7 +130,15 @@ export function assignUniquePosIds(open: Points, close: Points): number {
     }
   }
 
-  return uniquePosCount;
+  return { samePosNext, uniquePosCount };
+}
+
+export function assignUniquePosIds(open: Points, close: Points): number {
+  return buildPosIndices(open, close).uniquePosCount;
+}
+
+export function buildSamePosIndex(open: Points, close: Points): Uint32Array {
+  return buildPosIndices(open, close).samePosNext;
 }
 
 export function deriveShortTermFlags(open: Points, close: Points) {

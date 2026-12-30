@@ -4,6 +4,7 @@ import type { Dataset, Points } from "../../data/nationalPlaybackData";
 import type { BizStyle } from "../../ui/layerStyles";
 import {
   findLocationAt,
+  findLocationByIndex,
   groupLocations,
   type LocationBounds,
   type LocationGroup,
@@ -96,16 +97,28 @@ export function useVisibleLocations({
       if (cached && cached.token === lookupToken && cached.lon === lon && cached.lat === lat) {
         return cached.group;
       }
-      const group = findLocationAt(
-        [data.open, data.close],
-        lon,
-        lat,
-        from,
-        currentMonth,
-        codes,
-        visibleFlags,
-        visibleKinds,
-      );
+      const unifiedIndex = points === data.open ? index : data.open.length + index;
+      const group = data.samePosNext
+        ? findLocationByIndex(
+            [data.open, data.close],
+            data.samePosNext,
+            unifiedIndex,
+            from,
+            currentMonth,
+            codes,
+            visibleFlags,
+            visibleKinds,
+          )
+        : findLocationAt(
+            [data.open, data.close],
+            lon,
+            lat,
+            from,
+            currentMonth,
+            codes,
+            visibleFlags,
+            visibleKinds,
+          );
       cacheRef.current = { token: lookupToken, lon, lat, group };
       return group;
     },

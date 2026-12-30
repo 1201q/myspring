@@ -1,5 +1,5 @@
 import { dongPalette, statPalette, bizPalette } from "./palettes";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { BarChart3, Info, Layers, X } from "lucide-react";
 import BottomSheet from "./BottomSheet";
@@ -222,7 +222,7 @@ type Props = {
  * Right-side LayerPanel and top-right trigger button (design system v4: LayerPanel + LayerStyle).
  * On phones, opens inside a scrimless BottomSheet so the map stays visible above it.
  */
-export default function LayerPanel({
+function LayerPanel({
   layers,
   layerStyles,
   onLayerStylesChange,
@@ -737,3 +737,5 @@ export function MobileQuickActions({
     </div>
   );
 }
+
+export default memo(LayerPanel);

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findLocationAt, groupLocations, locationKey } from "./locationGroups.ts";
+import { buildSamePosIndex } from "../../data/decodePlayback.ts";
+import { findLocationAt, findLocationByIndex, groupLocations, locationKey } from "./locationGroups.ts";
 const points = (rows) => ({
   length: rows.length,
   pos: new Float32Array(rows.flatMap((r) => r.slice(0, 2))),
@@ -93,6 +94,66 @@ test("findLocationAt matches groupLocations across filters and deduplicates open
     undefined,
   );
   assert.equal(findLocationAt([open, close], 128, 38, 10, 12, [0, 1], area, [true, true]), undefined);
+});
+
+test("findLocationByIndex uses samePosNext circular list and matches findLocationAt", () => {
+  const open = points([
+    [127, 37, 10, 0, 2],
+    [127, 37, 11, 1, 1],
+    [127.01, 37, 11, 0, 3],
+  ]);
+  const close = points([
+    [127, 37, 12, 0, 2],
+    [127, 37, 12, 0, 4],
+    [127.02, 37.02, 12, 0, 5],
+  ]);
+  const samePosNext = buildSamePosIndex(open, close);
+  const area = [Float32Array.from([1, 1, 1]), Float32Array.from([1, 0, 1])];
+  const expectedAt127 = findLocationAt([open, close], 127, 37, 10, 12, [0, 1], area, [true, true]);
+
+  // Starting from either open or close index at (127, 37) returns the exact same group.
+  assert.deepEqual(
+    findLocationByIndex([open, close], samePosNext, 0, 10, 12, [0, 1], area, [true, true]),
+    expectedAt127,
+  );
+  assert.deepEqual(
+    findLocationByIndex([open, close], samePosNext, open.length, 10, 12, [0, 1], area, [true, true]),
+    expectedAt127,
+  );
+  // Singleton point in close only.
+  assert.deepEqual(
+    findLocationByIndex(
+      [open, close],
+      samePosNext,
+      open.length + 2,
+      10,
+      12,
+      [0, 1],
+      area,
+      [true, true],
+    ),
+    findLocationAt([open, close], close.pos[4], close.pos[5], 10, 12, [0, 1], area, [true, true]),
+  );
+  // Respects kind visibility and bounds checks.
+  assert.deepEqual(
+    findLocationByIndex([open, close], samePosNext, 0, 10, 12, [0, 1], area, [false, true]),
+    findLocationAt([open, close], 127, 37, 10, 12, [0, 1], area, [false, true]),
+  );
+  assert.equal(
+    findLocationByIndex([open, close], samePosNext, 0, 10, 12, [0, 1], area, [false, false]),
+    undefined,
+  );
+  assert.equal(
+    findLocationByIndex([open, close], samePosNext, -1, 10, 12, [0, 1], area, [true, true]),
+    undefined,
+  );
+  assert.equal(
+    findLocationByIndex([open, close], samePosNext, samePosNext.length, 10, 12, [0, 1], area, [
+      true,
+      true,
+    ]),
+    undefined,
+  );
 });
 
 test("groupLocations respects optional viewport bounds for zoom>=15 overlap badges", () => {

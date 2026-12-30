@@ -77,6 +77,11 @@ export type Dataset = {
   hasExactTempFlag?: boolean;
   /** Number of distinct `(lon, lat)` coordinates across `open` and `close`. */
   uniquePosCount?: number;
+  /**
+   * Circular linked list linking indices with identical `(lon, lat)` across `open` (0..open.length-1)
+   * and `close` (open.length..open.length+close.length-1) for O(k) hover/click lookups.
+   */
+  samePosNext?: Uint32Array;
 };
 
 export type LoadProgress = {
