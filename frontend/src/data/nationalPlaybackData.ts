@@ -53,12 +53,14 @@ export function resolveRecentMeta(manifest: Manifest): {
 
 export type Points = {
   length: number;
-  pos: Float64Array;
+  pos: Float32Array;
   month: Float32Array;
   cat: Float32Array;
   ids: Uint32Array;
   /** 1 for same-day cancel or temporary/short-term (<=45d / <=1 month span), 0 for normal. */
   temp?: Uint8Array;
+  /** Dense unique-coordinate ID (`0..uniquePosCount-1`) shared across `open` and `close`. */
+  posId?: Uint32Array;
 };
 
 export type DatasetTier = "recent" | "full";
@@ -73,6 +75,8 @@ export type Dataset = {
   loadedMinMonth: number;
   /** True when events.bin carried exact day-level temporary flags in bit 1 of kind. */
   hasExactTempFlag?: boolean;
+  /** Number of distinct `(lon, lat)` coordinates across `open` and `close`. */
+  uniquePosCount?: number;
   /**
    * Circular linked list linking indices with identical `(lon, lat)` across `open` (0..open.length-1)
    * and `close` (open.length..open.length+close.length-1) for O(k) hover/click lookups.
