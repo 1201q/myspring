@@ -58,7 +58,7 @@ export default function DistributionChart({
         )}
       </div>
       <svg
-        viewBox="0 0 284 94"
+        viewBox="0 0 284 82"
         role="slider"
         tabIndex={0}
         aria-label={label + " 지역 분포"}
@@ -82,7 +82,7 @@ export default function DistributionChart({
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           const px = ((e.clientX - rect.left) * 284) / rect.width,
-            py = ((e.clientY - rect.top) * 94) / rect.height;
+            py = ((e.clientY - rect.top) * 82) / rect.height;
           const distance = (p: (typeof dots)[number]) => Math.hypot(p.x - px, y(p.row) - py);
           setPeek(dots.reduce((a, b) => (distance(a) < distance(b) ? a : b)).code);
         }}
@@ -120,19 +120,17 @@ export default function DistributionChart({
               />
             </g>
           ))}
-        <text y="93" fontSize="10" fill="currentColor">
-          낮음
-        </text>
-        <text x="284" y="93" textAnchor="end" fontSize="10" fill="currentColor">
-          높음
-        </text>
+      </svg>
+      <div className={s.axis} aria-hidden="true">
+        <span>낮음</span>
         {baseline !== null && (
-          <text x="142" y="93" textAnchor="middle" fontSize="10" fill="currentColor">
+          <span>
             {base} {baseline.toFixed(1)}
             {unit}
-          </text>
+          </span>
         )}
-      </svg>
+        <span>높음</span>
+      </div>
     </div>
   );
 }

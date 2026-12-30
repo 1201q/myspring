@@ -164,7 +164,7 @@ export default function Community({
                   points={series
                     .map(
                       (r, i) =>
-                        `${(284 * i) / (series.length - 1)},${63 - (58 * (r.population - min)) / Math.max(1, max - min)}`,
+                        `${6 + (272 * i) / (series.length - 1)},${63 - (58 * (r.population - min)) / Math.max(1, max - min)}`,
                     )
                     .join(" ")}
                 />

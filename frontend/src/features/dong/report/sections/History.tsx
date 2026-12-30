@@ -8,7 +8,7 @@ function Curve({ values, labels, unit }: { values: number[]; labels: string[]; u
   const i = Math.min(picked, values.length - 1);
   const min = Math.min(...values),
     max = Math.max(...values);
-  const x = (j: number) => (284 * j) / (values.length - 1);
+  const x = (j: number) => 6 + (272 * j) / (values.length - 1);
   const y = (v: number) => 80 - ((v - min) * 68) / Math.max(max - min, 1);
   return (
     <>
@@ -22,7 +22,7 @@ function Curve({ values, labels, unit }: { values: number[]; labels: string[]; u
       <svg
         className={s.plot}
         style={{ overflow: "visible" }}
-        viewBox="0 0 284 108"
+        viewBox="0 0 284 92"
         role="slider"
         tabIndex={0}
         aria-label={labels[i] + " " + values[i].toFixed(1) + unit}
@@ -58,13 +58,11 @@ function Curve({ values, labels, unit }: { values: number[]; labels: string[]; u
         {values.map((v, j) => (
           <circle key={j} cx={x(j)} cy={y(v)} r={i === j ? 4 : 2} fill="var(--accent)" />
         ))}
-        <text y="104" fontSize="11" fill="currentColor">
-          {labels[0]}
-        </text>
-        <text x="284" y="104" textAnchor="end" fontSize="11" fill="currentColor">
-          {labels.at(-1)}
-        </text>
       </svg>
+      <div className={s.axis} aria-hidden="true">
+        <span>{labels[0]}</span>
+        <span>{labels.at(-1)}</span>
+      </div>
     </>
   );
 }

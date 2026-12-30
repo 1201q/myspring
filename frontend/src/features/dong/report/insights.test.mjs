@@ -53,7 +53,7 @@ test("buildInsight는 반올림 차이가 0일 때 '차이 0.1 미만'으로 표
   const result = buildInsight(snapshot, comparison);
   assert.equal(result.metric, "turnover");
   assert.equal(result.difference, 0);
-  assert.equal(result.headline, "회전율이 서울보다 높습니다");
+  assert.equal(result.headline, "회전율이 서울 평균보다 높습니다");
   assert.match(result.description, /차이 0\.1%p 미만/);
   assert.doesNotMatch(result.description, /\+0\.0%p/);
 });
@@ -94,7 +94,7 @@ test("buildInsight는 동일 거리 동점 시 metricsOrder 우선순위를 따�
     ],
   });
   assert.equal(tied.metric, "tenure");
-  assert.equal(tied.headline, "평균 업력이 서울보다 깁니다");
+  assert.equal(tied.headline, "평균 업력이 서울 평균보다 깁니다");
 
   // Density alone uses Korean particle '가'.
   const densityOnly = buildInsight(makeSnapshot({ density: 95.0 }), {
@@ -102,5 +102,5 @@ test("buildInsight는 동일 거리 동점 시 metricsOrder 우선순위를 따�
     distributions: [makeDistribution("density", [95.0, 40, 30, 20, 10], 25.0, 0)],
   });
   assert.equal(densityOnly.metric, "density");
-  assert.equal(densityOnly.headline, "주민 천 명당 점포 수가 서울보다 많습니다");
+  assert.equal(densityOnly.headline, "주민 천 명당 점포 수가 서울 평균보다 많습니다");
 });

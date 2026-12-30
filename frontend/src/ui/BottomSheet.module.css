@@ -164,16 +164,6 @@
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   background: transparent;
 }
-.sheet.isOverlayHeader .head::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--surface);
-  opacity: calc(1 - var(--hero-fade, 1));
-  pointer-events: none;
-  z-index: -1;
-}
 .sheet.isOverlayHeader .bodyFlush {
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
 }

@@ -47,7 +47,7 @@ export function buildInsight(snapshot: ReturnType<typeof snapshotSummary>, compa
     best = {
       metric,
       difference,
-      headline: `${label}${metric === "density" ? "가" : "이"} ${comparison.base?.name}보다 ${value > baseline ? high : low}`,
+      headline: `${label}${metric === "density" ? "가" : "이"} ${comparison.base?.name} 평균보다 ${value > baseline ? high : low}`,
       description: `${value.toFixed(1)}${unit} · ${comparison.base?.name} ${baseline.toFixed(1)}${unit} (${delta}) · ${rank.of}곳 중 ${rank.at}위`,
     };
   }

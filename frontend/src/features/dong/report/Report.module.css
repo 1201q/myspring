@@ -70,6 +70,7 @@
   font-weight: 650;
   color: var(--ink);
   background: var(--surface-sub);
+  transition: background 0.12s ease;
 }
 .nav summary::-webkit-details-marker {
   display: none;
@@ -149,6 +150,14 @@
 .distribution svg:focus,
 .distribution svg:focus-visible {
   outline: none;
+}
+.axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--ink-muted);
 }
 .legend {
   display: flex;
@@ -232,6 +241,7 @@
 .areaRow {
   font-size: 12px;
   line-height: 1.45;
+  transition: background 0.12s ease;
 }
 .scroll [data-chapter] + [data-chapter] {
   margin-top: 32px;
@@ -304,13 +314,36 @@
   position: absolute;
   background: var(--open);
 }
+.group {
+  interpolate-size: allow-keywords;
+}
+.group::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow-x: visible;
+  overflow-y: clip;
+  contain: layout;
+}
+.group[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .group::details-content {
+    transition:
+      block-size 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.18s ease,
+      content-visibility 0.24s allow-discrete,
+      display 0.24s allow-discrete;
+  }
+}
 .group > summary::-webkit-details-marker {
   display: none;
 }
 .group > summary > span:first-child::after {
-  content: " ＋";
+  content: " +";
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .group[open] > summary > span:first-child::after {
   content: " −";
@@ -321,7 +354,8 @@
   border-radius: var(--radius-md);
 }
 .detail .more {
-  padding-inline: 0;
+  padding-inline: 6px;
+  margin-inline: -6px;
   text-align: left;
 }
 .cohort {
@@ -367,7 +401,7 @@
   .nav button:hover,
   .nav summary:hover,
   .more:hover {
-    background: var(--fill-pressed);
+    background: var(--fill-hover);
   }
 }
 .areaRow:active,
@@ -377,6 +411,9 @@
   background: var(--fill-pressed);
 }
 @media (max-width: 760px) {
+  .root {
+    --scroll-pad: 16px;
+  }
   .art {
     height: 245px;
   }
@@ -388,12 +425,95 @@
   }
   .nav {
     height: 46px;
+    font-size: 14px;
+    gap: 8px;
   }
   .nav button,
   .nav summary {
     min-height: 36px;
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+  .nav details > div {
+    width: 144px;
+  }
+  .nav details button {
+    min-height: 40px;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  .scroll h2 {
+    font-size: 23px;
+    line-height: 1.34;
+  }
+  .scroll p {
+    font-size: 14.5px;
+    line-height: 1.62;
+  }
+  .scroll small {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .scroll h3 {
+    font-size: 14.5px;
+  }
+  .scroll h3 > i {
+    font-size: 24px;
+  }
+  .scroll h4 {
+    font-size: 16.5px;
+  }
+  .legend {
+    font-size: 12.5px;
+    height: 34px;
+  }
+  .axis {
+    font-size: 12.5px;
+  }
+  .legend strong {
+    font-size: 14.5px;
+  }
+  .more,
+  .distribution button {
+    font-size: 14px;
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+  .kpi {
+    padding: 20px 0;
+  }
+  .kpi dt {
+    font-size: 12.5px;
+  }
+  .kpi dd {
+    font-size: 20px;
+    margin-top: 6px;
+  }
+  .areaRow,
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 62px 54px 52px;
+    gap: 4px;
+  }
+  .columns {
+    font-size: 12.5px;
+    padding-block: 8px;
   }
   .areaRow {
-    min-height: 44px;
+    min-height: 46px;
+    padding-block: 11px;
+    font-size: 14px;
+  }
+  .group > summary > span:first-child::after {
+    font-size: 12px;
+  }
+  .detail {
+    padding: 8px 14px 12px;
+  }
+  .stack,
+  .track {
+    height: 10px;
+  }
+  .diverge {
+    height: 7px;
   }
 }
