@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import {
@@ -110,7 +110,7 @@ export function ReportHeaderActions({ onFocus }: { onFocus: () => void }) {
   );
 }
 
-export default function DongReportDrawer({
+function DongReportDrawer({
   report,
   loading,
   error,
@@ -1878,3 +1878,5 @@ function MoreFold({ table, info }: { table: ReactNode; info: string }) {
   );
 }
 import { EmptyState } from "../../ui/States";
+
+export default memo(DongReportDrawer);

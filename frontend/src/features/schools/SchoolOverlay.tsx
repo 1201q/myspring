@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon } from "geojson";
 import { GraduationCap } from "lucide-react";
@@ -82,7 +82,7 @@ type Props = {
   poiStyle?: PoiStyle;
 };
 
-export default function SchoolOverlay({
+function SchoolOverlay({
   muted,
   enabled,
   menuSlot,
@@ -385,3 +385,5 @@ export default function SchoolOverlay({
     </>
   );
 }
+
+export default memo(SchoolOverlay);

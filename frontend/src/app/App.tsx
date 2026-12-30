@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useReducer, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { playbackView } from "./playbackView";
 import "maplibre-gl/dist/maplibre-gl.css";
 import styles from "./App.module.css";
@@ -29,6 +29,7 @@ const loadLandZones = () => import("../features/land-zones/LandZonesOverlay");
 const loadLandPrice = () => import("../features/land-price/LandPriceOverlay");
 const loadCommercialRent = () => import("../features/commercial-rent/CommercialRentOverlay");
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
+const noop = () => {};
 
 export default function App() {
   const initialUrl = useMemo(() => parseUrlState(window.location.search), []);
@@ -81,6 +82,21 @@ export default function App() {
   const [regionSelectMode, setRegionSelectMode] = useState(false);
   const [overlayErrors, setOverlayErrors] = useState<HTMLElement | null>(null);
   const showLoadLine = useDelayedLoading(mapLoading);
+  const toggleRegionSelectMode = useCallback(() => setRegionSelectMode((v) => !v), []);
+  const exitRegionSelectMode = useCallback(() => setRegionSelectMode(false), []);
+  const handleCategoryChange = useCallback(
+    (value: string) => {
+      clearSelection();
+      setCategory(value);
+    },
+    [clearSelection],
+  );
+  const toggleSubwayLabel = useCallback(() => {
+    handleLayerStylesChange({
+      ...layerStyles,
+      subway: { showLabel: !layerStyles.subway.showLabel },
+    });
+  }, [handleLayerStylesChange, layerStyles]);
   useEffect(() => {
     if (!regionSelectMode) return;
     const onKey = (e: KeyboardEvent) => {
@@ -123,7 +139,7 @@ export default function App() {
             onToggleTheme={toggleTheme}
             layerOpen={panels.desktopLayerOpen}
             regionSelectMode={regionSelectMode}
-            onToggleRegionSelectMode={() => setRegionSelectMode((v) => !v)}
+            onToggleRegionSelectMode={toggleRegionSelectMode}
             onLocateMe={locateMe}
             locating={locating}
           />
@@ -210,12 +226,7 @@ export default function App() {
           <SubwayOverlay
             enabled={layers.subway}
             showLabel={layerStyles.subway.showLabel}
-            onToggleLabel={() =>
-              handleLayerStylesChange({
-                ...layerStyles,
-                subway: { showLabel: !layerStyles.subway.showLabel },
-              })
-            }
+            onToggleLabel={toggleSubwayLabel}
             dock={dockPortal("subway")}
             menuSlot={panels.menuSlots.subway}
             theme={theme}
@@ -244,7 +255,7 @@ export default function App() {
                 onLoadingChange={setMapLoading}
                 regionSelectMode={regionSelectMode}
                 onRegionSelectModeChange={setRegionSelectMode}
-                onExitRegionSelectMode={() => setRegionSelectMode(false)}
+                onExitRegionSelectMode={exitRegionSelectMode}
                 gpsTarget={gpsTarget}
                 showMarkets={layers.commercialRent}
                 muteFill={muteFill}
@@ -280,11 +291,8 @@ export default function App() {
                 category={category}
                 categories={DISPLAY_CATEGORIES}
                 categoryError=""
-                onCategoryChange={(value) => {
-                  clearSelection();
-                  setCategory(value);
-                }}
-                onRetryCategories={() => {}}
+                onCategoryChange={handleCategoryChange}
+                onRetryCategories={noop}
                 onClearSelection={clearSelection}
                 onSelectLocation={pinLocation}
                 onHoverLocation={hoverLocation}
