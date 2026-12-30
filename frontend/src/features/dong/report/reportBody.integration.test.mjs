@@ -379,17 +379,15 @@ test("목차 Esc 격리, 순위 보기 왕복, 레거시 롤백 모드에서 전
   assert.equal(toc.open, false);
   assert.equal(backCalls, 0);
 
-  // Open TOC -> click 순위 보기 -> verify Rank tab -> click 리포트로 돌아가기.
-  toc.open = true;
-  const rankBtn = [...toc.querySelectorAll("button")].find((b) => b.textContent.trim() === "순위 보기");
-  assert.ok(rankBtn);
+  // Click direct 순위 button in nav bar -> verify J-2 Rank view -> click 리포트로 돌아가기.
+  const rankBtn = [...ui.document.querySelectorAll("button")].find((b) => b.textContent.trim() === "순위");
+  assert.ok(rankBtn, "상단 바에 순위 진입 버튼이 바로 표시되어야 한다");
   await ui.click(rankBtn);
 
-  const selectedTab = await ui.waitFor(
-    () => ui.document.querySelector('[role="tab"][aria-selected="true"]'),
-    { label: "rank tab" },
+  await ui.waitFor(
+    () => [...ui.document.querySelectorAll("button")].some((b) => b.textContent.trim() === "리포트"),
+    { label: "J-2 rank view" },
   );
-  assert.equal(selectedTab.textContent.trim(), "순위");
 
   const returnBtn = ui.document.querySelector('button[aria-label="리포트로 돌아가기"]');
   assert.ok(returnBtn);

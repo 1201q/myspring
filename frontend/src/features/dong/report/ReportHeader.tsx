@@ -49,18 +49,13 @@ export default function ReportHeader({
                 {title}
               </button>
             ))}
-            {onRank && (
-              <button
-                onClick={() => {
-                  menu.current!.open = false;
-                  onRank();
-                }}
-              >
-                순위 보기
-              </button>
-            )}
           </div>
         </details>
+        {onRank && (
+          <button type="button" className={s.rankBtn} onClick={onRank}>
+            순위
+          </button>
+        )}
       </div>
       <div className={s.progress} />
     </div>

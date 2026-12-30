@@ -5,6 +5,7 @@ import type { DongFeature } from "../../ui/FilterCapsule";
 import type { ScopeInput } from "./report/benchmarks";
 import AnnualFlowChart from "./report/charts/AnnualFlowChart";
 import type { FlowInput } from "./report/reportModel";
+import ReportRankView from "./report/ReportRankView";
 import ReportSkeleton from "./report/ReportSkeleton";
 import type { ReportNavigation } from "./report/useReportNavigation";
 import { createPortal } from "react-dom";
@@ -357,6 +358,7 @@ function DongReportDrawer({
   );
   const showPreview = !!previewInput && !!report && preview && !error && !loading;
   const showPreviewLoading = preview && !ranking && !error && (loading || !report || !previewInput);
+  const showPreviewRank = preview && ranking && !!report && !error && !loading;
   return (
     <div ref={rootRef} onKeyDown={(e) => {
       if (mobile && preview && e.key === "Escape" && (ranking || report?.parentLabel)) {
@@ -389,7 +391,35 @@ function DongReportDrawer({
           </Suspense>
         </div>
       )}
-      {((!showPreview && !showPreviewLoading) || ranking) && (
+      {showPreviewRank && (
+        <ReportRankView
+          header={header}
+          report={report}
+          availableSubs={availableRankSubs}
+          activeSub={activeRankSub}
+          onSubChange={(sub) => {
+            setRankSub(sub);
+            setShowAllChildren(false);
+          }}
+          sortKey={childSort}
+          onSortChange={setChildSort}
+          showAll={showAllChildren}
+          onToggleShowAll={() => setShowAllChildren((v) => !v)}
+          onReturn={navigation.returnToReport}
+          onPickArea={(code) => {
+            navigation.returnToReport();
+            setTab("report");
+            onPickArea?.(code);
+          }}
+          onPickDong={(code) => {
+            navigation.returnToReport();
+            setTab("report");
+            onPickDong?.(code);
+          }}
+          rankBodyRef={rankBodyRef}
+        />
+      )}
+      {!showPreview && !showPreviewLoading && !showPreviewRank && (
         <>
           {header}
           {/* 2 Tabs: 리포트 | 순위 */}

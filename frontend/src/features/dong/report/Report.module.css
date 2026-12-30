@@ -53,6 +53,10 @@
 .nav > span {
   color: var(--accent-ink);
 }
+.rankBtn {
+  margin-left: auto;
+  padding: 6px 9px;
+}
 .nav details {
   position: relative;
 }
