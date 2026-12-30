@@ -115,3 +115,62 @@ export function findLocationAt(
   }
   return { position: [targetLon, targetLat], ids: matchedIds };
 }
+
+/**
+ * O(k) point lookup using the prebuilt `samePosNext` circular linked list across `[open, close]`.
+ * Only visits points sharing the exact same `(lon, lat)` as `startUnifiedIndex` instead of scanning
+ * all 1.2M+ points on every hover/click.
+ */
+export function findLocationByIndex(
+  points: readonly [Points, Points],
+  samePosNext: Uint32Array,
+  startUnifiedIndex: number,
+  from: number,
+  to: number,
+  codes: number[],
+  inArea?: Float32Array[] | null,
+  visibleKinds?: readonly boolean[],
+): LocationGroup | undefined {
+  if (!codes.length || startUnifiedIndex < 0 || startUnifiedIndex >= samePosNext.length) {
+    return undefined;
+  }
+  const open = points[0];
+  const close = points[1];
+  const openLen = open.length;
+  const targetLon =
+    startUnifiedIndex < openLen
+      ? open.pos[startUnifiedIndex * 2]
+      : close.pos[(startUnifiedIndex - openLen) * 2];
+  const targetLat =
+    startUnifiedIndex < openLen
+      ? open.pos[startUnifiedIndex * 2 + 1]
+      : close.pos[(startUnifiedIndex - openLen) * 2 + 1];
+
+  const isAllowed = createAllowedMatcher(codes);
+  let matchedIds: number[] | null = null;
+  let cur = startUnifiedIndex;
+  do {
+    const kind = cur < openLen ? 0 : 1;
+    if (!visibleKinds || visibleKinds[kind]) {
+      const entries = kind === 0 ? open : close;
+      const i = kind === 0 ? cur : cur - openLen;
+      const area = inArea?.[kind];
+      if (
+        entries.month[i] >= from &&
+        entries.month[i] <= to &&
+        (!area || area[i]) &&
+        isAllowed(entries.cat[i])
+      ) {
+        if (!matchedIds) matchedIds = [entries.ids[i]];
+        else matchedIds.push(entries.ids[i]);
+      }
+    }
+    cur = samePosNext[cur];
+  } while (cur !== startUnifiedIndex);
+
+  if (!matchedIds) return undefined;
+  if (matchedIds.length > 1) {
+    matchedIds = [...new Set(matchedIds)].sort((a, b) => a - b);
+  }
+  return { position: [targetLon, targetLat], ids: matchedIds };
+}

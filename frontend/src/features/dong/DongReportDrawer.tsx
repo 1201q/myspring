@@ -1,11 +1,11 @@
-import type { ReportNavigation } from "./report/useReportNavigation";
-import AnnualFlowChart from "./report/charts/AnnualFlowChart";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import type { ScopeInput } from "./report/benchmarks";
-import type { FlowInput } from "./report/reportModel";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Map as LibreMap } from "maplibre-gl";
-import type { DongFeature } from "../../ui/FilterCapsule";
 import type { RegionBoundaries } from "../../data/regionBoundaries";
+import type { DongFeature } from "../../ui/FilterCapsule";
+import type { ScopeInput } from "./report/benchmarks";
+import AnnualFlowChart from "./report/charts/AnnualFlowChart";
+import type { FlowInput } from "./report/reportModel";
+import type { ReportNavigation } from "./report/useReportNavigation";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import {
@@ -119,8 +119,7 @@ export function ReportHeaderActions({ onFocus }: { onFocus: () => void }) {
 
 const Preview = import.meta.env.DEV ? lazy(() => import("./report/ReportBody")) : null;
 
-
-export default function DongReportDrawer({
+function DongReportDrawer({
   navigation,
   onPickRegion,
   previewInput,
@@ -1785,3 +1784,5 @@ function MoreFold({ table, info }: { table: ReactNode; info: string }) {
   );
 }
 import { EmptyState } from "../../ui/States";
+
+export default memo(DongReportDrawer);

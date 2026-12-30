@@ -11,3 +11,12 @@ export const formatAddress = (address: string) =>
   address
     .replace(/([로길]) +(?=\d+(?:-\d+)?(?:[,\s(]|$))/g, "$1\u00a0")
     .replace(/(\d+층) +(?=[A-Za-z]?\d+(?:-\d+)?호)/g, "$1\u00a0");
+
+/** Display host name without scheme/path/www prefix for external links. */
+export function formatHomepageHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  }
+}

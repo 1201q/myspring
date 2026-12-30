@@ -1,19 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act } from "react";
-import { createServer } from "vite";
 import { mountHook } from "../../lib/mountHook.mjs";
+import { createViteLoader } from "../../lib/testHarness.mjs";
 
 test("추가 페이지 실패 후 자동 로드를 멈추고 수동 재시도 및 취소를 지원한다", async (t) => {
-  const server = await createServer({
-    configFile: false,
-    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  });
-  t.after(() => server.close());
-  const { useBusinessSearch } = await server.ssrLoadModule(
-    "/src/features/business/useBusinessSearch.ts",
-  );
+  const vite = await createViteLoader(t);
+  const { useBusinessSearch } = await vite.load("/src/features/business/useBusinessSearch.ts");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const calls = [];
   let pendingSignal;
   t.mock.method(globalThis, "fetch", async (url, { signal }) => {
@@ -28,7 +22,7 @@ test("추가 페이지 실패 후 자동 로드를 멈추고 수동 재시도 �
   const render = mountHook(t, ({ enabled = true }) =>
     useBusinessSearch({ enabled, query: "약국", bbox: null, includeClosed: false }));
   await render();
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
+  await act(async () => { t.mock.timers.tick(300); });
   const first = await render();
   await act(async () => {
     first.loadMore();

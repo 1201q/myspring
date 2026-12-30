@@ -4,12 +4,13 @@ import type { Dataset, Points } from "../../data/nationalPlaybackData";
 import type { BizStyle } from "../../ui/layerStyles";
 import {
   findLocationAt,
+  findLocationByIndex,
   groupLocations,
   type LocationBounds,
   type LocationGroup,
   type LocationLookup,
 } from "../business/locationGroups";
-import { pointVisibility, binaryPoints } from "./playbackPoints";
+import { pointVisibility, binaryPoints, dedupedBinaryPoints } from "./playbackPoints";
 
 const EMPTY_OVERLAPPING: LocationGroup[] = [];
 
@@ -96,16 +97,28 @@ export function useVisibleLocations({
       if (cached && cached.token === lookupToken && cached.lon === lon && cached.lat === lat) {
         return cached.group;
       }
-      const group = findLocationAt(
-        [data.open, data.close],
-        lon,
-        lat,
-        from,
-        currentMonth,
-        codes,
-        visibleFlags,
-        visibleKinds,
-      );
+      const unifiedIndex = points === data.open ? index : data.open.length + index;
+      const group = data.samePosNext
+        ? findLocationByIndex(
+            [data.open, data.close],
+            data.samePosNext,
+            unifiedIndex,
+            from,
+            currentMonth,
+            codes,
+            visibleFlags,
+            visibleKinds,
+          )
+        : findLocationAt(
+            [data.open, data.close],
+            lon,
+            lat,
+            from,
+            currentMonth,
+            codes,
+            visibleFlags,
+            visibleKinds,
+          );
       cacheRef.current = { token: lookupToken, lon, lat, group };
       return group;
     },
@@ -130,7 +143,19 @@ export function useVisibleLocations({
     return out;
   }, [data, showLocationCounts, from, currentMonth, codes, visibleFlags, visibleKinds, viewportBounds]);
 
-  const binaryData = useMemo(() => binaryPoints(data, visibleFlags), [data, visibleFlags]);
+  const shouldDedupe = Boolean(data?.uniquePosCount && currentMonth - from >= 12);
+  const fullBinaryData = useMemo(
+    () => (shouldDedupe ? null : binaryPoints(data, visibleFlags)),
+    [shouldDedupe, data, visibleFlags],
+  );
+  const dedupedBinaryData = useMemo(
+    () =>
+      shouldDedupe
+        ? dedupedBinaryPoints(data, visibleFlags, from, currentMonth, codes, visibleKinds)
+        : null,
+    [shouldDedupe, data, visibleFlags, from, currentMonth, codes, visibleKinds],
+  );
+  const binaryData = shouldDedupe ? dedupedBinaryData : fullBinaryData;
   return useMemo(
     () => ({
       data,

@@ -3,20 +3,21 @@ import { after, before, test } from "node:test";
 import { act, createElement } from "react";
 import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createUiSession, createViteTestServer } from "../lib/renderUi.mjs";
+import { createUiSession } from "../lib/renderUi.mjs";
+import { createViteLoader } from "../lib/testHarness.mjs";
 import { initialLayers, layerReducer, legendTabs } from "./panelState.ts";
 import { cloneDefaultStyles } from "../ui/layerStyles.ts";
 
-let server;
+let vite;
 before(async () => {
-  server = await createViteTestServer();
+  vite = await createViteLoader();
 });
 after(async () => {
-  await server?.close();
+  await vite?.close();
 });
 
 async function render(path, props) {
-  const { default: Component } = await server.ssrLoadModule(path);
+  const { default: Component } = await vite.load(path);
   return JSDOM.fragment(renderToStaticMarkup(createElement(Component, props)));
 }
 
@@ -102,8 +103,8 @@ async function openSheet(t, startDepth) {
   const ui = createUiSession(t, { url: "https://localhost/" });
   const { window, document } = ui;
   // BottomSheet keeps its history bookkeeping per module, like one page load.
-  server.moduleGraph.invalidateAll();
-  const { default: Sheet } = await server.ssrLoadModule("/src/ui/BottomSheet.tsx");
+  vite.invalidate();
+  const { default: Sheet } = await vite.load("/src/ui/BottomSheet.tsx");
   const { history } = window;
   // The entry below the map shows whether closing steps back too far and leaves the map.
   history.replaceState({ source: "before" }, "", "/");
@@ -199,7 +200,7 @@ for (const [name, close] of [
 ])
   test(`시트에서 지역을 바꾸고 ${name} 닫아도 주소는 바꾼 지역을 유지한다`, { timeout: 5000 }, async (t) => {
     const ui = await openSheet(t, 2);
-    const { syncUrl, releaseUrl } = await server.ssrLoadModule("/src/lib/syncUrl.ts");
+    const { syncUrl, releaseUrl } = await vite.load("/src/lib/syncUrl.ts");
     t.after(releaseUrl);
     syncUrl("/?area=30140");
     assert.equal(ui.history.state.__dnDepth, 2, "시트 단계 표시를 보존한다");

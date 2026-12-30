@@ -21,7 +21,7 @@ export function decodePlayback({ bytes, manifest, tier, loadedMinMonth }: Decode
   }
   const make = (length: number): Points => ({
     length,
-    pos: new Float64Array(length * 2),
+    pos: new Float32Array(length * 2),
     month: new Float32Array(length),
     cat: new Float32Array(length),
     ids: new Uint32Array(length),
@@ -46,6 +46,7 @@ export function decodePlayback({ bytes, manifest, tier, loadedMinMonth }: Decode
   if (!hasExactTempFlag) {
     deriveShortTermFlags(points[0], points[1]);
   }
+  const { samePosNext, uniquePosCount } = buildPosIndices(points[0], points[1]);
   return {
     manifest,
     open: points[0],
@@ -53,7 +54,91 @@ export function decodePlayback({ bytes, manifest, tier, loadedMinMonth }: Decode
     tier,
     loadedMinMonth,
     hasExactTempFlag,
+    uniquePosCount,
+    samePosNext,
   };
+}
+
+function normalizeFloat32Bits(bits: number): number {
+  return bits === 0x80000000 ? 0 : bits;
+}
+
+function hashFloat32Pair(a: number, b: number): number {
+  let h = Math.imul(a ^ 0x9e3779b1, 0x85ebca6b);
+  h = Math.imul(h ^ b, 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * Single-pass pure-TypedArray open-addressing hash over `Float32` coordinate bits that builds:
+ * 1. `open.posId` / `close.posId` dense unique-coordinate IDs (`0..uniquePosCount-1`) for CPU dedupe
+ * 2. `samePosNext` circular linked list across `open` and `close` for O(k) hover/click lookups.
+ */
+export function buildPosIndices(
+  open: Points,
+  close: Points,
+): { samePosNext: Uint32Array; uniquePosCount: number } {
+  const openLen = open.length;
+  const total = openLen + close.length;
+  const openPosId = new Uint32Array(openLen);
+  const closePosId = new Uint32Array(close.length);
+  const samePosNext = new Uint32Array(total);
+  open.posId = openPosId;
+  close.posId = closePosId;
+  if (total === 0) return { samePosNext, uniquePosCount: 0 };
+
+  let cap = 16;
+  const minCap = Math.ceil(total * 1.5);
+  while (cap < minCap) cap <<= 1;
+  const mask = cap - 1;
+  const buckets = new Int32Array(cap).fill(-1);
+  const openBits = new Uint32Array(open.pos.buffer, open.pos.byteOffset, openLen * 2);
+  const closeBits = new Uint32Array(close.pos.buffer, close.pos.byteOffset, close.length * 2);
+  let uniquePosCount = 0;
+
+  for (let u = 0; u < total; u++) {
+    const k0 = normalizeFloat32Bits(u < openLen ? openBits[u * 2] : closeBits[(u - openLen) * 2]);
+    const k1 = normalizeFloat32Bits(
+      u < openLen ? openBits[u * 2 + 1] : closeBits[(u - openLen) * 2 + 1],
+    );
+    let slot = hashFloat32Pair(k0, k1) & mask;
+    while (true) {
+      const head = buckets[slot];
+      if (head === -1) {
+        const pid = uniquePosCount++;
+        buckets[slot] = u;
+        samePosNext[u] = u;
+        if (u < openLen) openPosId[u] = pid;
+        else closePosId[u - openLen] = pid;
+        break;
+      }
+      const h0 = normalizeFloat32Bits(
+        head < openLen ? openBits[head * 2] : closeBits[(head - openLen) * 2],
+      );
+      const h1 = normalizeFloat32Bits(
+        head < openLen ? openBits[head * 2 + 1] : closeBits[(head - openLen) * 2 + 1],
+      );
+      if (h0 === k0 && h1 === k1) {
+        samePosNext[u] = samePosNext[head];
+        samePosNext[head] = u;
+        const pid = head < openLen ? openPosId[head] : closePosId[head - openLen];
+        if (u < openLen) openPosId[u] = pid;
+        else closePosId[u - openLen] = pid;
+        break;
+      }
+      slot = (slot + 1) & mask;
+    }
+  }
+
+  return { samePosNext, uniquePosCount };
+}
+
+export function assignUniquePosIds(open: Points, close: Points): number {
+  return buildPosIndices(open, close).uniquePosCount;
+}
+
+export function buildSamePosIndex(open: Points, close: Points): Uint32Array {
+  return buildPosIndices(open, close).samePosNext;
 }
 
 export function deriveShortTermFlags(open: Points, close: Points) {

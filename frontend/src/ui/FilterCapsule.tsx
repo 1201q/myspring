@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, Search, X } from "lucide-react";
 import { EmptyState } from "./States";
 import type { AreaOption, SigunguProperties } from "../data/sigungu";
@@ -83,7 +83,7 @@ const ALL_TAB_BIZ_LIMIT = 6;
 const PLACE_TAB_LIMIT = 50;
 
 /** 위 줄 SearchBar: 브랜드 · 지역(시도/시군구/일반구) · 업종 · 전국 지역/동/가게 통합 검색. */
-export default function FilterCapsule({
+function FilterCapsule({
   regions,
   regionId,
   regionName,
@@ -1212,3 +1212,5 @@ function CategoryRow({
     </button>
   );
 }
+
+export default memo(FilterCapsule);

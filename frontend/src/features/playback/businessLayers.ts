@@ -14,6 +14,7 @@ type Options = {
   map: LibreMap | null;
   regionId: string;
   regionSelectMode: boolean;
+  mapMoving?: boolean;
   extensions: DataFilterExtension[];
   showElevation: boolean;
   showMarkets: boolean;
@@ -45,6 +46,7 @@ export function businessLayers({
   points,
   regionId,
   regionSelectMode,
+  mapMoving = false,
   extensions,
   showElevation,
   showMarkets,
@@ -65,6 +67,7 @@ export function businessLayers({
     visibleKinds,
     binaryData,
   } = points;
+  const pointsPickable = !regionSelectMode && !mapMoving;
   const darkBiz = resolveBizColors(MAP_PALETTE.dark, biz);
   const bizScale = BIZ_SIZE_SCALE[biz.size];
   const openColor: Color = showElevation
@@ -79,58 +82,66 @@ export function businessLayers({
 
   return [
     ...(data && binaryData
-      ? [data.open, data.close].map(
-          (points, kind) =>
-            new ScatterplotLayer({
-              id: `region-events-${regionId}-${kind}`,
-              data: binaryData[kind],
-              visible: visibleKinds[kind],
-              extensions,
-              filterRange: [from - 0.5, currentMonth + 0.5],
-              filterCategories: [codes, [1]],
-              pickable: !regionSelectMode,
-              filled: true,
-              stroked: kind === 1 || boostPoints,
-              opacity: pointOpacity,
-              autoHighlight: pointOpacity < 1,
-              highlightColor: [...palette.accent, 230],
-              getRadius: 16 * bizScale,
-              radiusMinPixels:
-                (boostPoints ? (kind === 0 ? 2 : 1.6) : pointOpacity < 1 ? 1.25 : 1.5) * bizScale,
-              radiusMaxPixels: 6 * bizScale,
-              getFillColor: kind === 0 ? openColor : [0, 0, 0, 0],
-              getLineColor: kind === 0 ? openOutline : closeColor,
-              updateTriggers: {
-                getFillColor: [palette, showElevation, boostPoints, biz],
-                getLineColor: [palette, showElevation, showMarkets, biz],
-              },
-              lineWidthUnits: "pixels",
-              getLineWidth: showElevation
-                ? kind === 0
-                  ? 0.8
-                  : 1.6
-                : boostPoints && kind === 0
-                  ? 0.65
-                  : 1.3,
-              onClick: (info) => {
-                if (info.index >= 0 && !hasPointOverlayAt(map, info.x, info.y)) {
-                  const group = locationAt(locations, points, info.index);
-                  onSelect(group?.ids ?? [points.ids[info.index]], group?.position, {
-                    x: info.x,
-                    y: info.y,
-                  });
-                  return true;
-                }
-                return false;
-              },
-            }),
-        )
+      ? [data.open, data.close].map((points, kind) => {
+          const layerData = binaryData[kind];
+          const deduped = Boolean(layerData.deduped);
+          return new ScatterplotLayer({
+            id: `region-events-${regionId}-${kind}${deduped ? "-deduped" : ""}`,
+            data: layerData,
+            visible: visibleKinds[kind],
+            ...(deduped
+              ? {}
+              : {
+                  extensions,
+                  filterRange: [from - 0.5, currentMonth + 0.5],
+                  filterCategories: [codes, [1]],
+                }),
+            pickable: pointsPickable,
+            filled: true,
+            stroked: kind === 1 || boostPoints,
+            opacity: pointOpacity,
+            autoHighlight: pointsPickable && pointOpacity < 1,
+            highlightColor: [...palette.accent, 230],
+            getRadius: 16 * bizScale,
+            radiusMinPixels:
+              (boostPoints ? (kind === 0 ? 2 : 1.6) : pointOpacity < 1 ? 1.25 : 1.5) * bizScale,
+            radiusMaxPixels: 6 * bizScale,
+            getFillColor: kind === 0 ? openColor : [0, 0, 0, 0],
+            getLineColor: kind === 0 ? openOutline : closeColor,
+            updateTriggers: {
+              getFillColor: [palette, showElevation, boostPoints, biz],
+              getLineColor: [palette, showElevation, showMarkets, biz],
+            },
+            lineWidthUnits: "pixels",
+            getLineWidth: showElevation
+              ? kind === 0
+                ? 0.8
+                : 1.6
+              : boostPoints && kind === 0
+                ? 0.65
+                : 1.3,
+            onClick: (info) => {
+              if (info.index >= 0 && !hasPointOverlayAt(map, info.x, info.y)) {
+                const srcIndex = layerData.sourceIndices
+                  ? layerData.sourceIndices[info.index]
+                  : info.index;
+                const group = locationAt(locations, points, srcIndex);
+                onSelect(group?.ids ?? [points.ids[srcIndex]], group?.position, {
+                  x: info.x,
+                  y: info.y,
+                });
+                return true;
+              }
+              return false;
+            },
+          });
+        })
       : []),
     new TextLayer<LocationGroup>({
       id: "same-location-counts",
       data: overlappingLocations,
       visible: !regionSelectMode && showLocationCounts && visibleKinds.some(Boolean),
-      pickable: !regionSelectMode,
+      pickable: pointsPickable,
       getPosition: (group) => group.position,
       getText: (group) => String(group.ids.length),
       getSize: 13,

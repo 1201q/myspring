@@ -52,6 +52,7 @@ type Options = {
   dongCode?: string | null;
   data: Dataset | null;
   locations: LocationLookup;
+  sourceIndices?: readonly (Uint32Array | undefined)[];
   sgisActive: boolean;
   sgisMetric: SgisMetric;
   sgisMeters: SgisGridScale;
@@ -72,6 +73,7 @@ export function playbackPicking({
   dongCode = null,
   data,
   locations,
+  sourceIndices,
   sgisActive,
   sgisMetric,
   sgisMeters,
@@ -110,15 +112,19 @@ export function playbackPicking({
       if (info.picked && info.layer?.id === "same-location-counts") {
         group = info.object as LocationGroup;
       } else if (info.picked && data && info.index >= 0) {
+        const layerId = info.layer?.id;
         const kind =
-          info.layer?.id === `region-events-${regionId}-0`
+          layerId === `region-events-${regionId}-0` ||
+          layerId === `region-events-${regionId}-0-deduped`
             ? 0
-            : info.layer?.id === `region-events-${regionId}-1`
+            : layerId === `region-events-${regionId}-1` ||
+                layerId === `region-events-${regionId}-1-deduped`
               ? 1
               : null;
         if (kind !== null) {
           const points = kind === 0 ? data.open : data.close;
-          group = locationAt(locations, points, info.index);
+          const srcIndex = sourceIndices?.[kind]?.[info.index] ?? info.index;
+          group = locationAt(locations, points, srcIndex);
         }
       }
       if (group && (overOverlayPoint || (map && hasRidershipAt(map, info.x, info.y))))
