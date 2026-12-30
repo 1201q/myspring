@@ -9,7 +9,7 @@ import {
   type LocationGroup,
   type LocationLookup,
 } from "../business/locationGroups";
-import { pointVisibility, binaryPoints } from "./playbackPoints";
+import { pointVisibility, binaryPoints, dedupedBinaryPoints } from "./playbackPoints";
 
 const EMPTY_OVERLAPPING: LocationGroup[] = [];
 
@@ -130,7 +130,19 @@ export function useVisibleLocations({
     return out;
   }, [data, showLocationCounts, from, currentMonth, codes, visibleFlags, visibleKinds, viewportBounds]);
 
-  const binaryData = useMemo(() => binaryPoints(data, visibleFlags), [data, visibleFlags]);
+  const shouldDedupe = Boolean(data?.uniquePosCount && currentMonth - from >= 12);
+  const fullBinaryData = useMemo(
+    () => (shouldDedupe ? null : binaryPoints(data, visibleFlags)),
+    [shouldDedupe, data, visibleFlags],
+  );
+  const dedupedBinaryData = useMemo(
+    () =>
+      shouldDedupe
+        ? dedupedBinaryPoints(data, visibleFlags, from, currentMonth, codes, visibleKinds)
+        : null,
+    [shouldDedupe, data, visibleFlags, from, currentMonth, codes, visibleKinds],
+  );
+  const binaryData = shouldDedupe ? dedupedBinaryData : fullBinaryData;
   return useMemo(
     () => ({
       data,

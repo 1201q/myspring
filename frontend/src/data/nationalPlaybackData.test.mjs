@@ -73,10 +73,13 @@ test("streamed regional data preserves split event attributes and uint32 IDs", a
   const data = await loadRegionDataset("busan", new AbortController().signal, (value) =>
     progress.push(value),
   );
-  // Float64 attributes let deck.gl compute the low coordinate bits for high-zoom projection.
-  assert.ok(data.open.pos instanceof Float64Array);
-  assert.ok(data.close.pos instanceof Float64Array);
+  // events.bin stores 32-bit floats, so Float32Array preserves full precision while halving RAM/VRAM.
+  assert.ok(data.open.pos instanceof Float32Array);
+  assert.ok(data.close.pos instanceof Float32Array);
   assert.deepEqual(data.open.pos, data.close.pos);
+  assert.equal(data.uniquePosCount, 1);
+  assert.equal(data.open.posId?.[0], 0);
+  assert.equal(data.close.posId?.[0], 0);
   assert.equal(data.open.pos[0], Math.fround(129.07));
   assert.equal(data.open.length, 1);
   assert.equal(data.close.length, 1);
