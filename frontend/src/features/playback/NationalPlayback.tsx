@@ -308,6 +308,19 @@ export default function NationalPlayback({
   }, [effectiveRegionSelectMode, onClearSelection]);
   const camera = useRef<CameraState | null>(null);
   const { overlay } = usePlaybackOverlays(map);
+  const [mapMoving, setMapMoving] = useState(false);
+  useEffect(() => {
+    if (!map) return;
+    const onMoveStart = () => setMapMoving(true);
+    const onMoveEnd = () => setMapMoving(false);
+    map.on("movestart", onMoveStart);
+    map.on("moveend", onMoveEnd);
+    return () => {
+      map.off("movestart", onMoveStart);
+      map.off("moveend", onMoveEnd);
+      setMapMoving(false);
+    };
+  }, [map]);
   const regionFeature = boundaries?.features.find((feature) => feature.properties.id === regionId);
   const name = selectedRegion?.name ?? "서울";
   const showLocationCounts = zoom >= 15;
@@ -925,6 +938,7 @@ export default function NationalPlayback({
         points,
         regionId,
         regionSelectMode: effectiveRegionSelectMode,
+        mapMoving,
         extensions,
         showElevation,
         showMarkets,
@@ -943,6 +957,7 @@ export default function NationalPlayback({
       points,
       regionId,
       effectiveRegionSelectMode,
+      mapMoving,
       extensions,
       showElevation,
       showMarkets,

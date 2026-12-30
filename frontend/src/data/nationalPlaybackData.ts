@@ -73,6 +73,11 @@ export type Dataset = {
   loadedMinMonth: number;
   /** True when events.bin carried exact day-level temporary flags in bit 1 of kind. */
   hasExactTempFlag?: boolean;
+  /**
+   * Circular linked list linking indices with identical `(lon, lat)` across `open` (0..open.length-1)
+   * and `close` (open.length..open.length+close.length-1) for O(k) hover/click lookups.
+   */
+  samePosNext?: Uint32Array;
 };
 
 export type LoadProgress = {

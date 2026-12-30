@@ -14,6 +14,7 @@ type Options = {
   map: LibreMap | null;
   regionId: string;
   regionSelectMode: boolean;
+  mapMoving?: boolean;
   extensions: DataFilterExtension[];
   showElevation: boolean;
   showMarkets: boolean;
@@ -45,6 +46,7 @@ export function businessLayers({
   points,
   regionId,
   regionSelectMode,
+  mapMoving = false,
   extensions,
   showElevation,
   showMarkets,
@@ -65,6 +67,7 @@ export function businessLayers({
     visibleKinds,
     binaryData,
   } = points;
+  const pointsPickable = !regionSelectMode && !mapMoving;
   const darkBiz = resolveBizColors(MAP_PALETTE.dark, biz);
   const bizScale = BIZ_SIZE_SCALE[biz.size];
   const openColor: Color = showElevation
@@ -88,11 +91,11 @@ export function businessLayers({
               extensions,
               filterRange: [from - 0.5, currentMonth + 0.5],
               filterCategories: [codes, [1]],
-              pickable: !regionSelectMode,
+              pickable: pointsPickable,
               filled: true,
               stroked: kind === 1 || boostPoints,
               opacity: pointOpacity,
-              autoHighlight: pointOpacity < 1,
+              autoHighlight: pointsPickable && pointOpacity < 1,
               highlightColor: [...palette.accent, 230],
               getRadius: 16 * bizScale,
               radiusMinPixels:
@@ -130,7 +133,7 @@ export function businessLayers({
       id: "same-location-counts",
       data: overlappingLocations,
       visible: !regionSelectMode && showLocationCounts && visibleKinds.some(Boolean),
-      pickable: !regionSelectMode,
+      pickable: pointsPickable,
       getPosition: (group) => group.position,
       getText: (group) => String(group.ids.length),
       getSize: 13,
