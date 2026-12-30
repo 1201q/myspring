@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useState } from "react";
+import { useCallback, useMemo, useReducer, useState } from "react";
 import { countActiveMapLayers, type LayerKey, type FillKey, type DockKey } from "../ui/layers";
 import { initialLayers, layerReducer, legendTabs } from "./panelState";
 import { dongPalette, statPalette } from "../ui/palettes";
@@ -20,7 +20,7 @@ export function useLayerSettings(initial?: {
     return next;
   });
   const { layers } = state;
-  const { dockTabs, activeDockTab } = legendTabs(state);
+  const { dockTabs, activeDockTab } = useMemo(() => legendTabs(state), [state]);
   const [layerStyles, setLayerStyles] = useState<LayerStyles>(loadLayerStyles);
   const [dongSequential, setDongSequential] = useState(false);
   const handleLayerStylesChange = useCallback((next: LayerStyles) => {
@@ -30,14 +30,14 @@ export function useLayerSettings(initial?: {
   const [dockBody, setDockBody] = useState<HTMLDivElement | null>(null);
   const muteFill = activeDockTab === "commercialRent";
 
-  const toggleLayer = (key: LayerKey) => dispatch({ type: "toggle", key });
-  const selectFillLayer = (key: FillKey | null) => dispatch({ type: "fill", key });
-  const setDockTab = (key: DockKey) => dispatch({ type: "tab", key });
+  const toggleLayer = useCallback((key: LayerKey) => dispatch({ type: "toggle", key }), []);
+  const selectFillLayer = useCallback((key: FillKey | null) => dispatch({ type: "fill", key }), []);
+  const setDockTab = useCallback((key: DockKey) => dispatch({ type: "tab", key }), []);
   const dockPortal = (key: DockKey) => (activeDockTab === key ? dockBody : null);
-  const resetLayers = () => {
+  const resetLayers = useCallback(() => {
     dispatch({ type: "reset" });
     handleLayerStylesChange(cloneDefaultStyles());
-  };
+  }, [handleLayerStylesChange]);
   const activeLayerCount = countActiveMapLayers(layers);
   const activeStatPalette =
     layers.dong && dongSequential

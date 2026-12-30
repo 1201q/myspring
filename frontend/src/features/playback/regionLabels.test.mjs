@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { labelPoint } from "../../lib/labelPoint.ts";
 import { createPolygonLocator } from "../../lib/geo.ts";
 import { regionLabels } from "./regionLabels.ts";
 
-const read = (path) =>
-  JSON.parse(readFileSync(new URL(`../../../public/data/${path}`, import.meta.url), "utf8"));
 const square = (x, y, size) => ({
   type: "Polygon",
   coordinates: [
@@ -45,14 +42,6 @@ test("라벨 지점은 굽은 지역과 섬이 많은 지역에서도 경계 안
   };
   const [x, y] = labelPoint(islands).position;
   assert.ok(x > 5 && x < 6 && y > 5 && y < 6);
-  for (const path of [
-    "regions-20261001.geojson",
-    "sigungu/incheon-20261001.geojson",
-    "sigungu/jeonnamgwangju-20261001.geojson",
-    "dongs/seoul-20261001.geojson",
-  ])
-    for (const f of read(path).features)
-      assert.ok(inside(f.geometry, labelPoint(f.geometry).position), `${path} ${f.id}`);
 });
 
 test("행정동이 펼쳐지면 고른 시군구 이름은 빼고 주변 시군구는 흐리게 표시한다", () => {

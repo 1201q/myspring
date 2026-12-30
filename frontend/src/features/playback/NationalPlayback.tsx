@@ -10,7 +10,7 @@ import { releaseUrl, syncUrl } from "../../lib/syncUrl";
 import { useDongEconomyContext } from "../dong/useDongEconomyContext";
 import { useDongInfraSummary } from "../dong/useDongInfraSummary";
 import DongReportDrawer, { ReportHeaderActions } from "../dong/DongReportDrawer";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   usePlaybackOverlays,
   AREA_HIGHLIGHTS,
@@ -182,7 +182,7 @@ function progressLabel(value: LoadProgress, name: string): { text: string; perce
     percent: value.total ? Math.round((value.bytes / value.total) * 100) : 100,
   };
 }
-export default function NationalPlayback({
+function NationalPlayback({
   initialUrl,
   activeFillLayer = null,
   activeLayer,
@@ -2245,3 +2245,5 @@ export default function NationalPlayback({
     </>
   );
 }
+
+export default memo(NationalPlayback);

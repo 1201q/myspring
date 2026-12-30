@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { MultiPolygon, Polygon } from "geojson";
 import { Landmark } from "lucide-react";
@@ -34,7 +34,7 @@ type Props = {
   poiStyle?: PoiStyle;
 };
 
-export default function CultureOverlay({
+function CultureOverlay({
   muted,
   menuSlot,
   map,
@@ -169,3 +169,5 @@ export default function CultureOverlay({
     </>
   );
 }
+
+export default memo(CultureOverlay);
