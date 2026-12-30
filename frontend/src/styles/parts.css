@@ -751,6 +751,7 @@
   font-size: 13px;
   line-height: 18px;
   text-align: left;
+  transition: background 0.12s ease;
 }
 @media (hover: hover) and (pointer: fine) {
   .dn-item:hover {

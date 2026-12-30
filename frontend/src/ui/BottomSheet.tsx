@@ -25,6 +25,8 @@ type Props = {
   /** Current drilldown depth (0 = root, 1 = 2nd level, 2 = 3rd level). Defaults to 1 if onBack is set, else 0. */
   historyDepth?: number;
   backLabel?: string;
+  /** Overlay the header over flush hero art at top scroll, fading into solid surface on scroll. */
+  overlayHeader?: boolean;
 };
 
 type DragState = {
@@ -102,6 +104,7 @@ export default function BottomSheet({
   onHistoryBack,
   historyDepth,
   backLabel,
+  overlayHeader = false,
 }: Props) {
   const sheetRef = useRef<HTMLElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
@@ -121,7 +124,7 @@ export default function BottomSheet({
     const body = bodyRef.current;
     if (!body) return;
     body.scrollTop = 0;
-    for (const scroller of body.querySelectorAll<HTMLElement>(".dn-scroll")) {
+    for (const scroller of body.querySelectorAll<HTMLElement>(".dn-scroll:not([data-preserve-scroll])")) {
       scroller.scrollTop = 0;
     }
   }, [title, subtitle, effectiveDepth]);
@@ -401,7 +404,8 @@ export default function BottomSheet({
       <section
         ref={sheetRef}
         id={id}
-        className={`${styles.sheet}${fixedHeight ? ` ${styles.isFixed}` : ""}${isLayer ? ` ${styles.isLayer}` : ""}${isLayer && tall ? ` ${styles.isTall}` : ""}`}
+        data-sheet-hero={overlayHeader ? "" : undefined}
+        className={`${styles.sheet}${fixedHeight ? ` ${styles.isFixed}` : ""}${isLayer ? ` ${styles.isLayer}` : ""}${isLayer && tall ? ` ${styles.isTall}` : ""}${overlayHeader ? ` ${styles.isOverlayHeader}` : ""}`}
         role="dialog"
         tabIndex={-1}
         aria-modal={scrim ? "true" : "false"}

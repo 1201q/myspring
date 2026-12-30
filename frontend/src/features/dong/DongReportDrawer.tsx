@@ -1,4 +1,11 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import type { Map as LibreMap } from "maplibre-gl";
+import type { RegionBoundaries } from "../../data/regionBoundaries";
+import type { DongFeature } from "../../ui/FilterCapsule";
+import type { ScopeInput } from "./report/benchmarks";
+import AnnualFlowChart from "./report/charts/AnnualFlowChart";
+import type { FlowInput } from "./report/reportModel";
+import type { ReportNavigation } from "./report/useReportNavigation";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import {
@@ -110,7 +117,16 @@ export function ReportHeaderActions({ onFocus }: { onFocus: () => void }) {
   );
 }
 
+const ReportBody = lazy(() => import("./report/ReportBody"));
+
 function DongReportDrawer({
+  navigation,
+  onPickRegion,
+  previewInput,
+  previewRegions,
+  previewFlow,
+  previewMap,
+  previewFeature,
   report,
   loading,
   error,
@@ -138,6 +154,13 @@ function DongReportDrawer({
   infra,
   infraLoading,
 }: {
+  navigation: ReportNavigation;
+  onPickRegion: (id: string) => void;
+  previewInput?: ScopeInput | null;
+  previewRegions?: RegionBoundaries | null;
+  previewFlow?: FlowInput | null;
+  previewMap?: LibreMap | null;
+  previewFeature?: DongFeature | null;
   report: DongReportModel | null;
   loading: boolean;
   error?: string;
@@ -171,6 +194,8 @@ function DongReportDrawer({
   const bodyScrollRef = useRef<HTMLDivElement>(null);
   const mobile = useIsMobile();
   const [tab, setTab] = useState<ReportTab>("report");
+  const { preview, ranking } = navigation;
+  const goBack = ranking ? navigation.returnToReport : onBack;
   const [measure, setMeasure] = useState<MeasureKey>("점포");
   const [rankSub, setRankSub] = useState<RankSubTab>("area");
   const [childSort, setChildSort] = useState<ChildSortKey>("점포");
@@ -181,7 +206,9 @@ function DongReportDrawer({
 
   const hasChildRank = !!report && (report.childAreas.length > 0 || report.childDongs.length > 0);
   const hasRankTab = hasChildRank || hasStationRank || hasMarketRank;
-  const activeTab: ReportTab = !hasRankTab && tab === "rank" ? "report" : tab;
+  const activeTab: ReportTab = preview
+    ? ranking ? "rank" : "report"
+    : hasRankTab ? tab : "report";
 
   const availableRankSubs = useMemo<RankSubTab[]>(() => {
     const subs: RankSubTab[] = [];
@@ -204,13 +231,13 @@ function DongReportDrawer({
   }, [activeTab, activeRankSub, onExternalRankTab]);
 
   useEffect(() => {
-    if (!report?.parentLabel) return;
+    if (mobile || (!ranking && !report?.parentLabel)) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onBack();
+      if (event.key === "Escape") goBack();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onBack, report?.parentLabel]);
+  }, [goBack, mobile, ranking, report?.parentLabel]);
 
   // Hover & focus tooltip for any [data-tip] inside this report (desktop only)
   useEffect(() => {
@@ -227,7 +254,10 @@ function DongReportDrawer({
       if (!text) return;
       const r = target.getBoundingClientRect();
       const approxW = Math.min(220, text.length * 7.2 + 18);
-      const left = Math.max(4, Math.min(window.innerWidth - approxW - 4, r.left + r.width / 2 - approxW / 2));
+      const left = Math.max(
+        4,
+        Math.min(window.innerWidth - approxW - 4, r.left + r.width / 2 - approxW / 2),
+      );
       const top = r.top - 32 < 4 ? r.bottom + 6 : r.top - 30;
       setTip({ text, left, top });
     };
@@ -241,7 +271,7 @@ function DongReportDrawer({
       root.removeEventListener("mouseleave", hide, true);
       root.removeEventListener("focusout", hide);
     };
-  }, [mobile]);
+  }, [mobile, preview, activeTab]);
 
   const handleCopyLink = async () => {
     try {
@@ -264,186 +294,241 @@ function DongReportDrawer({
     if (bodyScrollRef.current) bodyScrollRef.current.scrollTop = 0;
   }, [activeTab, activeRankSub, report?.code]);
 
-  useScrollFade(bodyScrollRef, [activeTab, activeRankSub, report?.code, loading, mobile, isPortalRank]);
+  useScrollFade(bodyScrollRef, [
+    activeTab,
+    activeRankSub,
+    report?.code,
+    loading,
+    mobile,
+    isPortalRank,
+    preview,
+  ]);
 
+  const header = !mobile && (
+    <header className={styles.head}>
+      <div className={styles.headLead}>
+        {(ranking || report?.parentLabel) && (
+          <button
+            type="button"
+            className={`dn-iconbtn ${styles.backBtn}`}
+            aria-label={ranking ? "리포트로 돌아가기" : `${report?.parentLabel}로 돌아가기`}
+            data-tip={ranking ? "리포트로 돌아가기" : `${report?.parentLabel}로 돌아가기`}
+            onClick={goBack}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </button>
+        )}
+        <div className={styles.headText}>
+          <small className="dn-num">{report ? report.eyebrow : "지역 리포트"}</small>
+          <h2>{report ? report.name : "불러오는 중…"}</h2>
+        </div>
+      </div>
+      <div className={styles.headActions}>
+        <button
+          type="button"
+          className="dn-iconbtn"
+          aria-label="링크 복사"
+          data-tip={copied ? "링크 복사됨" : "링크 복사"}
+          onClick={handleCopyLink}
+        >
+          {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+        </button>
+        <button
+          type="button"
+          className="dn-iconbtn"
+          aria-label="지도에서 보기"
+          data-tip="지도에서 보기"
+          onClick={onFocusDong}
+        >
+          <LocateFixed aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="dn-iconbtn"
+          aria-label="패널 닫기"
+          data-tip="패널 닫기"
+          onClick={onCloseSheet}
+        >
+          <X aria-hidden="true" />
+        </button>
+      </div>
+    </header>
+  );
+  const showPreview = !!previewInput && !!report && preview && !error && !loading;
   return (
-    <div ref={rootRef} className={`${styles.root}${mobile ? ` ${styles.isMobile}` : ""}`}>
-      {/* Header: desktop only (mobile uses BottomSheet unified header) */}
-      {!mobile && (
-        <header className={styles.head}>
-          <div className={styles.headLead}>
-            {report?.parentLabel && (
-              <button
-                type="button"
-                className={`dn-iconbtn ${styles.backBtn}`}
-                aria-label={`${report.parentLabel}로 돌아가기`}
-                data-tip={`${report.parentLabel}로 돌아가기`}
-                onClick={onBack}
-              >
-                <ChevronLeft aria-hidden="true" />
-              </button>
-            )}
-            <div className={styles.headText}>
-              <small className="dn-num">{report ? report.eyebrow : "지역 리포트"}</small>
-              <h2>{report ? report.name : "불러오는 중…"}</h2>
-            </div>
-          </div>
-          <div className={styles.headActions}>
-            <button
-              type="button"
-              className="dn-iconbtn"
-              aria-label="링크 복사"
-              data-tip={copied ? "링크 복사됨" : "링크 복사"}
-              onClick={handleCopyLink}
-            >
-              {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
-            </button>
-            <button
-              type="button"
-              className="dn-iconbtn"
-              aria-label="지도에서 보기"
-              data-tip="지도에서 보기"
-              onClick={onFocusDong}
-            >
-              <LocateFixed aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="dn-iconbtn"
-              aria-label="패널 닫기"
-              data-tip="패널 닫기"
-              onClick={onCloseSheet}
-            >
-              <X aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-      )}
-
-      {/* 2 Tabs: 리포트 | 순위 */}
-      {hasRankTab && (
-        <div ref={slidingIndicator} className={styles.tabs} role="tablist" aria-label="패널 보기">
-          {ALL_TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === t.id}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
+    <div ref={rootRef} onKeyDown={(e) => {
+      if (mobile && preview && e.key === "Escape" && (ranking || report?.parentLabel)) {
+        e.stopPropagation();
+        goBack();
+      }
+    }} className={`${styles.root}${mobile ? ` ${styles.isMobile}` : ""}`}>
+      {previewInput && report && showPreview && (
+        <div style={{ display: ranking ? "none" : "contents" }}>
+          <Suspense fallback={<div role="status">리포트 준비 중…</div>}>
+            <ReportBody
+              input={previewInput}
+              regions={previewRegions}
+              flow={previewFlow}
+              extra={{
+                map: previewMap, feature: previewFeature, economy, economyLoading, infra, infraLoading,
+                semas, semasLoading, semasError, onRetrySemas,
+              }}
+              currentMonth={currentMonth}
+              onSelectCategory={onSelectCategory}
+              report={report}
+              header={ranking ? null : header}
+              position={navigation.position}
+              onPickRegion={onPickRegion}
+              onRank={hasRankTab ? navigation.showRank : undefined}
+              onPickArea={onPickArea}
+              onPickDong={onPickDong}
+            />
+          </Suspense>
         </div>
       )}
+      {(!showPreview || ranking) && (
+        <>
+          {header}
+          {/* 2 Tabs: 리포트 | 순위 */}
+          {hasRankTab && (
+            <div
+              ref={slidingIndicator}
+              className={styles.tabs}
+              role="tablist"
+              aria-label="패널 보기"
+            >
+              {ALL_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === t.id}
+                  onClick={() => {
+                    if (!preview) setTab(t.id);
+                    else if (t.id === "report") navigation.returnToReport();
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
 
-      {/* Scrollable Body (uses dn-scroll negative inline margin like RankPanel) */}
-      <div className={styles.bodyWrap} role="tabpanel">
-        {isPortalRank ? (
-          <div className={styles.portalHost}>
-            {availableRankSubs.length > 1 && (
-              <div ref={slidingIndicator} className="dn-seg is-full" role="tablist" aria-label="순위 종류">
-                {availableRankSubs.map((sub) => (
-                  <button
-                    key={sub}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeRankSub === sub}
-                    onClick={() => {
-                      setRankSub(sub);
-                      setShowAllChildren(false);
-                    }}
+          {/* Scrollable Body (uses dn-scroll negative inline margin like RankPanel) */}
+          <div className={styles.bodyWrap} role="tabpanel">
+            {isPortalRank ? (
+              <div className={styles.portalHost}>
+                {availableRankSubs.length > 1 && (
+                  <div
+                    ref={slidingIndicator}
+                    className="dn-seg is-full"
+                    role="tablist"
+                    aria-label="순위 종류"
                   >
-                    {RANK_SUB_LABELS[sub]}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className={styles.rankPortalWrap} ref={rankBodyRef} />
-          </div>
-        ) : (
-          <div ref={bodyScrollRef} className={`${styles.body} dn-scroll dn-scroll-fade`}>
-            {error ? (
-              <div className={styles.emptyBox} role="alert">
-                리포트를 불러오지 못했습니다.
-              </div>
-            ) : loading || !report ? (
-              <div className={styles.skelWrap} aria-busy="true">
-                <div className={styles.skelBar} style={{ width: "55%", height: 28 }} />
-                <div className={styles.skelBar} style={{ width: "100%", height: 64 }} />
-                <div className={styles.skelBar} style={{ width: "100%", height: 90 }} />
-                <div className={styles.skelBar} style={{ width: "100%", height: 70 }} />
-              </div>
-            ) : activeTab === "rank" ? (
-              <div key="rank" className={styles.tabPane}>
-                <ScopeRankTab
-                  report={report}
-                  availableSubs={availableRankSubs}
-                  activeSub={activeRankSub}
-                  onSubChange={(sub) => {
-                    setRankSub(sub);
-                    setShowAllChildren(false);
-                  }}
-                  sortKey={childSort}
-                  onSortChange={setChildSort}
-                  showAll={showAllChildren}
-                  onToggleShowAll={() => setShowAllChildren((v) => !v)}
-                  onPickArea={(code) => {
-                    setTab("report");
-                    onPickArea?.(code);
-                  }}
-                  onPickDong={(code) => {
-                    setTab("report");
-                    onPickDong?.(code);
-                  }}
-                />
+                    {availableRankSubs.map((sub) => (
+                      <button
+                        key={sub}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeRankSub === sub}
+                        onClick={() => {
+                          setRankSub(sub);
+                          setShowAllChildren(false);
+                        }}
+                      >
+                        {RANK_SUB_LABELS[sub]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className={styles.rankPortalWrap} ref={rankBodyRef} />
               </div>
             ) : (
-              <div key="report" className={styles.tabPane}>
-                <SummaryTab
-                  report={report}
-                  detail={detail}
-                  annualFlow={annualFlow}
-                  currentMonth={currentMonth}
-                  period={period}
-                  selectedCategory={selectedCategory}
-                  onSelectCategory={onSelectCategory}
-                />
-                <CategoriesTab
-                  report={report}
-                  measure={measure}
-                  onMeasure={setMeasure}
-                  showAll={showAllCats}
-                  onToggleShowAll={() => setShowAllCats((v) => !v)}
-                  selectedCategory={selectedCategory}
-                  onSelectCategory={onSelectCategory}
-                  semas={semas}
-                  semasLoading={semasLoading}
-                />
-                {semasError && (
-                  <EmptyState
-                    error
-                    title="전체 상가 자료를 불러오지 못했습니다"
-                    description={semasError}
-                    actionLabel="다시 시도"
-                    onAction={onRetrySemas}
-                  />
+              <div ref={bodyScrollRef} className={`${styles.body} dn-scroll dn-scroll-fade`}>
+                {error ? (
+                  <div className={styles.emptyBox} role="alert">
+                    리포트를 불러오지 못했습니다.
+                  </div>
+                ) : loading || !report ? (
+                  <div className={styles.skelWrap} aria-busy="true">
+                    <div className={styles.skelBar} style={{ width: "55%", height: 28 }} />
+                    <div className={styles.skelBar} style={{ width: "100%", height: 64 }} />
+                    <div className={styles.skelBar} style={{ width: "100%", height: 90 }} />
+                    <div className={styles.skelBar} style={{ width: "100%", height: 70 }} />
+                  </div>
+                ) : activeTab === "rank" ? (
+                  <div key="rank" className={styles.tabPane}>
+                    <ScopeRankTab
+                      report={report}
+                      availableSubs={availableRankSubs}
+                      activeSub={activeRankSub}
+                      onSubChange={(sub) => {
+                        setRankSub(sub);
+                        setShowAllChildren(false);
+                      }}
+                      sortKey={childSort}
+                      onSortChange={setChildSort}
+                      showAll={showAllChildren}
+                      onToggleShowAll={() => setShowAllChildren((v) => !v)}
+                      onPickArea={(code) => {
+                        navigation.returnToReport();
+                        setTab("report");
+                        onPickArea?.(code);
+                      }}
+                      onPickDong={(code) => {
+                        navigation.returnToReport();
+                        setTab("report");
+                        onPickDong?.(code);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div key="report" className={styles.tabPane}>
+                    <SummaryTab
+                      report={report}
+                      detail={detail}
+                      annualFlow={annualFlow}
+                      currentMonth={currentMonth}
+                      period={period}
+                      selectedCategory={selectedCategory}
+                      onSelectCategory={onSelectCategory}
+                    />
+                    <CategoriesTab
+                      report={report}
+                      measure={measure}
+                      onMeasure={setMeasure}
+                      showAll={showAllCats}
+                      onToggleShowAll={() => setShowAllCats((v) => !v)}
+                      selectedCategory={selectedCategory}
+                      onSelectCategory={onSelectCategory}
+                      semas={semas}
+                      semasLoading={semasLoading}
+                    />
+                    {semasError && (
+                      <EmptyState
+                        error
+                        title="전체 상가 자료를 불러오지 못했습니다"
+                        description={semasError}
+                        actionLabel="다시 시도"
+                        onAction={onRetrySemas}
+                      />
+                    )}
+                    <CommercialTab
+                      report={report}
+                      economy={economy}
+                      economyLoading={economyLoading}
+                      infra={infra}
+                      infraLoading={infraLoading}
+                    />
+                    <PopulationTab report={report} />
+                    <UnifiedMoreFold report={report} semas={semas} economy={economy} />
+                  </div>
                 )}
-                <CommercialTab
-                  report={report}
-                  economy={economy}
-                  economyLoading={economyLoading}
-                  infra={infra}
-                  infraLoading={infraLoading}
-                />
-                <PopulationTab report={report} />
-                <UnifiedMoreFold report={report} semas={semas} economy={economy} />
               </div>
             )}
           </div>
-        )}
-      </div>
-
+        </>
+      )}
       {!mobile &&
         tip &&
         createPortal(
@@ -1267,198 +1352,6 @@ function RankBars({
       </div>
       <small>{caption}</small>
     </div>
-  );
-}
-
-function AnnualFlowChart({ series }: { series: AnnualFlowSeries }) {
-  const { years, partial, maxValue } = series;
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const chartRef = useRef<HTMLDivElement>(null);
-
-  const n = years.length;
-  const xOf = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
-  const yOf = (v: number) => (maxValue > 0 ? 100 - (v / maxValue) * 100 : 100);
-
-  const openPts = years.map((pt, i) => `${xOf(i).toFixed(2)},${yOf(pt.open).toFixed(2)}`).join(" ");
-  const closePts = years.map((pt, i) => `${xOf(i).toFixed(2)},${yOf(pt.close).toFixed(2)}`).join(" ");
-
-  // Segment crossover polygons: teal when open >= close, orange when close > open
-  const fills: { points: string; isOpen: boolean }[] = [];
-  for (let i = 0; i < n - 1; i++) {
-    const a = years[i];
-    const b = years[i + 1];
-    const x1 = xOf(i);
-    const x2 = xOf(i + 1);
-    const yo1 = yOf(a.open);
-    const yc1 = yOf(a.close);
-    const yo2 = yOf(b.open);
-    const yc2 = yOf(b.close);
-    const d1 = a.open - a.close;
-    const d2 = b.open - b.close;
-    if ((d1 >= 0 && d2 >= 0) || (d1 <= 0 && d2 <= 0)) {
-      fills.push({
-        points: `${x1.toFixed(2)},${yo1.toFixed(2)} ${x2.toFixed(2)},${yo2.toFixed(2)} ${x2.toFixed(2)},${yc2.toFixed(2)} ${x1.toFixed(2)},${yc1.toFixed(2)}`,
-        isOpen: d1 + d2 >= 0,
-      });
-    } else {
-      const t = d1 / (d1 - d2);
-      const xm = x1 + t * (x2 - x1);
-      const ym = yo1 + t * (yo2 - yo1);
-      fills.push({
-        points: `${x1.toFixed(2)},${yo1.toFixed(2)} ${xm.toFixed(2)},${ym.toFixed(2)} ${x1.toFixed(2)},${yc1.toFixed(2)}`,
-        isOpen: d1 >= 0,
-      });
-      fills.push({
-        points: `${xm.toFixed(2)},${ym.toFixed(2)} ${x2.toFixed(2)},${yo2.toFixed(2)} ${x2.toFixed(2)},${yc2.toFixed(2)}`,
-        isOpen: d2 >= 0,
-      });
-    }
-  }
-
-  const activeIdx = hoverIdx !== null && hoverIdx < n ? hoverIdx : n - 1;
-  const active = years[activeIdx];
-  const firstYear = years[0].year;
-  const lastYear = years[n - 1].year;
-
-  const axisYears: number[] = [firstYear];
-  for (let y = Math.ceil((firstYear + 1) / 10) * 10; y < lastYear - 2; y += 10) {
-    axisYears.push(y);
-  }
-  axisYears.push(lastYear);
-
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = chartRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= 0) return;
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    setHoverIdx(Math.round(ratio * (n - 1)));
-  };
-
-  return (
-    <section className={styles.sec}>
-      <div className={styles.secHead}>
-        <span>장기 개·폐업 추이</span>
-        <small className="dn-num">
-          {firstYear}~{lastYear}년 · 연간
-        </small>
-      </div>
-      <div className={styles.annualWrap}>
-        <div className={`${styles.annualHead} dn-num`}>
-          <span className={styles.annualYr}>{active.year}년</span>
-          <span className={styles.splitSubOpen}>
-            <i className={styles.markOpen} /> 개업 {formatCount(active.open)}
-          </span>
-          <span>순증 {formatDelta(active.open - active.close)}</span>
-          <span className={styles.splitSubClose}>
-            <i className={styles.markClose} /> 폐업 {formatCount(active.close)}
-          </span>
-        </div>
-        <div
-          ref={chartRef}
-          className={styles.annualChart}
-          onPointerMove={onPointerMove}
-          onPointerLeave={() => setHoverIdx(null)}
-        >
-          <span className={`${styles.annualMax} dn-num`} aria-hidden="true">
-            {formatCount(maxValue)}
-          </span>
-          <div className={styles.annualPlot}>
-            <svg
-              className={styles.annualSvg}
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              role="img"
-              aria-label={`${firstYear}년부터 ${lastYear}년까지 연간 개업·폐업 추이 선 그래프`}
-            >
-              <line
-                x1={0}
-                y1={0}
-                x2={100}
-                y2={0}
-                stroke="var(--divider)"
-                strokeWidth={1}
-                strokeDasharray="2 2"
-                vectorEffect="non-scaling-stroke"
-              />
-              <line
-                x1={0}
-                y1={50}
-                x2={100}
-                y2={50}
-                stroke="var(--divider)"
-                strokeWidth={1}
-                strokeDasharray="2 2"
-                vectorEffect="non-scaling-stroke"
-              />
-              <line
-                x1={0}
-                y1={100}
-                x2={100}
-                y2={100}
-                stroke="var(--divider)"
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              />
-              {fills.map((f, i) => (
-                <polygon
-                  key={i}
-                  points={f.points}
-                  fill={f.isOpen ? "var(--open-ink)" : "var(--close-ink)"}
-                  fillOpacity={0.14}
-                />
-              ))}
-              <polyline
-                points={openPts}
-                fill="none"
-                stroke="var(--open-ink)"
-                strokeWidth={1.75}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-              <polyline
-                points={closePts}
-                fill="none"
-                stroke="var(--close-ink)"
-                strokeWidth={1.75}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-            {hoverIdx !== null && (
-              <>
-                <span
-                  className={styles.annualGuide}
-                  style={{ left: `${xOf(activeIdx)}%` }}
-                  aria-hidden="true"
-                />
-                <i
-                  className={`${styles.annualDot} ${styles.annualDotOpen}`}
-                  style={{ left: `${xOf(activeIdx)}%`, top: `${yOf(active.open)}%` }}
-                  aria-hidden="true"
-                />
-                <i
-                  className={`${styles.annualDot} ${styles.annualDotClose}`}
-                  style={{ left: `${xOf(activeIdx)}%`, top: `${yOf(active.close)}%` }}
-                  aria-hidden="true"
-                />
-              </>
-            )}
-          </div>
-        </div>
-        <div className={`${styles.annualAxis} dn-num`} aria-hidden="true">
-          {axisYears.map((y) => (
-            <span key={y}>{y}</span>
-          ))}
-        </div>
-        {partial && (
-          <p className={`${styles.annualPartial} dn-num`}>
-            {partial.year}년 1~{partial.months}월 누적 · 개업 {formatCount(partial.open)} · 폐업{" "}
-            {formatCount(partial.close)} ({formatDelta(partial.open - partial.close)})
-          </p>
-        )}
-      </div>
-    </section>
   );
 }
 

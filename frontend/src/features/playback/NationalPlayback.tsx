@@ -4,6 +4,9 @@ import { buildUrlSearch, type InitialUrlState } from "../../lib/urlState";
 import { restoreScope } from "./restoreScope";
 import { useInvalidLinkNotice } from "./useInvalidLinkNotice";
 import { buildScopeReport } from "../dong/dongReport";
+import { buildPreviewFlow } from "../dong/report/reportModel";
+import { isLegacyReportSearch, previewSearch, reportDepth, useReportNavigation } from "../dong/report/useReportNavigation";
+import { useIsMobile } from "../../ui/useIsMobile";
 import { buildScopeSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
 import { releaseUrl, syncUrl } from "../../lib/syncUrl";
@@ -1256,9 +1259,9 @@ function NationalPlayback({
     }
     return reportBoundaries.features.map((f) => f.properties.code);
   }, [reportDongCode, reportBoundaries, areaFeature]);
-  const dongReport = useMemo(() => {
+  const reportInput = useMemo(() => {
     if (!reportBoundaries || !permitMetrics.data) return null;
-    return buildScopeReport({
+    return {
       regionId,
       regionName: name,
       areaCode,
@@ -1268,7 +1271,7 @@ function NationalPlayback({
       metrics: permitMetrics.data,
       population: population.data,
       categoryId: category,
-    });
+    };
   }, [
     regionId,
     name,
@@ -1280,6 +1283,7 @@ function NationalPlayback({
     population.data,
     category,
   ]);
+  const dongReport = useMemo(() => reportInput && buildScopeReport(reportInput), [reportInput]);
   const dongSemas = useMemo(() => {
     if (!reportBoundaries || !semasStores.data) return null;
     return buildScopeSemasSummary({
@@ -1350,14 +1354,6 @@ function NationalPlayback({
     },
     [changeDong, onRankOpenChange, onMobileRankOpenChange],
   );
-  const pickDongForReport = useCallback(
-    (code: string) => {
-      changeDong(code);
-      onRankOpenChange?.(true);
-      onMobileRankOpenChange?.(true);
-    },
-    [changeDong, onRankOpenChange, onMobileRankOpenChange],
-  );
   const focusActiveScope = useCallback(() => {
     if (!map) return;
     if (reportDongFeature) {
@@ -1395,6 +1391,7 @@ function NationalPlayback({
       );
     }
   }, [map, reportDongFeature, areaFeature, selectedRegion]);
+  const requestedArea = area?.regionId === regionId ? area.code : null;
   const stepUpScope = useCallback(() => {
     if (reportDongCode) {
       changeDong(null);
@@ -1408,11 +1405,22 @@ function NationalPlayback({
       );
       return;
     }
-    if (areaCode) {
+    if (requestedArea) {
       changeArea(null);
     }
-  }, [reportDongCode, areaFeature, areaCode, changeDong, changeArea]);
-  const requestedArea = area?.regionId === regionId ? area.code : null;
+  }, [reportDongCode, areaFeature, requestedArea, changeDong, changeArea]);
+  const mobileReport = useIsMobile();
+  const reportOpen = Boolean(mobileReport ? mobileRankOpen : rankOpen);
+  const navigation = useReportNavigation(
+    () => typeof window === "undefined" || !isLegacyReportSearch(window.location.search),
+    JSON.stringify([regionId, requestedArea, reportDongCode, category]),
+    reportOpen,
+    Boolean(dongReport?.childAreas.length || dongReport?.childDongs.length ||
+      rankTabs.includes("station") || rankTabs.includes("market")),
+  );
+  const previewPending = navigation.preview && (!data || !sigunguData || !reportBoundaries ||
+    (requestedArea && !areaFeature) || (reportDongCode && !reportDongFeature));
+  const visibleReport = previewPending ? null : dongReport;
   const {
     visible: invalidLink,
     show: showInvalidLink,
@@ -1450,8 +1458,9 @@ function NationalPlayback({
       includeTemporary,
       reportDongCode,
     });
-    syncUrl(`${window.location.pathname}${search}${window.location.hash}`);
+    syncUrl(`${window.location.pathname}${previewSearch(search, navigation.preview)}${window.location.hash}`);
   }, [
+    navigation.preview,
     regionId,
     restored.areaCode,
     category,
@@ -1925,14 +1934,14 @@ function NationalPlayback({
           showRank={Boolean(data && showRanks)}
           rankOpen={Boolean(mobileRankOpen)}
           rankTopName={rankTop?.name}
-          rankLabel={dongReport ? `${dongReport.name} 리포트` : "리포트"}
+          rankLabel={visibleReport ? `${visibleReport.name} 리포트` : "리포트"}
           onOpenRank={() => {
             onMobileLayerOpenChange?.(false);
             onMobileRankOpenChange?.(true);
           }}
         />
       </div>
-      {data && (showRanks || reportDongCode) && (
+      {(data || (navigation.preview && reportOpen)) && (showRanks || reportDongCode) && (
         <RankPanel
           tabs={rankTabs}
           tab={rankTab}
@@ -1945,25 +1954,19 @@ function NationalPlayback({
           onMobileOpenChange={onMobileRankOpenChange}
           bodyRef={rankBodyRef}
           detailTrigger={
-            dongReport
-              ? { title: dongReport.name, value: `${formatCount(dongReport.summary.active)}곳` }
+            visibleReport
+              ? { title: visibleReport.name, value: `${formatCount(visibleReport.summary.active)}곳` }
               : { title: areaName }
           }
           detailHeader={{
-            title: dongReport ? dongReport.name : "지역 리포트",
-            onBack: dongReport?.parentLabel ? stepUpScope : undefined,
-            backLabel: dongReport?.parentLabel
-              ? `${dongReport.parentLabel}로 돌아가기`
+            title: visibleReport ? visibleReport.name : "지역 리포트",
+            onBack: navigation.ranking ? navigation.returnToReport :
+              requestedArea || reportDongCode ? stepUpScope : undefined,
+            backLabel: navigation.ranking ? "리포트로 돌아가기" : visibleReport?.parentLabel
+              ? `${visibleReport.parentLabel}로 돌아가기`
               : undefined,
-            historyDepth: reportDongCode
-              ? areaFeature?.properties.kind === "gu"
-                ? 3
-                : 2
-              : areaFeature
-                ? areaFeature.properties.kind === "gu"
-                  ? 2
-                  : 1
-                : 0,
+            historyDepth: reportDepth(requestedArea, reportDongCode, areaFeature?.properties.kind === "gu", navigation.ranking),
+            overlayHeader: navigation.preview && !navigation.ranking && Boolean(visibleReport),
             actions: (
               <ReportHeaderActions
                 onFocus={() => {
@@ -1975,9 +1978,38 @@ function NationalPlayback({
           }}
           detail={
             <DongReportDrawer
-              report={dongReport}
-              loading={!dongReport && !permitMetrics.error}
-              error={permitMetrics.error || undefined}
+              navigation={navigation}
+              onPickRegion={(id) => {
+                cancelSearchArrival.current?.();
+                setCard(null);
+                changeRegion(id);
+              }}
+              previewInput={navigation.preview ? reportInput : null}
+              previewRegions={navigation.preview ? boundaries : null}
+              previewMap={navigation.preview ? map : null}
+              previewFeature={navigation.preview ? activeScopeFeature : null}
+              previewFlow={
+                navigation.preview && reportInput && data
+                  ? buildPreviewFlow({
+                      input: reportInput,
+                      datasetRegionId: data.manifest.regionId,
+                      tier: data.tier,
+                      currentMonth,
+                      includeTemporary,
+                      detail: scopeDetail,
+                      annualFlow,
+                      areaPending,
+                      historyPending,
+                      upgrading,
+                      dongError: dong.error,
+                      datasetError: error,
+                      requestHistory: ensureFullHistory,
+                    })
+                  : null
+              }
+              report={visibleReport}
+              loading={!visibleReport && !permitMetrics.error}
+              error={permitMetrics.error || (previewPending && (sigunguError || dong.error || error)) || undefined}
               detail={scopeDetail}
               annualFlow={annualFlow}
               currentMonth={currentMonth}
@@ -1990,8 +2022,15 @@ function NationalPlayback({
                 onRankOpenChange?.(false);
                 onMobileRankOpenChange?.(false);
               }}
-              onPickArea={changeArea}
-              onPickDong={pickDongForReport}
+              onPickArea={(code) => {
+                cancelSearchArrival.current?.();
+                setCard(null);
+                changeArea(code);
+              }}
+              onPickDong={(code) => {
+                cancelSearchArrival.current?.();
+                changeDong(code);
+              }}
               hasStationRank={rankTabs.includes("station")}
               hasMarketRank={rankTabs.includes("market")}
               onExternalRankTab={onRankTab}
