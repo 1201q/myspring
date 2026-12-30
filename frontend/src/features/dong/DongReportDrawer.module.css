@@ -1,13 +1,4 @@
 /* DongReport — 전반꿀 디자인 시스템 v2 (components/DongReport) */
-.previewButton {
-  border: 0;
-  background: transparent;
-  align-self: flex-end;
-  padding: 6px 14px;
-  color: var(--accent-ink);
-  font-size: 12px;
-  font-weight: 700;
-}
 
 .root {
   display: flex;

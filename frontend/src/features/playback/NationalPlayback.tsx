@@ -5,7 +5,7 @@ import { restoreScope } from "./restoreScope";
 import { useInvalidLinkNotice } from "./useInvalidLinkNotice";
 import { buildScopeReport } from "../dong/dongReport";
 import { buildPreviewFlow } from "../dong/report/reportModel";
-import { previewSearch, reportDepth, useReportNavigation } from "../dong/report/useReportNavigation";
+import { isLegacyReportSearch, previewSearch, reportDepth, useReportNavigation } from "../dong/report/useReportNavigation";
 import { useIsMobile } from "../../ui/useIsMobile";
 import { buildScopeSemasSummary } from "../dong/semasStores";
 import { useSemasStores } from "../dong/useSemasStores";
@@ -1412,8 +1412,7 @@ function NationalPlayback({
   const mobileReport = useIsMobile();
   const reportOpen = Boolean(mobileReport ? mobileRankOpen : rankOpen);
   const navigation = useReportNavigation(
-    () => import.meta.env.DEV && typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("reportUI") === "j2",
+    () => typeof window === "undefined" || !isLegacyReportSearch(window.location.search),
     JSON.stringify([regionId, requestedArea, reportDongCode, category]),
     reportOpen,
     Boolean(dongReport?.childAreas.length || dongReport?.childDongs.length ||
@@ -1985,12 +1984,12 @@ function NationalPlayback({
                 setCard(null);
                 changeRegion(id);
               }}
-              previewInput={import.meta.env.DEV ? reportInput : null}
-              previewRegions={import.meta.env.DEV ? boundaries : null}
-              previewMap={import.meta.env.DEV ? map : null}
-              previewFeature={import.meta.env.DEV ? activeScopeFeature : null}
+              previewInput={navigation.preview ? reportInput : null}
+              previewRegions={navigation.preview ? boundaries : null}
+              previewMap={navigation.preview ? map : null}
+              previewFeature={navigation.preview ? activeScopeFeature : null}
               previewFlow={
-                import.meta.env.DEV && reportInput && data
+                navigation.preview && reportInput && data
                   ? buildPreviewFlow({
                       input: reportInput,
                       datasetRegionId: data.manifest.regionId,

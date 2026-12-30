@@ -350,7 +350,7 @@ test("benchmarks·regionalAsset·소진공 개별 장애 시 본문을 유지하
   assert.equal(semasRetries, 1);
 });
 
-test("목차 Esc 격리, 순위 보기 왕복, 기존 보기↔J-2 전환이 사용자 흐름대로 동작한다", async (t) => {
+test("목차 Esc 격리, 순위 보기 왕복, 레거시 롤백 모드에서 전환 버튼 미노출을 검증한다", async (t) => {
   t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 404 }));
   const modules = await loadDrawerModules();
   const Harness = makeHarness(modules);
@@ -367,6 +367,11 @@ test("목차 Esc 격리, 순위 보기 왕복, 기존 보기↔J-2 전환이 사
     d.querySelector("summary")?.textContent?.includes("목차"),
   );
   assert.ok(toc);
+  assert.equal(
+    [...toc.querySelectorAll("button")].some((b) => b.textContent.trim() === "기존 보기"),
+    false,
+    "J-2 기본 화면 목차에는 기존 보기 전환 버튼이 없어야 한다",
+  );
   toc.open = true;
 
   // Pressing Escape inside open TOC must close TOC without stepping up to parent region.
@@ -392,15 +397,17 @@ test("목차 Esc 격리, 순위 보기 왕복, 기존 보기↔J-2 전환이 사
   assert.equal(backCalls, 0, "순위 복귀는 상위 지역 이동(onBack)을 호출하지 않아야 한다");
   assert.ok(ui.document.querySelector('[data-chapter="summary"]'));
 
-  // Switch J-2 -> 기존 보기 -> J-2 보기.
-  const legacyBtn = [...ui.document.querySelectorAll("button")].find((b) => b.textContent.trim() === "기존 보기");
-  await ui.click(legacyBtn);
-  const previewBtn = await ui.waitFor(
-    () => [...ui.document.querySelectorAll("button")].find((b) => b.textContent.trim() === "J-2 보기"),
-    { label: "legacy view J-2 switch" },
+  // Legacy URL rollback mode (initialPreview = false) renders legacy tabs without "J-2 보기" button.
+  await ui.render(createElement(Harness, { key: "legacy", input, report, initialPreview: false }));
+  assert.equal(ui.document.querySelector('[data-chapter="summary"]'), null);
+  assert.ok(
+    [...ui.document.querySelectorAll('[role="tab"]')].some((b) => b.textContent.trim() === "리포트"),
   );
-  await ui.click(previewBtn);
-  await ui.waitFor(() => ui.document.querySelector('[data-chapter="summary"]'), { label: "back to J-2" });
+  assert.equal(
+    [...ui.document.querySelectorAll("button")].some((b) => b.textContent.trim() === "J-2 보기"),
+    false,
+    "레거시 리포트에는 J-2 보기 버튼이 없어야 한다",
+  );
 });
 
 test("업종 구성에서 업종 필터를 적용하고 전체 업종으로 복귀할 수 있다", async (t) => {

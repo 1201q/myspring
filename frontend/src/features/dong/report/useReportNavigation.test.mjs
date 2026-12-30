@@ -3,7 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
 import { mountHook } from "../../../lib/mountHook.mjs";
-import { previewSearch, reportDepth, useReportNavigation } from "./useReportNavigation.ts";
+import {
+  isLegacyReportSearch,
+  previewSearch,
+  reportDepth,
+  useReportNavigation,
+} from "./useReportNavigation.ts";
 
 test("일반구와 행정동의 상위 경로에서 순위는 한 단계만 추가한다", () => {
   assert.equal(reportDepth(null, null, false, false), 0);
@@ -13,14 +18,20 @@ test("일반구와 행정동의 상위 경로에서 순위는 한 단계만 추�
   assert.equal(reportDepth("41111", "4111151500", true, true), 4);
 });
 
-test("미리보기 공유 링크에서 행정동과 한시 옵션을 유지한다", () => {
+test("기본 J-2 공유 링크는 깔끔하게 유지하고 레거시 URL 파라미터에서만 기존 화면을 복원한다", () => {
+  assert.equal(isLegacyReportSearch(""), false);
+  assert.equal(isLegacyReportSearch("?report=1111060000"), false);
+  assert.equal(isLegacyReportSearch("?reportUI=legacy"), true);
+  assert.equal(isLegacyReportSearch("?report=legacy"), true);
+
   const query = "?report=1111060000&temp=1";
-  assert.equal(previewSearch(query, true), query + "&reportUI=j2");
-  const restored = parseUrlState(previewSearch(query, true));
+  assert.equal(previewSearch(query, true), query);
+  assert.equal(previewSearch("", true), "");
+  assert.equal(previewSearch(query, false), query + "&reportUI=legacy");
+  assert.equal(previewSearch("", false), "?reportUI=legacy");
+  const restored = parseUrlState(previewSearch(query, false));
   assert.equal(restored.reportDongCode, "1111060000");
   assert.equal(restored.includeTemporary, true);
-  assert.equal(previewSearch("", true), "?reportUI=j2");
-  assert.equal(previewSearch(query, false), query);
 });
 
 test("순위 복귀와 패널 재열기는 읽던 위치를 보존하고 권역 전환은 순위를 해제한다", async (t) => {
@@ -41,6 +52,4 @@ test("순위 복귀와 패널 재열기는 읽던 위치를 보존하고 권역 
   await act(nav.showRank);
   await act(nav.returnToReport);
   assert.equal((await render()).ranking, false);
-  await act(nav.showLegacy);
-  assert.equal((await render()).preview, false);
 });

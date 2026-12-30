@@ -31,7 +31,6 @@ type Props = {
   onSelectCategory: (id: string) => void;
   regions?: RegionBoundaries | null;
   header: ReactNode;
-  onLegacy: () => void;
   onRank?: () => void;
   position: ReportNavigation["position"];
   onPickRegion: (id: string) => void;
@@ -51,9 +50,6 @@ export default function ReportBody(props: Props) {
         <div className={s.fixed}>{props.header}</div>
         <div className={`${s.scroll} dn-scroll`}>
           <p role="status">지역 자료를 맞추고 있습니다…</p>
-          <button className={s.more} onClick={props.onLegacy}>
-            기존 보기
-          </button>
         </div>
       </div>
     );
@@ -76,7 +72,6 @@ function Ready({
   input,
   regions,
   header,
-  onLegacy,
   onRank,
   position,
   onPickRegion,
@@ -220,7 +215,7 @@ function Ready({
       <div className={s.art}>
         <BoundaryHero input={input} regions={regions} />
       </div>
-      <ReportHeader {...{ header, sections, current, onRank, onLegacy }} onJump={jump} />
+      <ReportHeader {...{ header, sections, current, onRank }} onJump={jump} />
       <div className={`${s.scroll} dn-scroll dn-scroll-fade`} data-preserve-scroll ref={scroll}>
         <div>
           <section data-chapter="summary" tabIndex={-1}>

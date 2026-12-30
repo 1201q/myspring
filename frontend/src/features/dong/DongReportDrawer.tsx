@@ -117,7 +117,7 @@ export function ReportHeaderActions({ onFocus }: { onFocus: () => void }) {
   );
 }
 
-const Preview = import.meta.env.DEV ? lazy(() => import("./report/ReportBody")) : null;
+const ReportBody = lazy(() => import("./report/ReportBody"));
 
 function DongReportDrawer({
   navigation,
@@ -354,7 +354,7 @@ function DongReportDrawer({
       </div>
     </header>
   );
-  const showPreview = !!Preview && !!previewInput && !!report && preview && !error && !loading;
+  const showPreview = !!previewInput && !!report && preview && !error && !loading;
   return (
     <div ref={rootRef} onKeyDown={(e) => {
       if (mobile && preview && e.key === "Escape" && (ranking || report?.parentLabel)) {
@@ -362,10 +362,10 @@ function DongReportDrawer({
         goBack();
       }
     }} className={`${styles.root}${mobile ? ` ${styles.isMobile}` : ""}`}>
-      {Preview && previewInput && report && showPreview && (
+      {previewInput && report && showPreview && (
         <div style={{ display: ranking ? "none" : "contents" }}>
           <Suspense fallback={<div role="status">리포트 준비 중…</div>}>
-            <Preview
+            <ReportBody
               input={previewInput}
               regions={previewRegions}
               flow={previewFlow}
@@ -379,7 +379,6 @@ function DongReportDrawer({
               header={ranking ? null : header}
               position={navigation.position}
               onPickRegion={onPickRegion}
-              onLegacy={navigation.showLegacy}
               onRank={hasRankTab ? navigation.showRank : undefined}
               onPickArea={onPickArea}
               onPickDong={onPickDong}
@@ -390,18 +389,6 @@ function DongReportDrawer({
       {(!showPreview || ranking) && (
         <>
           {header}
-          {Preview && !preview && previewInput && (
-            <button
-              type="button"
-              className={styles.previewButton}
-              onClick={() => {
-                navigation.showPreview();
-                setTab("report");
-              }}
-            >
-              J-2 보기
-            </button>
-          )}
           {/* 2 Tabs: 리포트 | 순위 */}
           {hasRankTab && (
             <div

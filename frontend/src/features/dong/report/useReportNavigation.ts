@@ -11,9 +11,14 @@ export function reportDepth(
   return (dong || area ? (generalGu ? 2 : 1) : 0) + Number(!!dong) + Number(rank);
 }
 
+export function isLegacyReportSearch(search: string) {
+  const params = new URLSearchParams(search);
+  return params.get("reportUI") === "legacy" || params.get("report") === "legacy";
+}
+
 export function previewSearch(search: string, preview: boolean) {
-  if (!preview) return search;
-  return search + (search ? "&" : "?") + "reportUI=j2";
+  if (preview) return search;
+  return search + (search ? "&" : "?") + "reportUI=legacy";
 }
 
 // Owned by the map, which outlives the desktop panel and the mobile sheet.
@@ -23,7 +28,7 @@ export function useReportNavigation(
   open: boolean,
   canRank: boolean,
 ) {
-  const [preview, setPreview] = useState(initial);
+  const [preview] = useState(initial);
   const [rankScope, setRankScope] = useState<string | null>(null);
   const [position] = useState(() => {
     let saved: ReadingPosition | null = null;
@@ -40,14 +45,6 @@ export function useReportNavigation(
     preview,
     ranking,
     position,
-    showPreview: () => {
-      setRankScope(null);
-      setPreview(true);
-    },
-    showLegacy: () => {
-      setRankScope(null);
-      setPreview(false);
-    },
     showRank: () => setRankScope(scope),
     returnToReport: () => setRankScope(null),
   };

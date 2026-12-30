@@ -8,14 +8,12 @@ export default function ReportHeader({
   current,
   onJump,
   onRank,
-  onLegacy,
 }: {
   header: ReactNode;
   sections: string[];
   current: number;
   onJump: (i: number) => void;
   onRank?: () => void;
-  onLegacy: () => void;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   return (
@@ -61,7 +59,6 @@ export default function ReportHeader({
                 순위 보기
               </button>
             )}
-            <button onClick={onLegacy}>기존 보기</button>
           </div>
         </details>
       </div>
