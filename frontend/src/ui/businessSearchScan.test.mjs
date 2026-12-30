@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
-import { createServer } from "vite";
+import { createViteLoader, mountDom } from "../lib/testHarness.mjs";
 
 const noop = () => {};
 const wait = (ms) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -15,26 +13,18 @@ const geometry = {
 
 /** Opens the real search UI. The list never fills, so the sentinel is always in view. */
 async function openSearch(t, respond) {
-  const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
-  const { window } = dom;
+  const { window, document, root } = await mountDom(t, {
+    pretendToBeVisual: true,
+    globals: {
+      IntersectionObserver: class {
+        constructor(callback) { this.callback = callback; }
+        observe() { this.timer = setTimeout(() => this.callback([{ isIntersecting: true }]), 1); }
+        disconnect() { clearTimeout(this.timer); }
+      },
+    },
+  });
   window.matchMedia = () => ({ matches: false, addEventListener: noop, removeEventListener: noop });
   window.Element.prototype.scrollIntoView = noop;
-  const globals = {
-    window,
-    document: window.document,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle,
-    ResizeObserver: class { observe() {} disconnect() {} },
-    IntersectionObserver: class {
-      constructor(callback) { this.callback = callback; }
-      observe() { this.timer = setTimeout(() => this.callback([{ isIntersecting: true }]), 1); }
-      disconnect() { clearTimeout(this.timer); }
-    },
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  Object.assign(globalThis, globals);
   const requests = [];
   t.mock.method(globalThis, "fetch", async (url) => {
     if (!String(url).includes("businesses/search?"))
@@ -42,17 +32,8 @@ async function openSearch(t, respond) {
     requests.push(new URL(url, "http://localhost").searchParams);
     return Response.json(respond(requests.length));
   });
-  const server = await createServer({
-    root: fileURLToPath(new URL("../../", import.meta.url)),
-    configFile: false,
-    appType: "custom",
-    logLevel: "error",
-    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true },
-  });
-  const { default: FilterCapsule } = await server.ssrLoadModule("/src/ui/FilterCapsule.tsx");
-  const { createRoot } = await import("react-dom/client");
-  const root = createRoot(document.getElementById("root"));
+  const vite = await createViteLoader(t);
+  const { default: FilterCapsule } = await vite.load("/src/ui/FilterCapsule.tsx");
   /** Waits until at least `min` requests were sent and no more follow on their own. */
   async function settle(min) {
     for (let tries = 0; requests.length < min && tries < 100; tries++) await wait(50);
@@ -61,12 +42,6 @@ async function openSearch(t, respond) {
       await wait(300);
     }
   }
-  t.after(async () => {
-    await act(async () => root.unmount());
-    await server.close();
-    window.close();
-    for (const key of Object.keys(globals)) delete globalThis[key];
-  });
   const props = {
     regions: [{ id: "seoul", name: "서울", bbox }],
     regionId: "seoul", regionName: "서울", onRegionChange: noop,

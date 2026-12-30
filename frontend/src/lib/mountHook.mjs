@@ -1,10 +1,18 @@
 import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
+import { patchGlobals } from "./testHarness.mjs";
 
 // The probe renders no DOM nodes. React still runs real effects, cleanup and updates.
 export function mountHook(t, useValue) {
-  globalThis.window = { setTimeout, clearTimeout, location: { origin: "http://localhost" }, HTMLIFrameElement: class {} };
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const restoreGlobals = patchGlobals({
+    window: {
+      setTimeout: (...args) => globalThis.setTimeout(...args),
+      clearTimeout: (...args) => globalThis.clearTimeout(...args),
+      location: { origin: "http://localhost" },
+      HTMLIFrameElement: class {},
+    },
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
   const root = createRoot(
     Object.assign(new EventTarget(), {
       nodeType: 1,
@@ -14,8 +22,7 @@ export function mountHook(t, useValue) {
   );
   t.after(async () => {
     await act(() => root.unmount());
-    delete globalThis.window;
-    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    restoreGlobals();
   });
   let current;
   function Probe(props) {
