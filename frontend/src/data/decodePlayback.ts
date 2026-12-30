@@ -53,7 +53,64 @@ export function decodePlayback({ bytes, manifest, tier, loadedMinMonth }: Decode
     tier,
     loadedMinMonth,
     hasExactTempFlag,
+    samePosNext: buildSamePosIndex(points[0], points[1]),
   };
+}
+
+const hashScratchF64 = new Float64Array(2);
+const hashScratchU32 = new Uint32Array(hashScratchF64.buffer);
+
+function hashCoords(lon: number, lat: number): number {
+  hashScratchF64[0] = lon === 0 ? 0 : lon;
+  hashScratchF64[1] = lat === 0 ? 0 : lat;
+  let h = Math.imul(hashScratchU32[0] ^ hashScratchU32[1], 0x9e3779b1);
+  h = Math.imul(h ^ hashScratchU32[2] ^ hashScratchU32[3], 0x85ebca6b);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * Builds a circular linked list (`samePosNext`) connecting every point index across
+ * `open` (`0..open.length-1`) and `close` (`open.length..total-1`) that shares the exact
+ * same `(lon, lat)`. Uses a pure TypedArray open-addressing table to avoid string/Map GC
+ * in the decode worker.
+ */
+export function buildSamePosIndex(open: Points, close: Points): Uint32Array {
+  const openLen = open.length;
+  const total = openLen + close.length;
+  const samePosNext = new Uint32Array(total);
+  if (total === 0) return samePosNext;
+
+  let cap = 16;
+  const minCap = Math.ceil(total * 1.5);
+  while (cap < minCap) cap <<= 1;
+  const mask = cap - 1;
+  const buckets = new Int32Array(cap).fill(-1);
+  const openPos = open.pos;
+  const closePos = close.pos;
+
+  for (let u = 0; u < total; u++) {
+    const lon = u < openLen ? openPos[u * 2] : closePos[(u - openLen) * 2];
+    const lat = u < openLen ? openPos[u * 2 + 1] : closePos[(u - openLen) * 2 + 1];
+    let slot = hashCoords(lon, lat) & mask;
+    while (true) {
+      const head = buckets[slot];
+      if (head === -1) {
+        buckets[slot] = u;
+        samePosNext[u] = u;
+        break;
+      }
+      const hLon = head < openLen ? openPos[head * 2] : closePos[(head - openLen) * 2];
+      const hLat = head < openLen ? openPos[head * 2 + 1] : closePos[(head - openLen) * 2 + 1];
+      if (hLon === lon && hLat === lat) {
+        samePosNext[u] = samePosNext[head];
+        samePosNext[head] = u;
+        break;
+      }
+      slot = (slot + 1) & mask;
+    }
+  }
+
+  return samePosNext;
 }
 
 export function deriveShortTermFlags(open: Points, close: Points) {

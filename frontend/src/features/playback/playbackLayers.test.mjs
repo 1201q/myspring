@@ -95,6 +95,11 @@ test("개업·폐업 점과 중복 개수의 클릭 대상 및 지역 선택 모
   const selecting = businessLayers({ ...options, regionSelectMode: true });
   assert.ok(selecting.every((l) => !l.props.pickable));
   assert.equal(selecting[2].props.visible, false);
+  const moving = businessLayers({ ...options, pointOpacity: 0.5, mapMoving: true });
+  assert.ok(moving.every((l) => !l.props.pickable));
+  assert.equal(moving[0].props.autoHighlight, false);
+  assert.equal(moving[0].props.visible, true);
+  assert.equal(moving[2].props.visible, true);
 });
 
 test("지역 시트 미리보기와 지도 선택을 구분하고 하위 구 재클릭은 상위 시로 이동한다", () => {
