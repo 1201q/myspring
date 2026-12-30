@@ -6,6 +6,7 @@
  * Usage:
  *   node scripts/sync-data-to-r2.mjs --dry-run
  *   node scripts/sync-data-to-r2.mjs
+ *   node scripts/sync-data-to-r2.mjs --source=build/j2-release/2026-12-09 --prefix=data/report/2026-12-09 --concurrency=16
  *   node scripts/sync-data-to-r2.mjs --force
  *   node scripts/sync-data-to-r2.mjs --verify-only
  */
@@ -27,6 +28,10 @@ const VERIFY_ONLY = args.includes("--verify-only");
 const CONCURRENCY = Number(
   (args.find((a) => a.startsWith("--concurrency=")) || "--concurrency=4").split("=")[1],
 );
+const SOURCE_ARG = args.find((a) => a.startsWith("--source="))?.slice("--source=".length) || "";
+const PREFIX_ARG = args.find((a) => a.startsWith("--prefix="))?.slice("--prefix=".length) || "data";
+const SOURCE_DIR = SOURCE_ARG ? path.resolve(REPO_ROOT, SOURCE_ARG) : DATA_DIR;
+const KEY_PREFIX = PREFIX_ARG.replace(/^\/+|\/+$/g, "");
 
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return {};
@@ -71,6 +76,8 @@ function resolveCacheControl(key) {
   return IMMUTABLE_PATTERNS.some((re) => re.test(key)) ? IMMUTABLE_CC : DEFAULT_CC;
 }
 
+const EXCLUDED_KEY_PATTERNS = [/^data\/report\/\d{4}-\d{2}-\d{2}\/manifest\.json$/];
+
 function walkDataFiles(dir, prefix = "") {
   const results = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -80,8 +87,9 @@ function walkDataFiles(dir, prefix = "") {
       results.push(...walkDataFiles(full, rel));
     } else if (entry.isFile()) {
       if (entry.name.toLowerCase().endsWith(".md")) continue;
+      const key = KEY_PREFIX ? `${KEY_PREFIX}/${rel}` : rel;
+      if (EXCLUDED_KEY_PATTERNS.some((re) => re.test(key))) continue;
       const stat = fs.statSync(full);
-      const key = `data/${rel}`;
       results.push({
         fullPath: full,
         key,
@@ -233,13 +241,19 @@ async function putObject(cfg, file, body) {
 
 async function verifyPublicOrigin(publicUrl) {
   const base = publicUrl.replace(/\/+$/, "");
-  const probes = [
-    { path: "/data/land-zones/korea-20261111/land-zones.pmtiles", range: "bytes=0-16383" },
-    { path: "/data/land-price/202601/land-price.pmtiles", range: "bytes=0-16383" },
-    { path: "/data/sgis-census/sgis-census.pmtiles", range: "bytes=0-16383" },
-    { path: "/data/regions-20261001.geojson" },
-    { path: "/data/population/seoul.json" },
-  ];
+  const reportPrefixMatch = KEY_PREFIX.match(/^data\/report\/(\d{4}-\d{2}-\d{2})$/);
+  const probes = reportPrefixMatch
+    ? [
+        { path: `/${KEY_PREFIX}/benchmarks.json` },
+        { path: `/${KEY_PREFIX}/seoul/region-seoul.json` },
+      ]
+    : [
+        { path: "/data/land-zones/korea-20261111/land-zones.pmtiles", range: "bytes=0-16383" },
+        { path: "/data/land-price/202601/land-price.pmtiles", range: "bytes=0-16383" },
+        { path: "/data/sgis-census/sgis-census.pmtiles", range: "bytes=0-16383" },
+        { path: "/data/regions-20261001.geojson" },
+        { path: "/data/population/seoul.json" },
+      ];
   console.log(`\n[Verify] Probing ${base} (2 passes to check cf-cache-status HIT)...`);
   for (const p of probes) {
     const headers = {
@@ -279,10 +293,10 @@ async function main() {
     return;
   }
 
-  if (!fs.existsSync(DATA_DIR)) {
-    throw new Error(`Data directory not found: ${DATA_DIR}`);
+  if (!fs.existsSync(SOURCE_DIR)) {
+    throw new Error(`Data directory not found: ${SOURCE_DIR}`);
   }
-  const files = walkDataFiles(DATA_DIR);
+  const files = walkDataFiles(SOURCE_DIR);
   const totalBytes = files.reduce((s, f) => s + f.size, 0);
   const immutableCount = files.filter((f) => f.cacheControl === IMMUTABLE_CC).length;
   console.log(
