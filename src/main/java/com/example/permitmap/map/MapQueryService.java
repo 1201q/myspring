@@ -127,6 +127,44 @@ public class MapQueryService {
     return items.getFirst();
   }
 
+  public SiteHistoryAnalyzer.SiteHistory siteHistory(long id) {
+    Item target = detail(id);
+    double lon = target.longitude();
+    double lat = target.latitude();
+    double dLon = 0.00018;
+    double dLat = 0.00015;
+    String sql =
+        """
+        SELECT p.id,p.category_id,p.name,p.business_type,p.road_address,p.lot_address,
+               p.permitted_on,p.closed_on,ST_X(l.geom) AS longitude,ST_Y(l.geom) AS latitude
+        FROM national_permit_location l
+        JOIN national_permit_current p ON p.id=l.permit_id AND p.content_hash=l.content_hash
+          AND p.source_x=l.source_x AND p.source_y=l.source_y
+        LEFT JOIN permit_category_crs c ON c.category_id=p.category_id
+        JOIN permit_import_run r ON r.id=p.run_id AND r.status='COMPLETED'
+        WHERE l.geom && ST_MakeEnvelope(?,?,?,?,4326)
+          AND l.source_crs=COALESCE(p.source_crs,c.source_crs)
+        ORDER BY l.geom <-> ST_SetSRID(ST_MakePoint(?,?),4326)
+        LIMIT 400
+        """;
+    List<Item> candidates =
+        jdbc.query(
+            connection -> {
+              var prepared = connection.prepareStatement(sql);
+              prepared.setQueryTimeout(3);
+              prepared.setDouble(1, lon - dLon);
+              prepared.setDouble(2, lat - dLat);
+              prepared.setDouble(3, lon + dLon);
+              prepared.setDouble(4, lat + dLat);
+              prepared.setDouble(5, lon);
+              prepared.setDouble(6, lat);
+              return prepared;
+            },
+            (rs, n) -> mapItem(rs));
+    return SiteHistoryAnalyzer.analyze(
+        target, candidates, LocalDate.now(java.time.ZoneId.of("Asia/Seoul")));
+  }
+
   public Result find(String bbox, String category, LocalDate date, int limit) {
     Bounds bounds = Bounds.parse(bbox);
     if (limit < 1 || limit > 500)

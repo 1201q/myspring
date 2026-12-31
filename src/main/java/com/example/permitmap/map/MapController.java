@@ -91,6 +91,17 @@ public class MapController {
     return service.detail(id);
   }
 
+  @Operation(
+      summary = "사업장 건물·자리 개폐업 이력 조회",
+      description = "같은 건물(정규화 도로명/지번 주소 기준)의 전체 기간·전 업종 개폐업 히스토리와 직전 가게, 요약 지표를 반환합니다.")
+  @ApiResponse(responseCode = "404", description = "지도에서 조회 가능한 사업장 없음", content = @Content)
+  @ApiResponse(responseCode = "503", description = "DB 조회 시간 초과", content = @Content)
+  @GetMapping("/businesses/{id}/site-history")
+  public SiteHistoryAnalyzer.SiteHistory siteHistory(
+      @Parameter(description = "사업장 ID", example = "1") @PathVariable("id") long id) {
+    return service.siteHistory(id);
+  }
+
   @Operation(summary = "지도 지원 업종 목록 조회", description = "id와 표시 이름을 반환합니다. category 요청값에는 표시 이름 대신 id를 사용하세요.")
   @GetMapping("/categories")
   public List<MapQueryService.Category> categories() {

@@ -200,6 +200,77 @@ export const located = (b: Business) =>
 export const fetchBusiness = (id: number, signal: AbortSignal) =>
   fetchJson<Business>(`/api/v1/map/businesses/${id}`, { signal, error: "상세 조회 실패" });
 
+export type SiteHistoryMatchScope = "SELF" | "SAME_UNIT" | "SAME_FLOOR" | "SAME_BUILDING";
+
+export type SiteHistorySummary = {
+  totalCount: number;
+  activeCount: number;
+  closedCount: number;
+  recent5yClosedCount: number;
+  medianDurationDays: number | null;
+  avgDurationDays: number | null;
+  excludedNoiseCount: number;
+};
+
+export type SiteHistoryUnitSummary = {
+  unitLabel: string;
+  totalCount: number;
+  activeCount: number;
+  closedCount: number;
+  recent5yClosedCount: number;
+  medianDurationDays: number | null;
+};
+
+export type SiteHistoryPrevious = {
+  id: number;
+  name: string;
+  categoryId: string;
+  categoryName: string | null;
+  subCategoryId: string | null;
+  subCategoryName: string | null;
+  businessType: string | null;
+  permittedAt: string | null;
+  closedAt: string | null;
+  durationDays: number | null;
+  unitLabel: string | null;
+  matchScope: Exclude<SiteHistoryMatchScope, "SELF">;
+  possibleTransfer: boolean;
+};
+
+export type SiteHistoryTimelineItem = {
+  id: number;
+  name: string;
+  categoryId: string;
+  categoryName: string | null;
+  subCategoryId: string | null;
+  subCategoryName: string | null;
+  businessType: string | null;
+  permittedAt: string | null;
+  closedAt: string | null;
+  durationDays: number | null;
+  unitLabel: string | null;
+  matchScope: SiteHistoryMatchScope;
+  current: boolean;
+};
+
+export type SiteHistory = {
+  targetId: number;
+  buildingAddress: string;
+  targetUnitLabel: string | null;
+  summary: SiteHistorySummary;
+  unitSummary: SiteHistoryUnitSummary | null;
+  previousBusiness: SiteHistoryPrevious | null;
+  timeline: SiteHistoryTimelineItem[];
+  totalTimelineCount: number;
+};
+
+export const fetchBusinessSiteHistory = (id: number, signal: AbortSignal) =>
+  fetchJson<SiteHistory>(`/api/v1/map/businesses/${id}/site-history`, {
+    signal,
+    timeout: 6000,
+    error: "자리 이력 조회 실패",
+  });
+
 export type BusinessSearchResult = {
   items: Business[];
   limit: number;

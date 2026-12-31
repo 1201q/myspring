@@ -173,4 +173,41 @@ class MapControllerTests {
         .andExpect(jsonPath("$.hasMore").value(true))
         .andExpect(jsonPath("$.elapsedMs").value(12));
   }
+
+  @Test
+  void returns_site_history_for_business() throws Exception {
+    var service = mock(MapQueryService.class);
+    var history =
+        new SiteHistoryAnalyzer.SiteHistory(
+            10L,
+            "서울특별시 마포구 양화로 45",
+            "1층 101호",
+            new SiteHistoryAnalyzer.Summary(2, 1, 1, 1, 1200L, 1200L, 0),
+            new SiteHistoryAnalyzer.UnitSummary("1층 101호", 2, 1, 1, 1, 1200L),
+            new SiteHistoryAnalyzer.PreviousBusiness(
+                9L,
+                "합정치킨",
+                "general_restaurants",
+                "일반음식점",
+                null,
+                null,
+                "호프/통닭",
+                LocalDate.of(2021, 1, 1),
+                LocalDate.of(2024, 4, 15),
+                1200L,
+                "1층 101호",
+                "SAME_UNIT",
+                false),
+            List.of(),
+            2);
+    when(service.siteHistory(10L)).thenReturn(history);
+    MockMvcBuilders.standaloneSetup(new MapController(service))
+        .build()
+        .perform(get("/api/v1/map/businesses/10/site-history"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.targetId").value(10))
+        .andExpect(jsonPath("$.summary.closedCount").value(1))
+        .andExpect(jsonPath("$.previousBusiness.name").value("합정치킨"))
+        .andExpect(jsonPath("$.previousBusiness.matchScope").value("SAME_UNIT"));
+  }
 }

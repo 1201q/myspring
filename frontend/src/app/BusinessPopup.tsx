@@ -7,6 +7,7 @@ import cardStyles from "../ui/MapCard.module.css";
 import { useScrollFade } from "../ui/useScrollFade";
 import LocationRecords from "../features/business/LocationRecords";
 import BusinessStatus from "../features/business/BusinessStatus";
+import SiteHistorySection from "../features/business/SiteHistorySection";
 import { formatAddress, formatDate } from "../lib/format";
 import {
   businessCategoryDisplay,
@@ -179,6 +180,12 @@ export default function BusinessPopup({
                 좌표가 없어 지도 위치를 표시할 수 없습니다.
               </p>
             )}
+            <SiteHistorySection
+              key={selected.id}
+              businessId={selected.id}
+              enabled={isPinned}
+              onSelectBusiness={(id) => void selectId(id)}
+            />
             {selected.sourceUrl && (
               <a href={selected.sourceUrl} target="_blank" rel="noreferrer">
                 원천 데이터 보기
