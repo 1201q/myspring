@@ -14,9 +14,8 @@ import { formatCount } from "../../lib/format";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
 import { formatMonth, monthNumber, monthYear } from "../playback/playbackSeries";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
-import { Note, Source, StatHead, When } from "../../ui/StatParts";
+import { Source, StatHead, When } from "../../ui/StatParts";
 import { LayerInlineError } from "../../ui/States";
-import dockStyles from "../../ui/DockContent.module.css";
 import parts from "../../ui/StatParts.module.css";
 import styles from "./ApartmentOverlay.module.css";
 
@@ -107,11 +106,9 @@ function ageColorExpression(refYm: number, theme: Theme): ExpressionSpecificatio
   ];
 }
 
-function buildFilter(refYm: number, syncTime: boolean, minUnits: number): FilterSpecification {
-  const clauses: ExpressionSpecification[] = [];
-  if (syncTime) clauses.push(["<=", ["get", "ym"], refYm]);
+function buildFilter(refYm: number, minUnits: number): FilterSpecification {
+  const clauses: ExpressionSpecification[] = [["<=", ["get", "ym"], refYm]];
   if (minUnits > 0) clauses.push([">=", ["get", "u"], minUnits]);
-  if (clauses.length === 0) return ["==", ["literal", true], true];
   if (clauses.length === 1) return clauses[0];
   return ["all", ...clauses];
 }
@@ -127,7 +124,6 @@ export default function ApartmentOverlay({
   theme,
 }: Props) {
   const [minUnits, setMinUnits] = useState<UnitFilter>(100);
-  const [syncTime, setSyncTime] = useState(true);
   const [showLabel, setShowLabel] = useState(true);
   const [selection, setSelection] = useState<CardState | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -176,7 +172,7 @@ export default function ApartmentOverlay({
   const error = cached ? "" : loaded?.key === datasetKey ? loaded.error : "";
 
   const refYm =
-    syncTime && playbackMonth !== null
+    playbackMonth !== null
       ? monthYear(playbackMonth) * 100 + monthNumber(playbackMonth)
       : LATEST_YM;
 
@@ -188,13 +184,13 @@ export default function ApartmentOverlay({
     let units = 0;
     for (const f of data.features) {
       const p = f.properties;
-      if (syncTime && p.ym > refYm) continue;
+      if (p.ym > refYm) continue;
       if (p.u < effectiveMinUnits) continue;
       complexes += 1;
       units += p.u;
     }
     return { complexes, units };
-  }, [data, syncTime, refYm, effectiveMinUnits]);
+  }, [data, refYm, effectiveMinUnits]);
 
   const card = pointActive ? null : selection;
   if (pointActive && selection?.pinned) setSelection(null);
@@ -341,7 +337,7 @@ export default function ApartmentOverlay({
   // Update dynamic timeslider filter, age colors, opacity, and label visibility
   useEffect(() => {
     if (!map || !map.getLayer(CIRCLE_LAYER_ID)) return;
-    const filter = buildFilter(refYm, syncTime, effectiveMinUnits);
+    const filter = buildFilter(refYm, effectiveMinUnits);
     map.setFilter(CIRCLE_LAYER_ID, filter);
     map.setPaintProperty(CIRCLE_LAYER_ID, "circle-color", ageColorExpression(refYm, theme));
     map.setPaintProperty(CIRCLE_LAYER_ID, "circle-opacity", muted ? 0.36 : 0.82);
@@ -350,7 +346,7 @@ export default function ApartmentOverlay({
       map.setLayoutProperty(LABEL_LAYER_ID, "visibility", showLabel ? "visible" : "none");
       map.setPaintProperty(LABEL_LAYER_ID, "text-opacity", muted ? 0.45 : 1);
     }
-  }, [map, refYm, syncTime, effectiveMinUnits, theme, muted, showLabel]);
+  }, [map, refYm, effectiveMinUnits, theme, muted, showLabel]);
 
   // Update selected highlight ring
   useEffect(() => {
@@ -358,20 +354,18 @@ export default function ApartmentOverlay({
     map.setFilter(SELECTED_LAYER_ID, ["==", ["get", "id"], card?.props.id ?? ""]);
   }, [map, card?.props.id]);
 
-  const timeLabel =
-    syncTime && playbackMonth !== null ? `${formatMonth(playbackMonth)} 기준` : "2026.08 기준";
+  const timeLabel = playbackMonth !== null ? `${formatMonth(playbackMonth)} 기준` : "2026.08 기준";
 
   return (
     <>
       {menuSlot &&
         createPortal(
-          <div className={styles["menu-controls"]}>
-            <div className={styles["scale-row"]} role="group" aria-label="세대수 필터">
+          <>
+            <div className="dn-pchips" role="group" aria-label="세대수 필터">
               {UNIT_FILTERS.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
-                  className={styles["scale-btn"]}
                   aria-pressed={minUnits === opt.value}
                   onClick={() => setMinUnits(opt.value)}
                 >
@@ -379,70 +373,67 @@ export default function ApartmentOverlay({
                 </button>
               ))}
             </div>
-            <label className={styles["check-row"]}>
-              <input
-                type="checkbox"
-                checked={syncTime}
-                onChange={(e) => setSyncTime(e.target.checked)}
-              />
-              <span>타임슬라이더 준공 시점 연동</span>
-            </label>
-            <label className={styles["check-row"]}>
-              <input
-                type="checkbox"
-                checked={showLabel}
-                onChange={(e) => setShowLabel(e.target.checked)}
-              />
+            {error ? (
+              <LayerInlineError message={error} onRetry={() => setAttempt((v) => v + 1)} />
+            ) : (
+              <p className="dn-menu-note dn-num">
+                {stats
+                  ? `${formatCount(stats.complexes)}개 단지 · ${formatCount(stats.units)}세대${isOverview ? " (500세대+)" : ""}`
+                  : "불러오는 중…"}
+              </p>
+            )}
+            <button
+              type="button"
+              className="dn-lp-subrow"
+              role="switch"
+              aria-checked={showLabel}
+              onClick={() => setShowLabel((v) => !v)}
+            >
               <span>단지명 라벨 표시</span>
-            </label>
-          </div>,
+              <span className="dn-switch" aria-hidden="true" />
+            </button>
+          </>,
           menuSlot,
         )}
 
       {dock &&
         createPortal(
-          <div className={dockStyles.stack}>
+          <div className={parts.stack}>
             <StatHead
               title="아파트 단지"
               when={
                 <When
-                  label={syncTime && playbackMonth !== null ? "준공 기준" : "기준"}
+                  label={playbackMonth !== null ? "준공 기준" : "기준"}
                   value={timeLabel}
-                  linked={syncTime && playbackMonth !== null}
+                  linked={playbackMonth !== null}
                 />
               }
+              details={
+                <>
+                  <p>원 크기는 세대수에 비례합니다.</p>
+                  <p>
+                    현존 공동주택(2026.08 기준)의 사용승인일 기준이며, 철거·재건축된 과거 단지는
+                    포함되지 않습니다.
+                  </p>
+                  <Source
+                    label="한국부동산원 · 브이월드 GIS건물통합정보"
+                    href="https://www.data.go.kr/data/15106861/fileData.do"
+                  />
+                </>
+              }
             />
-            {error ? (
-              <LayerInlineError message={error} onRetry={() => setAttempt((v) => v + 1)} />
-            ) : stats ? (
-              <p className={styles["summary-line"]}>
-                <strong>{formatCount(stats.complexes)}</strong>개 단지 ·{" "}
-                <strong>{formatCount(stats.units)}</strong>세대
-                {isOverview && <span className={styles["overview-tag"]}> (500세대+)</span>}
-              </p>
-            ) : (
-              <p className={styles["summary-line"]}>단지 데이터를 불러오는 중…</p>
-            )}
-            <div className={styles.legend} aria-label="단지 연식 범례">
+            {error && <LayerInlineError message={error} onRetry={() => setAttempt((v) => v + 1)} />}
+            <div className={`dn-cats ${styles["cat-circles"]}`} aria-label="단지 연식 범례">
               {AGE_BANDS.map((band) => (
-                <span key={band.label} className={styles["legend-item"]}>
+                <span key={band.label}>
                   <i
-                    className={styles.swatch}
-                    style={{ background: theme === "dark" ? band.dark : band.light }}
+                    style={{ backgroundColor: theme === "dark" ? band.dark : band.light }}
                     aria-hidden="true"
                   />
                   {band.label}
                 </span>
               ))}
             </div>
-            <Note>
-              원 크기는 세대수 비례 · 현존 공동주택(2026.08 기준)의 사용승인일 기준이며,
-              철거·재건축된 과거 단지는 포함되지 않습니다.
-            </Note>
-            <Source
-              label="한국부동산원 · 브이월드 GIS건물통합정보"
-              href="https://www.data.go.kr/data/15106861/fileData.do"
-            />
           </div>,
           dock,
         )}
