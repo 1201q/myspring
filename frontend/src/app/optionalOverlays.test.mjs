@@ -19,7 +19,7 @@ test("선택 레이어는 초기 실행 청크에서 제외하고 독립적으�
   }
   visit(chunks.find((item) => item.isEntry && item.facadeModuleId?.endsWith("index.html")));
   assert.ok(initial.size > 0);
-  for (const name of ["Elevation", "LandPrice", "LandZones", "CommercialRent"]) {
+  for (const name of ["Elevation", "LandPrice", "LandZones", "CommercialRent", "Apartment"]) {
     const chunk = chunks.find((item) =>
       item.moduleIds.some((id) => id.endsWith(`/${name}Overlay.tsx`)));
     assert.ok(chunk, name);

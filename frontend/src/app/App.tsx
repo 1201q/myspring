@@ -28,6 +28,7 @@ const loadElevation = () => import("../features/elevation/ElevationOverlay");
 const loadLandZones = () => import("../features/land-zones/LandZonesOverlay");
 const loadLandPrice = () => import("../features/land-price/LandPriceOverlay");
 const loadCommercialRent = () => import("../features/commercial-rent/CommercialRentOverlay");
+const loadApartments = () => import("../features/apartments/ApartmentOverlay");
 const NationalPlayback = lazy(() => import("../features/playback/NationalPlayback"));
 const noop = () => {};
 
@@ -219,6 +220,22 @@ export default function App() {
                   menuSlot={panels.menuSlots.commercialRent}
                   theme={theme}
                   rankBody={panels.rankPortal("market")}
+                />
+              )}
+            </OptionalOverlay>
+          )}
+          {layers.apartments && (
+            <OptionalOverlay label="아파트 단지" load={loadApartments} errorHost={overlayErrors}>
+              {(Overlay) => (
+                <Overlay
+                  muted={activeDockTab !== "apartments"}
+                  pointActive={pointActive}
+                  playbackMonth={playbackMonth}
+                  playbackRegionId={playbackRegionId}
+                  map={mapInstance}
+                  dock={dockPortal("apartments")}
+                  menuSlot={panels.menuSlots.apartments}
+                  theme={theme}
                 />
               )}
             </OptionalOverlay>

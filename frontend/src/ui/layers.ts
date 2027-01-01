@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Building2,
   CalendarClock,
   CircleDollarSign,
   Hospital,
@@ -36,6 +37,14 @@ export const LAYER_DEFINITIONS = [
     title: "지하철 노선",
     icon: TrainFront,
     legend: 7,
+  },
+  {
+    key: "apartments",
+    group: "overlay",
+    label: "아파트",
+    title: "아파트 단지",
+    icon: Building2,
+    legend: 8,
   },
   { key: "schools", group: "poi", label: "학교", title: "학교 위치", icon: School },
   { key: "hospitals", group: "poi", label: "종합병원", icon: Hospital },

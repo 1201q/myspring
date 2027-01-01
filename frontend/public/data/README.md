@@ -55,3 +55,9 @@
 `traditional-markets.geojson`은 2026-11-09 기준 전국 인정 전통시장 1,403곳 중 원천 WGS84 좌표가 제공된 1,382곳(좌표 미제공 21곳 제외)의 위치와 시장유형·개설주기·점포 수(`stores`)·취급품목·사용가능상품권·주차장/공중화장실 보유 여부·개설연도를 담습니다. 여기에 2026-08-04 기준 소상공인시장진흥공단 전통시장현황 CSV(1,377곳 매칭)를 결합해 아케이드(`arcade`)와 시장전용 고객주차장(`dedicatedParking`) 보유 여부를 보강했습니다. 개폐업 재생 시점과 별개인 스냅샷입니다. [소상공인시장진흥공단 전국전통시장표준데이터](https://www.data.go.kr/data/15012894/standard.do) · [소상공인시장진흥공단 전통시장현황](https://www.data.go.kr/data/15052837/fileData.do)
 
 표준데이터 JSON/CSV와 시설현황 CSV를 내려받은 뒤 저장소 루트에서 `python scripts/build-traditional-markets.py <표준데이터 경로> --facilities <전통시장현황 CSV 경로>`로 갱신합니다.
+
+## 아파트 단지
+
+`apartments/`는 2026-08-31 기준 한국부동산원 전국 공동주택 단지 기본정보(아파트 46,385단지)에 브이월드 `GIS건물통합정보`(2026-12-09 기준 16개 시도 SHP)의 PNU·지번 건물 중심점과 최고층수, 한국승강기안전공단 건물 좌표(2025-12-12 기준)를 결합해 **42,243단지(91.07%)**의 위치와 세대수(`u`)·동수(`d`)·사용승인일(`dt`/`ym`)·최고층(`f`)을 16개 시도별 GeoJSON과 전국 500세대 이상 요약(`overview.geojson`, 8,481단지)으로 수록합니다. 타임슬라이더 연동 시 현존 공동주택의 사용승인일 기준이며, 철거·재건축된 과거 단지는 포함되지 않습니다. [한국부동산원 공동주택 단지 식별정보](https://www.data.go.kr/data/15106861/fileData.do) · [브이월드 GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?dsId=18) · [승강기 설치 건물 좌표](https://www.data.go.kr/data/15156424/fileData.do)
+
+원천 파일을 `data/apartments/raw/`에 배치한 뒤 저장소 루트에서 `python scripts/build-apartments.py`로 갱신합니다. 상세 다운로드·결합·갱신 절차는 [아파트 단지 레이어 문서](../../../docs/apartment-layer.md)를 참고하세요.

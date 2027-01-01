@@ -20,6 +20,7 @@ test("배경 선택, 범례 탭과 주변 시설은 기존 표시 순서를 유�
     "landPrice",
     "commercialRent",
     "subway",
+    "apartments",
   ]);
   assert.deepEqual(
     POI_ITEMS.map((item) => item.label),
