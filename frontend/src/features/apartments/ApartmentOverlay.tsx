@@ -10,12 +10,13 @@ import type {
   MapLayerMouseEvent,
 } from "maplibre-gl";
 import { fetchJson } from "../../lib/fetchJson";
-import { formatCount } from "../../lib/format";
+import { formatAddress, formatCount } from "../../lib/format";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
 import { formatMonth, monthNumber, monthYear } from "../playback/playbackSeries";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import { Source, StatHead, When } from "../../ui/StatParts";
 import { LayerInlineError } from "../../ui/States";
+import cardStyles from "../../ui/MapCard.module.css";
 import parts from "../../ui/StatParts.module.css";
 import styles from "./ApartmentOverlay.module.css";
 
@@ -89,6 +90,19 @@ function formatAgeText(ym: number, refYm: number): string {
   if (diffMonths < 12) return "준공 1년 미만";
   const years = Math.floor(diffMonths / 12);
   return `준공 ${years}년차`;
+}
+
+function ageColorFor(ym: number, refYm: number, theme: Theme): string {
+  const diff = refYm - ym;
+  const band =
+    diff < 500
+      ? AGE_BANDS[0]
+      : diff < 1500
+        ? AGE_BANDS[1]
+        : diff < 3000
+          ? AGE_BANDS[2]
+          : AGE_BANDS[3];
+  return theme === "dark" ? band.dark : band.light;
 }
 
 function ageColorExpression(refYm: number, theme: Theme): ExpressionSpecification {
@@ -441,35 +455,40 @@ export default function ApartmentOverlay({
       {card && (
         <MapCard
           icon={Building2}
+          swatch={ageColorFor(card.props.ym, refYm, theme)}
+          swatchShape="circle"
           layer={`아파트 단지 · ${formatAgeText(card.props.ym, refYm)}`}
           title={card.props.n}
-          sub={card.props.a || undefined}
           point={card.point}
           pinned={card.pinned}
           onClose={() => setSelection(null)}
         >
-          <dl className={parts.meta}>
-            <div>
-              <dt>세대수</dt>
-              <dd>{formatCount(card.props.u)}세대</dd>
+          <div className={parts.stack}>
+            {card.props.a && (
+              <p className={cardStyles.address}>{formatAddress(card.props.a)}</p>
+            )}
+            <hr />
+            <div className="dn-big">
+              <b className="dn-num">{formatCount(card.props.u)}세대</b>
+              <small>총 세대수</small>
             </div>
-            {card.props.d > 0 && (
-              <div>
-                <dt>동수</dt>
-                <dd>{formatCount(card.props.d)}개동</dd>
-              </div>
-            )}
-            {card.props.f && card.props.f > 0 && (
-              <div>
-                <dt>최고층</dt>
-                <dd>{card.props.f}층</dd>
-              </div>
-            )}
-            <div>
+            <dl className="dn-kv dn-num">
+              {card.props.d > 0 && (
+                <>
+                  <dt>동수</dt>
+                  <dd>{formatCount(card.props.d)}개동</dd>
+                </>
+              )}
+              {card.props.f != null && card.props.f > 0 && (
+                <>
+                  <dt>최고층</dt>
+                  <dd>{card.props.f}층</dd>
+                </>
+              )}
               <dt>사용승인일</dt>
               <dd>{card.props.dt.replace(/-/g, ".")}</dd>
-            </div>
-          </dl>
+            </dl>
+          </div>
         </MapCard>
       )}
     </>
