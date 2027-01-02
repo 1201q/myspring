@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatCount, formatDelta } from "../../../../lib/format";
 import type { ReportContext } from "../useReportContext";
 import type { ReadyReport } from "../reportModel";
+import Apartments from "./Apartments";
 import Facilities from "./Facilities";
 import { Rail } from "./History";
 import s from "../Community.module.css";
@@ -226,6 +227,7 @@ export default function Community({
       )}
       <Employment context={context} model={model} />
       {context.asset && <Rail asset={context.asset} />}
+      <Apartments context={context} model={model} />
       <Facilities context={context} model={model} />
     </>
   );

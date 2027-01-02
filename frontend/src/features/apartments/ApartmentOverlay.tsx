@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Building2 } from "lucide-react";
 import { createPortal } from "react-dom";
-import type { FeatureCollection, Point } from "geojson";
 import type {
   ExpressionSpecification,
   FilterSpecification,
@@ -9,7 +8,6 @@ import type {
   Map as LibreMap,
   MapLayerMouseEvent,
 } from "maplibre-gl";
-import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount } from "../../lib/format";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
 import { formatMonth, monthNumber, monthYear } from "../playback/playbackSeries";
@@ -19,6 +17,14 @@ import { hasTraditionalMarketAt } from "../markets/marketLayers";
 import { hasSchoolAt } from "../schools/schoolLayers";
 import { hasRidershipAt } from "../subway/ridershipLayers";
 import { APARTMENT_POINTS_ID } from "./apartmentLayers";
+import {
+  AGE_BANDS,
+  LATEST_YM,
+  apartmentDatasetCache,
+  fetchApartmentDataset,
+  type ApartmentCollection,
+  type ApartmentProps,
+} from "./apartmentData";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import { Source, StatHead, When } from "../../ui/StatParts";
 import { LayerInlineError } from "../../ui/States";
@@ -30,22 +36,6 @@ const SOURCE_ID = "national-apartments";
 const CIRCLE_LAYER_ID = APARTMENT_POINTS_ID;
 const SELECTED_LAYER_ID = "national-apartments-selected";
 const LABEL_LAYER_ID = "national-apartments-labels";
-const LATEST_YM = 202612;
-
-type ApartmentProps = {
-  id: string;
-  n: string;
-  u: number;
-  d: number;
-  ym: number;
-  dt: string;
-  a: string;
-  f?: number;
-};
-
-type ApartmentCollection = FeatureCollection<Point, ApartmentProps>;
-
-const datasetCache = new Map<string, ApartmentCollection>();
 
 const UNIT_FILTERS = [
   { value: 0, label: "전체" },
@@ -55,14 +45,6 @@ const UNIT_FILTERS = [
 ] as const;
 
 type UnitFilter = (typeof UNIT_FILTERS)[number]["value"];
-
-type AgeBand = { label: string; light: string; dark: string };
-const AGE_BANDS: readonly AgeBand[] = [
-  { label: "5년 이내", light: "#10b981", dark: "#34d399" },
-  { label: "5–15년", light: "#3b82f6", dark: "#60a5fa" },
-  { label: "15–30년", light: "#f59e0b", dark: "#fbbf24" },
-  { label: "30년+", light: "#e11d48", dark: "#fb7185" },
-];
 
 type CardState = {
   props: ApartmentProps;
@@ -80,15 +62,6 @@ type Props = {
   menuSlot?: HTMLElement | null;
   theme: Theme;
 };
-
-function isApartmentCollection(data: unknown): data is ApartmentCollection {
-  return (
-    typeof data === "object" &&
-    data !== null &&
-    (data as { type?: unknown }).type === "FeatureCollection" &&
-    Array.isArray((data as { features?: unknown }).features)
-  );
-}
 
 function formatAgeText(ym: number, refYm: number): string {
   const diffMonths =
@@ -154,7 +127,7 @@ export default function ApartmentOverlay({
       : "overview";
   const isOverview = datasetKey === "overview";
 
-  const cached = datasetCache.get(datasetKey) ?? null;
+  const cached = apartmentDatasetCache.get(datasetKey) ?? null;
   const [loaded, setLoaded] = useState<{
     key: string;
     data: ApartmentCollection | null;
@@ -162,20 +135,13 @@ export default function ApartmentOverlay({
   } | null>(null);
 
   useEffect(() => {
-    if (datasetCache.has(datasetKey)) return;
+    if (apartmentDatasetCache.has(datasetKey)) return;
     const controller = new AbortController();
-    fetchJson<unknown>(`/data/apartments/${datasetKey}.geojson`, {
-      signal: controller.signal,
-      error: "아파트 단지 데이터를 불러오지 못했습니다.",
-    })
+    fetchApartmentDataset(datasetKey, controller.signal)
       .then((raw) => {
-        if (controller.signal.aborted) return;
-        if (!isApartmentCollection(raw)) {
-          setLoaded({ key: datasetKey, data: null, error: "아파트 데이터 형식이 올바르지 않습니다." });
-          return;
+        if (!controller.signal.aborted) {
+          setLoaded({ key: datasetKey, data: raw, error: "" });
         }
-        datasetCache.set(datasetKey, raw);
-        setLoaded({ key: datasetKey, data: raw, error: "" });
       })
       .catch((err) => {
         if (controller.signal.aborted) return;

@@ -88,6 +88,44 @@
   font-size: 11px;
   color: var(--ink-muted);
 }
+.aptBar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-sub);
+  margin-top: 10px;
+  gap: 1px;
+}
+.aptBar > span {
+  height: 100%;
+  min-width: 2px;
+}
+.aptLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-muted);
+}
+.aptLegend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.aptLegend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: none;
+}
+.aptLegend b {
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
 .fold {
   margin-top: 9px;
   border-top: 1px solid var(--divider);

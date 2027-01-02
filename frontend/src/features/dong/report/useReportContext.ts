@@ -47,6 +47,7 @@ export function useReportContext(
   }, [input, model, region, asset]);
   return {
     asset,
+    feature: matches ? (extra.feature ?? null) : null,
     people,
     employment,
     similar,
