@@ -20,6 +20,7 @@ import { hasRidershipAt } from "../subway/ridershipLayers";
 import { playbackQuarter, QUARTERS } from "./playbackQuarter";
 import MapCard from "../../ui/MapCard";
 import type { CardPoint } from "../../ui/MapCard";
+import { isAnyPopupPinned } from "../../ui/mapPopupFocus";
 import cardStyles from "../../ui/MapCard.module.css";
 import dockStyles from "../../ui/DockContent.module.css";
 import { RankFoot, RankHint, RankRows, RankScope, RankSearch } from "../../ui/RankList";
@@ -96,9 +97,7 @@ export default function CommercialRentOverlay({
       ? "재생 월을 확인하는 중…"
       : `상권 통계는 ${QUARTERS[0].label}부터 제공됩니다.`;
   const [selection, setCard] = useState<CardState | null>(null);
-  const card = pointActive ? null : selection;
-  // A click on a business can also reach the market polygon underneath it.
-  if (pointActive && selection?.pinned) setCard(null);
+  const card = pointActive && !selection?.pinned ? null : selection;
   const [query, setQuery] = useState("");
   const selected = card?.pinned ? card.name : "";
   const [datasets, setDatasets] = useState<Partial<Record<string, Markets>>>({});
@@ -222,6 +221,10 @@ export default function CommercialRentOverlay({
       anchor,
     );
     const at = (event: MapLayerMouseEvent, pinned: boolean) => {
+      if (!pinned && isAnyPopupPinned()) {
+        leave();
+        return;
+      }
       const { x, y } = event.point;
       if (
         hasCultureFacilityAt(map, x, y) ||
@@ -245,7 +248,7 @@ export default function CommercialRentOverlay({
     const pin = (event: MapLayerMouseEvent) => at(event, true);
     const hover = (event: MapLayerMouseEvent) => at(event, false);
     const leave = () => setCard((current) => (current?.pinned ? current : null));
-    const moved = () => setCard((current) => (current?.pinned ? null : current));
+    const moved = () => setCard(null);
     map.on("click", COMMERCIAL_RENT_FILL, pin);
     map.on("mousemove", COMMERCIAL_RENT_FILL, hover);
     map.on("mouseleave", COMMERCIAL_RENT_FILL, leave);

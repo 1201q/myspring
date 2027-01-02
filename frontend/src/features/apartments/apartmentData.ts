@@ -68,6 +68,9 @@ export type TopApartment = {
   units: number;
   dongs: number;
   year: number;
+  ym: number;
+  dt: string;
+  address: string;
   floors?: number;
   lng: number;
   lat: number;
@@ -133,6 +136,9 @@ export function summarizeApartments(
       units: p.u,
       dongs: p.d,
       year: Math.floor(p.ym / 100),
+      ym: p.ym,
+      dt: p.dt,
+      address: p.a,
       floors: p.f,
       lng,
       lat,

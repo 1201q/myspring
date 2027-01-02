@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { RegionalAsset } from "./reportAssets";
 import type { Map as LibreMap } from "maplibre-gl";
 import type { DongFeature } from "../../../ui/FilterCapsule";
+import type { LayerStyles } from "../../../ui/layerStyles";
 import type { DongEconomyContext } from "../useDongEconomyContext";
 import { useDongInfraSummary, type DongInfraSummary } from "../useDongInfraSummary";
 import type { DongSemasSummary } from "../semasStores";
@@ -12,6 +13,7 @@ import { adjacentRegions, demographics, jobs, similarRegions } from "./contextDa
 export type Extra = {
   feature?: DongFeature | null;
   map?: LibreMap | null;
+  layerStyles?: LayerStyles;
   economy: DongEconomyContext | null;
   economyLoading: boolean;
   infra: DongInfraSummary | null;
@@ -48,6 +50,7 @@ export function useReportContext(
   return {
     asset,
     feature: matches ? (extra.feature ?? null) : null,
+    layerStyles: extra.layerStyles,
     people,
     employment,
     similar,

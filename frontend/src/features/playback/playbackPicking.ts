@@ -22,6 +22,7 @@ import { hasHospitalAt } from "../hospitals/hospitalLayers.ts";
 import { hasTraditionalMarketAt } from "../markets/marketLayers.ts";
 import { hasSchoolAt } from "../schools/schoolLayers.ts";
 import { hasApartmentAt } from "../apartments/apartmentLayers.ts";
+import { isAnyPopupPinned } from "../../ui/mapPopupFocus.ts";
 
 export function hasPointOverlayAt(map: LibreMap | null, x: number, y: number) {
   return (
@@ -107,6 +108,10 @@ export function playbackPicking({
           setHoveredRegionId(typeof id === "string" && id !== regionId ? id : null);
         }
         if (map) map.getCanvas().style.cursor = info.picked ? "pointer" : "";
+        return;
+      }
+      if (isAnyPopupPinned()) {
+        setCard((current) => (current?.pinned ? current : null));
         return;
       }
       const overOverlayPoint = hasPointOverlayAt(map, info.x, info.y);

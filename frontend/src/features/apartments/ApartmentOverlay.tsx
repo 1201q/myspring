@@ -26,6 +26,7 @@ import {
   type ApartmentProps,
 } from "./apartmentData";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
+import { isAnyPopupPinned } from "../../ui/mapPopupFocus";
 import { Source, StatHead, When } from "../../ui/StatParts";
 import { LayerInlineError } from "../../ui/States";
 import cardStyles from "../../ui/MapCard.module.css";
@@ -178,8 +179,7 @@ export default function ApartmentOverlay({
     return { complexes, units };
   }, [data, refYm, effectiveMinUnits]);
 
-  const card = pointActive ? null : selection;
-  if (pointActive && selection?.pinned) setSelection(null);
+  const card = pointActive && !selection?.pinned ? null : selection;
 
   // Mount MapLibre source & layers once per map instance
   useEffect(() => {
@@ -280,6 +280,7 @@ export default function ApartmentOverlay({
       hasRidershipAt(map, x, y);
 
     const onMove = (e: MapLayerMouseEvent) => {
+      if (isAnyPopupPinned()) return;
       const feat = e.features?.[0];
       if (!feat?.properties || isBlocked(e.point.x, e.point.y)) {
         setSelection((prev) => (prev?.pinned ? prev : null));
@@ -303,7 +304,7 @@ export default function ApartmentOverlay({
       const props = feat.properties as unknown as ApartmentProps;
       setSelection({ props, point: { x: e.point.x, y: e.point.y }, pinned: true });
     };
-    const onMoveStart = () => setSelection((prev) => (prev?.pinned ? prev : null));
+    const onMoveStart = () => setSelection(null);
 
     map.on("mousemove", CIRCLE_LAYER_ID, onMove);
     map.on("mouseleave", CIRCLE_LAYER_ID, onLeave);

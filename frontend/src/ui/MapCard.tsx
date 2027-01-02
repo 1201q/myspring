@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { X } from "lucide-react";
 import styles from "./MapCard.module.css";
 import { holdMobileSlot } from "./mobileSlot";
+import { claimPinnedPopup } from "./mapPopupFocus";
 import { popupLeft, POPUP_WIDTH, GAP } from "./popupPosition";
 import type { PoiShape } from "./layerStyles";
 import PoiShapeIcon from "./PoiShapeIcon";
@@ -54,6 +55,7 @@ export default function MapCard({
     close.current = onClose;
   }, [onClose]);
   useEffect(() => (pinned ? holdMobileSlot() : undefined), [pinned]);
+  useEffect(() => (pinned ? claimPinnedPopup(() => close.current?.()) : undefined), [pinned]);
   useEffect(() => {
     if (!pinned) return;
     const outside = (event: PointerEvent) => {

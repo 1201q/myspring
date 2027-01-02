@@ -3,6 +3,7 @@ import type * as maplibregl from "maplibre-gl";
 import { fetchBusiness, located, type Business } from "../data/business";
 import { MAP_PALETTE, type Theme, type MapPalette } from "../lib/theme";
 import { holdMobileSlot } from "../ui/mobileSlot";
+import { claimPinnedPopup, isAnyPopupPinned } from "../ui/mapPopupFocus";
 import type { FeatureCollection, Point } from "geojson";
 import type { LocationGroup } from "../features/business/locationGroups";
 import { stackMapPanel } from "../ui/mapPanelStack";
@@ -57,12 +58,17 @@ export function useBusinessSelection(
       if (selectionPopup.current && event.composedPath().includes(selectionPopup.current)) return;
       closePinnedSelection();
     };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closePinnedSelection();
+    };
     mapInstance.on("movestart", closePinnedSelection);
     // Close the old popup before the map handles a click on another point.
     document.addEventListener("click", closeOnOutsideClick, true);
+    document.addEventListener("keydown", closeOnEscape);
     return () => {
       mapInstance.off("movestart", closePinnedSelection);
       document.removeEventListener("click", closeOnOutsideClick, true);
+      document.removeEventListener("keydown", closeOnEscape);
     };
   }, [mapInstance, clearSelection]);
 
@@ -127,9 +133,11 @@ export function useBusinessSelection(
     [setMapError],
   );
 
+  useEffect(() => (isPinned ? claimPinnedPopup(clearSelection) : undefined), [isPinned, clearSelection]);
+
   const hoverLocation = useCallback(
     (group: LocationGroup | null, x: number, y: number) => {
-      if (pinned.current) return;
+      if (pinned.current || isAnyPopupPinned()) return;
       if (!group) {
         clearSelection();
         return;
@@ -171,7 +179,7 @@ export function useBusinessSelection(
     hoverLocation,
     pinLocation,
     clearSelection,
-    pointActive: hoverPoint !== null,
+    pointActive: hoverPoint !== null && !isPinned,
     popup: {
       selectionPopup,
       hoverPoint,

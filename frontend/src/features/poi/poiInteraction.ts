@@ -2,6 +2,7 @@ import type { Feature, Point } from "geojson";
 import type { Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import type { Dispatch, SetStateAction } from "react";
 import type { CardPoint } from "../../ui/MapCard";
+import { isAnyPopupPinned } from "../../ui/mapPopupFocus";
 import type { PoiLayer } from "./poiLayers";
 
 export type PoiSelection<T> = { point: CardPoint; items: T[]; pinned: boolean };
@@ -52,6 +53,7 @@ export function bindPoiEvents<T>(
   const show = (event: MapLayerMouseEvent) => {
     const { x, y } = event.point;
     const pinned = event.type === "click";
+    if (!pinned && isAnyPopupPinned()) return;
     const blocked = map.isMoving() || layer.blockedBy.some((hit) => hit(map, x, y));
     const items = blocked ? [] : resolve(event.features ?? []);
     if (!items.length) {

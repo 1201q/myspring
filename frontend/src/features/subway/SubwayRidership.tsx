@@ -28,6 +28,7 @@ import {
   stationShifts,
 } from "./ridershipLayers";
 import { stackMapPanel } from "../../ui/mapPanelStack";
+import { claimPinnedPopup, isAnyPopupPinned } from "../../ui/mapPopupFocus";
 import { useScrollFade } from "../../ui/useScrollFade";
 
 type MonthlyCount = [boardings: number, alightings: number, days: number];
@@ -254,6 +255,10 @@ export default function SubwayRidership({
       }
     };
     const move = (event: MapLayerMouseEvent) => {
+      if (isAnyPopupPinned()) {
+        clearHover();
+        return;
+      }
       const id = event.features?.[0]?.properties?.stationId;
       setHovered(typeof id === "string" && !map.isMoving() ? id : "");
     };
@@ -264,6 +269,9 @@ export default function SubwayRidership({
     };
     const closeOnOutsideClick = (event: MouseEvent) => {
       if (!event.composedPath().includes(popupHost)) closeStation();
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeStation();
     };
     const enter = () => (map.getCanvas().style.cursor = "pointer");
     const leave = () => {
@@ -277,6 +285,7 @@ export default function SubwayRidership({
     map.on("movestart", closeStation);
     // Dismiss the old popup before a click can select another station.
     document.addEventListener("click", closeOnOutsideClick, true);
+    document.addEventListener("keydown", closeOnEscape);
     return () => {
       map.off("click", layers, click);
       map.off("mousemove", layers, move);
@@ -284,6 +293,7 @@ export default function SubwayRidership({
       map.off("mouseleave", layers, leave);
       map.off("movestart", closeStation);
       document.removeEventListener("click", closeOnOutsideClick, true);
+      document.removeEventListener("keydown", closeOnEscape);
       leave();
       for (const shift of offsets) {
         for (const layer of [
@@ -359,6 +369,11 @@ export default function SubwayRidership({
       popup.remove();
     };
   }, [map, active, station, popupHost, isPreview]);
+
+  useEffect(
+    () => (active && picked ? claimPinnedPopup(() => setPicked("")) : undefined),
+    [active, picked],
+  );
 
   useEffect(() => {
     onRankAvailable(active);

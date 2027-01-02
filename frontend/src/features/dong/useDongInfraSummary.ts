@@ -10,6 +10,7 @@ export type NamedPoint = {
   color?: string;
   lng: number;
   lat: number;
+  props?: Record<string, unknown>;
 };
 
 type InfraCache = {
@@ -23,6 +24,7 @@ type InfraCache = {
 
 const cache: InfraCache = {};
 const dates: Partial<Record<keyof InfraCache, string>> = {};
+const statsYears: Partial<Record<keyof InfraCache, number>> = {};
 const inflight: Partial<Record<keyof InfraCache, Promise<NamedPoint[]>>> = {};
 
 function loadPoints(key: keyof InfraCache, url: string, subField?: string): Promise<NamedPoint[]> {
@@ -40,6 +42,8 @@ function loadPoints(key: keyof InfraCache, url: string, subField?: string): Prom
       if (!Array.isArray(fc.features)) throw new Error("시설 자료 형식 오류");
       if ("referenceDate" in fc && typeof fc.referenceDate === "string")
         dates[key] = fc.referenceDate;
+      if ("statsYear" in fc && typeof fc.statsYear === "number")
+        statsYears[key] = fc.statsYear;
       const list: NamedPoint[] = [];
       for (const f of fc.features ?? []) {
         const coords = f.geometry?.coordinates;
@@ -52,7 +56,14 @@ function loadPoints(key: keyof InfraCache, url: string, subField?: string): Prom
           typeof f.properties?.color === "string" && f.properties.color.startsWith("#")
             ? f.properties.color
             : undefined;
-        list.push({ name, sub, color, lng: coords[0], lat: coords[1] });
+        list.push({
+          name,
+          sub,
+          color,
+          lng: coords[0],
+          lat: coords[1],
+          props: f.properties ?? undefined,
+        });
       }
       cache[key] = list;
       return list;
@@ -64,6 +75,41 @@ function loadPoints(key: keyof InfraCache, url: string, subField?: string): Prom
 
   inflight[key] = req;
   return req;
+}
+
+const FACILITY_URLS: Record<
+  "schools" | "hospitals" | "markets" | "culture",
+  { url: string; subField: string }
+> = {
+  schools: { url: "/data/schools.geojson", subField: "level" },
+  hospitals: { url: "/data/hospitals.geojson", subField: "grade" },
+  markets: { url: "/data/traditional-markets.geojson", subField: "type" },
+  culture: { url: "/data/culture-facilities.geojson", subField: "category" },
+};
+
+export function getFacilityMeta(kind: keyof typeof FACILITY_URLS) {
+  return { date: dates[kind] ?? null, statsYear: statsYears[kind] ?? null };
+}
+
+export async function loadFacilityDetail(
+  kind: keyof typeof FACILITY_URLS,
+  name: string,
+  lng: number,
+  lat: number,
+): Promise<{ item: NamedPoint | null; date: string | null; statsYear: number | null }> {
+  const { url, subField } = FACILITY_URLS[kind];
+  const rows = await loadPoints(kind, url, subField);
+  let best: NamedPoint | null = null;
+  let bestDist = Infinity;
+  for (const row of rows) {
+    if (row.name !== name) continue;
+    const dist = Math.hypot(row.lng - lng, row.lat - lat);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = row;
+    }
+  }
+  return { item: best, date: dates[kind] ?? null, statsYear: statsYears[kind] ?? null };
 }
 
 const METRO_REGIONS = new Set(["seoul", "incheon", "gyeonggi", "gangwon", "chungnam"]);

@@ -1,16 +1,42 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { Popup } from "maplibre-gl";
-import { formatCount } from "../../../../lib/format";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { Building2 } from "lucide-react";
+import { formatAddress, formatCount } from "../../../../lib/format";
 import {
+  AGE_BANDS,
+  LATEST_YM,
   apartmentDatasetCache,
   fetchApartmentDataset,
   summarizeApartments,
   type ApartmentCollection,
   type TopApartment,
 } from "../../../apartments/apartmentData";
+import MapCard, { type CardPoint } from "../../../../ui/MapCard";
+import cardStyles from "../../../../ui/MapCard.module.css";
+import parts from "../../../../ui/StatParts.module.css";
 import type { ReportContext } from "../useReportContext";
 import type { ReadyReport } from "../reportModel";
 import s from "../Community.module.css";
+
+function ageBandColor(ym: number): string {
+  const diff = LATEST_YM - ym;
+  const band =
+    diff < 500
+      ? AGE_BANDS[0]
+      : diff < 1500
+        ? AGE_BANDS[1]
+        : diff < 3000
+          ? AGE_BANDS[2]
+          : AGE_BANDS[3];
+  return band.light;
+}
+
+function formatAgeText(ym: number): string {
+  const diffMonths =
+    (Math.floor(LATEST_YM / 100) - Math.floor(ym / 100)) * 12 + ((LATEST_YM % 100) - (ym % 100));
+  if (diffMonths < 12) return "준공 1년 미만";
+  return `준공 ${Math.floor(diffMonths / 12)}년차`;
+}
 
 export default function Apartments({
   context,
@@ -29,16 +55,20 @@ export default function Apartments({
     data: ApartmentCollection | null;
     error: boolean;
   } | null>(null);
-  const popup = useRef<Popup | null>(null);
-  const request = useRef(0);
+  const [focused, setFocused] = useState<{
+    apt: TopApartment;
+    point: CardPoint;
+    settled: boolean;
+  } | null>(null);
 
-  useEffect(
-    () => () => {
-      request.current++;
-      popup.current?.remove();
-    },
-    [map],
-  );
+  useEffect(() => {
+    if (!map || !focused?.settled) return;
+    const close = () => setFocused(null);
+    map.on("movestart", close);
+    return () => {
+      map.off("movestart", close);
+    };
+  }, [map, focused?.settled]);
 
   useEffect(() => {
     if (!canQuery || !regionId || apartmentDatasetCache.has(regionId)) return;
@@ -69,17 +99,23 @@ export default function Apartments({
     return summarizeApartments(data, boundary, undefined, limit);
   }, [data, model.level, feature]);
 
-  async function focus(apt: TopApartment) {
+  function focus(apt: TopApartment) {
     if (!map) return;
-    const id = ++request.current;
-    const { Popup } = await import("maplibre-gl");
-    if (id !== request.current) return;
-    popup.current?.remove();
+    const container = map.getContainer();
+    const centerPoint: CardPoint = {
+      x: container.clientWidth / 2,
+      y: container.clientHeight / 2,
+    };
+    setFocused({ apt, point: centerPoint, settled: false });
     map.flyTo({ center: [apt.lng, apt.lat], zoom: Math.max(map.getZoom(), 16), duration: 600 });
-    popup.current = new Popup({ closeOnClick: true, focusAfterOpen: false })
-      .setLngLat([apt.lng, apt.lat])
-      .setText(`${apt.name} (${formatCount(apt.units)}세대)`)
-      .addTo(map);
+    map.once("moveend", () => {
+      const projected = map.project([apt.lng, apt.lat]);
+      setFocused((prev) =>
+        prev?.apt.id === apt.id
+          ? { apt, point: { x: projected.x, y: projected.y }, settled: true }
+          : prev,
+      );
+    });
   }
 
   if (!canQuery) return null;
@@ -139,7 +175,7 @@ export default function Apartments({
                 className={s.link}
                 key={apt.id}
                 disabled={!map}
-                onClick={() => void focus(apt)}
+                onClick={() => focus(apt)}
               >
                 {apt.name}{" "}
                 <small>
@@ -151,6 +187,48 @@ export default function Apartments({
           </details>
         </>
       )}
+      {focused &&
+        map &&
+        createPortal(
+          <MapCard
+            icon={Building2}
+            swatch={ageBandColor(focused.apt.ym)}
+            swatchShape="circle"
+            layer={`아파트 단지 · ${formatAgeText(focused.apt.ym)}`}
+            title={focused.apt.name}
+            point={focused.point}
+            pinned
+            onClose={() => setFocused(null)}
+          >
+            <div className={parts.stack}>
+              {focused.apt.address && (
+                <p className={cardStyles.address}>{formatAddress(focused.apt.address)}</p>
+              )}
+              <hr />
+              <div className="dn-big">
+                <b className="dn-num">{formatCount(focused.apt.units)}세대</b>
+                <small>총 세대수</small>
+              </div>
+              <dl className="dn-kv dn-num">
+                {focused.apt.dongs > 0 && (
+                  <>
+                    <dt>동수</dt>
+                    <dd>{formatCount(focused.apt.dongs)}개동</dd>
+                  </>
+                )}
+                {focused.apt.floors != null && focused.apt.floors > 0 && (
+                  <>
+                    <dt>최고층</dt>
+                    <dd>{focused.apt.floors}층</dd>
+                  </>
+                )}
+                <dt>사용승인일</dt>
+                <dd>{focused.apt.dt.replace(/-/g, ".")}</dd>
+              </dl>
+            </div>
+          </MapCard>,
+          map.getContainer(),
+        )}
     </>
   );
 }

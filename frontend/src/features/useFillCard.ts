@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Map as LibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import type { CardPoint } from "../ui/MapCard";
+import { isAnyPopupPinned } from "../ui/mapPopupFocus";
 import { hasCultureFacilityAt } from "./culture/cultureLayers";
 import { hasHospitalAt } from "./hospitals/hospitalLayers";
 import { hasTraditionalMarketAt } from "./markets/marketLayers";
@@ -25,6 +26,11 @@ export function useFillCard(
     const leave = () => setCard((current) => (current?.pinned ? current : null));
     const show = (event: MapLayerMouseEvent) => {
       const { x, y } = event.point;
+      const pinned = event.type === "click";
+      if (!pinned && isAnyPopupPinned()) {
+        leave();
+        return;
+      }
       const value = event.features?.[0]?.properties[property];
       if (
         value == null ||
@@ -40,7 +46,6 @@ export function useFillCard(
         leave();
         return;
       }
-      const pinned = event.type === "click";
       setCard((current) =>
         current?.pinned && !pinned ? current : { value, point: { x, y }, pinned },
       );

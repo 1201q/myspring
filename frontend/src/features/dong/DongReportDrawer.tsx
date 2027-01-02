@@ -2,6 +2,7 @@ import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "reac
 import type { Map as LibreMap } from "maplibre-gl";
 import type { RegionBoundaries } from "../../data/regionBoundaries";
 import type { DongFeature } from "../../ui/FilterCapsule";
+import type { LayerStyles } from "../../ui/layerStyles";
 import type { ScopeInput } from "./report/benchmarks";
 import AnnualFlowChart from "./report/charts/AnnualFlowChart";
 import type { FlowInput } from "./report/reportModel";
@@ -129,6 +130,7 @@ function DongReportDrawer({
   previewFlow,
   previewMap,
   previewFeature,
+  layerStyles,
   report,
   loading,
   error,
@@ -163,6 +165,7 @@ function DongReportDrawer({
   previewFlow?: FlowInput | null;
   previewMap?: LibreMap | null;
   previewFeature?: DongFeature | null;
+  layerStyles?: LayerStyles;
   report: DongReportModel | null;
   loading: boolean;
   error?: string;
@@ -375,7 +378,7 @@ function DongReportDrawer({
               regions={previewRegions}
               flow={previewFlow}
               extra={{
-                map: previewMap, feature: previewFeature, economy, economyLoading, infra, infraLoading,
+                map: previewMap, feature: previewFeature, layerStyles, economy, economyLoading, infra, infraLoading,
                 semas, semasLoading, semasError, onRetrySemas,
               }}
               currentMonth={currentMonth}

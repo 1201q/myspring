@@ -189,6 +189,10 @@
 .link {
   color: var(--accent-ink);
 }
+.link > small {
+  margin-right: auto;
+  white-space: nowrap;
+}
 .link:disabled {
   cursor: default;
   color: var(--ink);

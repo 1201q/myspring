@@ -1988,6 +1988,7 @@ function NationalPlayback({
               previewRegions={navigation.preview ? boundaries : null}
               previewMap={navigation.preview ? map : null}
               previewFeature={navigation.preview ? activeScopeFeature : null}
+              layerStyles={layerStyles}
               previewFlow={
                 navigation.preview && reportInput && data
                   ? buildPreviewFlow({
