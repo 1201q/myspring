@@ -5,6 +5,7 @@ import { hasCultureFacilityAt } from "./culture/cultureLayers";
 import { hasHospitalAt } from "./hospitals/hospitalLayers";
 import { hasTraditionalMarketAt } from "./markets/marketLayers";
 import { hasSchoolAt } from "./schools/schoolLayers";
+import { hasApartmentAt } from "./apartments/apartmentLayers";
 import { hasRidershipAt } from "./subway/ridershipLayers";
 import { hasMarketAt } from "./areaLayers";
 
@@ -32,6 +33,7 @@ export function useFillCard(
         hasHospitalAt(map, x, y) ||
         hasTraditionalMarketAt(map, x, y) ||
         hasSchoolAt(map, x, y) ||
+        hasApartmentAt(map, x, y) ||
         hasRidershipAt(map, x, y) ||
         hasMarketAt(map, x, y)
       ) {

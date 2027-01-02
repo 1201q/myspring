@@ -13,6 +13,12 @@ import { fetchJson } from "../../lib/fetchJson";
 import { formatAddress, formatCount } from "../../lib/format";
 import { MAP_PALETTE, type Theme } from "../../lib/theme";
 import { formatMonth, monthNumber, monthYear } from "../playback/playbackSeries";
+import { hasCultureFacilityAt } from "../culture/cultureLayers";
+import { hasHospitalAt } from "../hospitals/hospitalLayers";
+import { hasTraditionalMarketAt } from "../markets/marketLayers";
+import { hasSchoolAt } from "../schools/schoolLayers";
+import { hasRidershipAt } from "../subway/ridershipLayers";
+import { APARTMENT_POINTS_ID } from "./apartmentLayers";
 import MapCard, { type CardPoint } from "../../ui/MapCard";
 import { Source, StatHead, When } from "../../ui/StatParts";
 import { LayerInlineError } from "../../ui/States";
@@ -21,7 +27,7 @@ import parts from "../../ui/StatParts.module.css";
 import styles from "./ApartmentOverlay.module.css";
 
 const SOURCE_ID = "national-apartments";
-const CIRCLE_LAYER_ID = "national-apartments-circles";
+const CIRCLE_LAYER_ID = APARTMENT_POINTS_ID;
 const SELECTED_LAYER_ID = "national-apartments-selected";
 const LABEL_LAYER_ID = "national-apartments-labels";
 const LATEST_YM = 202612;
@@ -300,9 +306,19 @@ export default function ApartmentOverlay({
       });
     }
 
+    const isBlocked = (x: number, y: number) =>
+      hasCultureFacilityAt(map, x, y) ||
+      hasHospitalAt(map, x, y) ||
+      hasTraditionalMarketAt(map, x, y) ||
+      hasSchoolAt(map, x, y) ||
+      hasRidershipAt(map, x, y);
+
     const onMove = (e: MapLayerMouseEvent) => {
       const feat = e.features?.[0];
-      if (!feat?.properties) return;
+      if (!feat?.properties || isBlocked(e.point.x, e.point.y)) {
+        setSelection((prev) => (prev?.pinned ? prev : null));
+        return;
+      }
       map.getCanvas().style.cursor = "pointer";
       const props = feat.properties as unknown as ApartmentProps;
       setSelection((prev) =>
@@ -317,7 +333,7 @@ export default function ApartmentOverlay({
     };
     const onClick = (e: MapLayerMouseEvent) => {
       const feat = e.features?.[0];
-      if (!feat?.properties) return;
+      if (!feat?.properties || isBlocked(e.point.x, e.point.y)) return;
       const props = feat.properties as unknown as ApartmentProps;
       setSelection({ props, point: { x: e.point.x, y: e.point.y }, pinned: true });
     };

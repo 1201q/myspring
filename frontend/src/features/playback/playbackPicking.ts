@@ -21,13 +21,15 @@ import { hasCultureFacilityAt } from "../culture/cultureLayers.ts";
 import { hasHospitalAt } from "../hospitals/hospitalLayers.ts";
 import { hasTraditionalMarketAt } from "../markets/marketLayers.ts";
 import { hasSchoolAt } from "../schools/schoolLayers.ts";
+import { hasApartmentAt } from "../apartments/apartmentLayers.ts";
 
 export function hasPointOverlayAt(map: LibreMap | null, x: number, y: number) {
   return (
     hasCultureFacilityAt(map, x, y) ||
     hasHospitalAt(map, x, y) ||
     hasTraditionalMarketAt(map, x, y) ||
-    hasSchoolAt(map, x, y)
+    hasSchoolAt(map, x, y) ||
+    hasApartmentAt(map, x, y)
   );
 }
 // deck 툴팁은 지도 안의 DOM 노드라 CSS 토큰을 바로 쓸 수 있습니다.
